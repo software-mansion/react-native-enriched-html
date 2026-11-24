@@ -14,6 +14,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.util.AttributeSet
 import android.util.Log
 import android.util.Patterns
@@ -477,9 +478,17 @@ class EnrichedTextInputView :
         item.htmlText != null -> {
           val parsed = parseText(item.htmlText)
           // Not parsed (e.g. external HTML with the normalizer off): fall back to the plain text item
-          (parsed as? Spannable)
-            ?: item.text?.let { SpannableString(it.toString()) }
-            ?: return
+          val pasted =
+            (parsed as? Spannable)
+              ?: item.text?.let { SpannableString(it.toString()) }
+              ?: return
+          if (parametrizedStyles?.removeInvalidMentionContent == true) {
+            // the watcher below keeps text that replaced a mention, so pasted
+            // mismatched mentions are removed before they are merged in
+            SpannableStringBuilder(pasted).also { parametrizedStyles?.removeInvalidMentions(it) }
+          } else {
+            pasted
+          }
         }
 
         item.text != null -> {
@@ -544,7 +553,12 @@ class EnrichedTextInputView :
     if (value == null) return
 
     runAsATransaction {
-      val newText = if (shouldParseHtml) parseText(value) else value
+      var newText = if (shouldParseHtml) parseText(value) else value
+      // the text watcher doesn't run during the transaction, so mentions whose
+      // text doesn't match them are removed before the text is set
+      if (shouldParseHtml && parametrizedStyles?.removeInvalidMentionContent == true) {
+        newText = SpannableStringBuilder(newText).also { parametrizedStyles?.removeInvalidMentions(it) }
+      }
       setText(newText)
       applyLineSpacing()
 
