@@ -10,6 +10,7 @@ const schema = new Schema({
   },
   marks: {
     mention: { attrs: { text: {} }, inclusive: false },
+    bold: {},
   },
 });
 
@@ -161,7 +162,11 @@ describe('removeMentionMarksIfSpansResized', () => {
     const newContent = schema.node('doc', null, [
       schema.node('paragraph', null, [
         schema.text('@Ja', [schema.marks.mention!.create({ text: '@Jane' })]),
-        schema.text('ne', [schema.marks.mention!.create({ text: '@Jane' })]),
+        // bold keeps ProseMirror from joining the two halves
+        schema.text('ne', [
+          schema.marks.mention!.create({ text: '@Jane' }),
+          schema.marks.bold!.create(),
+        ]),
       ]),
     ]).content;
     const { fix } = run(
@@ -170,6 +175,48 @@ describe('removeMentionMarksIfSpansResized', () => {
     );
 
     expect(fix).toBeNull();
+  });
+
+  test('keeps two equal mentions that end up touching', () => {
+    const doc = schema.node('doc', null, [
+      schema.node('paragraph', null, [
+        mention('@Jane'),
+        schema.text(' '),
+        mention('@Jane'),
+      ]),
+    ]);
+    const oldState = EditorState.create({ doc });
+    const tr = oldState.tr.delete(6, 7);
+    const newState = oldState.apply(tr);
+    const fix = removeMentionMarksIfSpansResized(
+      [tr],
+      oldState,
+      newState,
+      true
+    );
+
+    expect((fix ? newState.apply(fix) : newState).doc.textContent).toBe(
+      '@Jane@Jane'
+    );
+  });
+
+  test('removes an edited mention next to an equal one', () => {
+    const doc = schema.node('doc', null, [
+      schema.node('paragraph', null, [mention('@Jane'), mention('@Jane')]),
+    ]);
+    const oldState = EditorState.create({ doc });
+    const tr = oldState.tr.delete(8, 9);
+    const newState = oldState.apply(tr);
+    const fix = removeMentionMarksIfSpansResized(
+      [tr],
+      oldState,
+      newState,
+      true
+    );
+
+    expect(
+      (fix ? newState.apply(fix) : newState).doc.textContent
+    ).not.toContain('@Jne');
   });
 
   test('keeps a mention whose spaces were collapsed by the HTML parser', () => {

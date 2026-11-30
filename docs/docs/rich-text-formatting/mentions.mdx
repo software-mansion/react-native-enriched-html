@@ -75,7 +75,8 @@ space, and a second space ends it. That makes `@John Doe` a valid mention.
 When the text of a mention changes - a character typed inside it, a
 part of it deleted or an autocorrect replacement - the text stays but it's no longer a mention. Set
 [`removeInvalidMentionContent`](/api-reference/enriched-text-input#removeinvalidmentioncontent)
-to `true` to remove both mention styling and its text when such modification happens.
+to `true` to remove both mention styling and its text when such modification happens. Text that
+replaces a whole selected mention stays as plain text.
 
 With `removeInvalidMentionContent` set to `true`, a mention that comes in with
 text that doesn't match its `text` attribute - through `defaultValue`,

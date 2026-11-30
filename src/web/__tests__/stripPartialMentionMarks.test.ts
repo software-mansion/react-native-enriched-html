@@ -9,6 +9,7 @@ const schema = new Schema({
   },
   marks: {
     mention: { attrs: { text: {} }, inclusive: false },
+    bold: {},
   },
 });
 
@@ -48,5 +49,36 @@ describe('stripPartialMentionMarks', () => {
 
     expect(result.firstChild!.textContent).toBe('Hi  and @John');
     expect(mentionTexts(result)).toEqual(['@John']);
+  });
+
+  test('keeps a valid mention split by formatting with removeContent', () => {
+    const split = Fragment.from(
+      schema.node('paragraph', null, [
+        schema.text('a '),
+        mentioned('@Ja', '@Jane'),
+        schema.text('ne', [
+          schema.marks.mention!.create({ text: '@Jane' }),
+          schema.marks.bold!.create(),
+        ]),
+        schema.text(' z'),
+      ])
+    );
+    const result = stripPartialMentionMarks(split, true);
+
+    expect(result.firstChild!.textContent).toBe('a @Jane z');
+    expect(mentionTexts(result)).toEqual(['@Ja', 'ne']);
+  });
+
+  test('keeps two equal mentions pasted next to each other', () => {
+    const pair = Fragment.from(
+      schema.node('paragraph', null, [
+        mentioned('@Jane', '@Jane'),
+        mentioned('@Jane', '@Jane'),
+      ])
+    );
+
+    expect(stripPartialMentionMarks(pair, true).firstChild!.textContent).toBe(
+      '@Jane@Jane'
+    );
   });
 });

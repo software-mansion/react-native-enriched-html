@@ -449,3 +449,68 @@ test('removeInvalidMentionContent: replacing exactly a mention keeps the new tex
     .poll(async () => await htmlOutput(page).textContent())
     .toEqual('<html><p>Hi Z end</p></html>');
 });
+
+test('removeInvalidMentionContent: equal mentions that end up touching are kept', async ({
+  page,
+}) => {
+  await gotoMentionTest(page);
+  await page.locator(sel.removeInvalidToggle).click();
+  const editor = mentionEditor(page);
+  const mention = '<mention text="Jane" indicator="@" id="1">Jane</mention> ';
+  await editor.click();
+  for (let i = 1; i <= 2; i++) {
+    await editor.pressSequentially('@', { delay: 80 });
+    await page.locator(sel.setUserButton).click();
+    await expect
+      .poll(async () => await htmlOutput(page).textContent())
+      .toEqual(`<html><p>${mention.repeat(i)}</p></html>`);
+    await editor.press('End');
+  }
+  // "Jane Jane ": delete the space between the mentions
+  await editor.press('Home');
+  for (let i = 0; i < 4; i++) {
+    await editor.press('ArrowRight');
+  }
+  await editor.press('Delete');
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toContain('JaneJane');
+});
+
+const pasteCases = [
+  {
+    name: 'a valid mention split by formatting is kept',
+    pasted: 'a <mention text="@Jane" indicator="@">@Ja<b>ne</b></mention> z',
+    expected: 'a <mention text="@Jane" indicator="@">@Ja<b>ne</b></mention> z',
+  },
+  {
+    name: 'a mention that does not match its text is removed',
+    pasted: 'a <mention text="@Jane" indicator="@">@Jake</mention> z',
+    expected: 'a  z',
+  },
+];
+
+for (const { name, pasted, expected } of pasteCases) {
+  test(`removeInvalidMentionContent: pasting, ${name}`, async ({ page }) => {
+    await gotoMentionTest(page);
+    await page.locator(sel.removeInvalidToggle).click();
+    const editor = page.locator(
+      '[data-testid="mention-test-editor"] .ProseMirror'
+    );
+    await editor.click();
+    await editor.evaluate((el, html) => {
+      const data = new DataTransfer();
+      data.setData('text/html', html);
+      el.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    }, pasted);
+    await expect
+      .poll(async () => await htmlOutput(page).textContent())
+      .toEqual(`<html><p>${expected}</p></html>`);
+  });
+}

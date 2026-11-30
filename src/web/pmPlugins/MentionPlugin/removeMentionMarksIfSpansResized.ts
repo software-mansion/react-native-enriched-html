@@ -1,5 +1,6 @@
 import type { Mark, MarkType, Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
+import { isMentionIntact } from './isMentionIntact';
 
 export type MentionMarkRange = { from: number; to: number; mark: Mark };
 
@@ -36,14 +37,6 @@ export function removeMentionMarksIfSpansResized(
       newFrom >= newTo ||
       (removeContent && wholeRangeReplaced(transactions, from, to))
     ) {
-      if (removeContent) {
-        stripInheritedMark(
-          tr,
-          tr.mapping.map(Math.min(newFrom, newTo)),
-          tr.mapping.map(Math.max(newFrom, newTo)),
-          mark
-        );
-      }
       continue;
     }
 
@@ -71,8 +64,10 @@ export function removeMentionMarksIfSpansResized(
       collectMentionMarkRanges(tr.doc, mentionType)
     ).filter(
       ({ from, to, mark }) =>
-        collapseSpaces(tr.doc.textBetween(from, to)) !==
-        collapseSpaces(mark.attrs.text as string)
+        !isMentionIntact(
+          tr.doc.textBetween(from, to),
+          mark.attrs.text as string
+        )
     );
     // from the end, so earlier positions stay valid
     for (const { from, to } of mismatched.reverse()) {
@@ -112,11 +107,6 @@ function mergeContiguousSameMarkRanges(
   return merged;
 }
 
-// HTML parsing collapses runs of spaces, which the text attribute keeps
-function collapseSpaces(text: string): string {
-  return text.replace(/\s+/g, ' ');
-}
-
 // whether one step replaced the whole range, e.g. text typed over a selected
 // mention or a new value set over it
 function wholeRangeReplaced(
@@ -138,27 +128,4 @@ function wholeRangeReplaced(
     }
   }
   return false;
-}
-
-// text typed over a whole mention reuses the mention's mark instance, while
-// new content (setValue, paste) comes with its own instances
-function stripInheritedMark(
-  tr: Transaction,
-  from: number,
-  to: number,
-  mark: Mark
-): void {
-  const inherited = mergeContiguousSameMarkRanges(
-    collectMentionMarkRanges(tr.doc, mark.type)
-  ).filter(
-    (range) =>
-      range.from >= from &&
-      range.to <= to &&
-      range.mark === mark &&
-      collapseSpaces(tr.doc.textBetween(range.from, range.to)) !==
-        collapseSpaces(mark.attrs.text as string)
-  );
-  for (const range of inherited) {
-    tr.removeMark(range.from, range.to, mark);
-  }
 }

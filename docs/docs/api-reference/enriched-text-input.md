@@ -599,7 +599,8 @@ A React ref that lets you call any [ref methods](#ref-methods) on the input.
 ### `removeInvalidMentionContent` {#removeinvalidmentioncontent}
 
 If `true`, any change to the text of an existing mention (typing inside it,
-deleting part of it, autocorrect) removes both mention styling and the text content. If `false`, the
+deleting part of it, autocorrect) removes both mention styling and the text content. Text that
+replaces a whole selected mention stays as plain text. If `false`, the
 changed text stays and only the styling is removed. With `true`, a mention from
 `defaultValue`, `setValue` or pasted HTML whose text doesn't match its `text`
 attribute is removed as well. See
