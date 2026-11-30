@@ -1,5 +1,11 @@
 import { Schema } from '@tiptap/pm/model';
-import { EditorState, type Transaction } from '@tiptap/pm/state';
+import { history, redo, undo } from '@tiptap/pm/history';
+import {
+  type Command,
+  EditorState,
+  Plugin,
+  type Transaction,
+} from '@tiptap/pm/state';
 import { removeChangedMentions } from '../pmPlugins/MentionPlugin/removeChangedMentions';
 import { removeMentionMarksIfSpansResized } from '../pmPlugins/MentionPlugin/removeMentionMarksIfSpansResized';
 
@@ -15,8 +21,8 @@ const schema = new Schema({
   },
 });
 
-const mention = (text: string) =>
-  schema.text(text, [schema.marks.mention!.create({ text })]);
+const mention = (text: string, mentionText = text) =>
+  schema.text(text, [schema.marks.mention!.create({ text: mentionText })]);
 
 // "Hi @Jane and @John " with both names as mentions
 function initialState() {
@@ -282,5 +288,52 @@ describe('removeMentionMarksIfSpansResized', () => {
 
     expect(doc.textContent).toBe('Hi  ');
     expect(mentionTexts(doc)).toEqual([]);
+  });
+
+  describe('undo and redo with equal mentions', () => {
+    const jane = (bold: boolean) =>
+      bold
+        ? [
+            mention('@Ja', '@Jane'),
+            schema.text('ne', [
+              schema.marks.mention!.create({ text: '@Jane' }),
+              schema.marks.bold!.create(),
+            ]),
+          ]
+        : [mention('@Jane')];
+
+    const exec = (state: EditorState, command: Command) => {
+      let next = state;
+      command(state, (tr) => {
+        next = state.apply(tr);
+      });
+      return next;
+    };
+
+    test.each<[string, boolean, (tr: Transaction) => Transaction]>([
+      ['removing the second, with formatting', true, (tr) => tr.delete(6, 11)],
+      ['deleting in the second', false, (tr) => tr.delete(8, 9)],
+      ['deleting its start', false, (tr) => tr.delete(6, 8)],
+      ['typing between them', false, (tr) => tr.insertText(' ', 6)],
+      ['typing across both', false, (tr) => tr.insertText('z', 4, 8)],
+    ])('%s', (_name, bold, change) => {
+      const before = EditorState.create({
+        doc: schema.node('doc', null, [
+          schema.node('paragraph', null, [...jane(false), ...jane(bold)]),
+        ]),
+        plugins: [
+          history({ newGroupDelay: 0 }),
+          new Plugin({
+            appendTransaction: (trs, oldState, newState) =>
+              removeChangedMentions(trs, oldState, newState),
+          }),
+        ],
+      });
+      const after = before.apply(change(before.tr));
+      const undone = exec(after, undo);
+
+      expect(undone.doc.toJSON()).toEqual(before.doc.toJSON());
+      expect(exec(undone, redo).doc.toJSON()).toEqual(after.doc.toJSON());
+    });
   });
 });

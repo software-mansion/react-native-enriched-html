@@ -1,3 +1,4 @@
+import { isHistoryTransaction } from '@tiptap/pm/history';
 import type { Mark, MarkType, Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import {
@@ -16,6 +17,8 @@ export function removeChangedMentions(
   newState: EditorState
 ): Transaction | null {
   if (!transactions.some((tr) => tr.docChanged)) return null;
+  // undo and redo bring back documents that were already checked
+  if (transactions.some(isHistoryTransaction)) return null;
 
   const mentionType = newState.schema.marks.mention;
   if (!mentionType) return null;
@@ -69,7 +72,7 @@ function stripInheritedMarks(
       const end = Math.min(to, inserted.to);
       if (start >= end || !oldMarks.has(mark)) continue;
 
-      // moved or restored mentions (drag and drop, undo) are still whole
+      // moved mentions (drag and drop) are still whole
       const text = tr.doc.textBetween(start, end);
       const isWhole = splitMentionRun(text, mark.attrs.text as string).every(
         ({ intact }) => intact

@@ -523,7 +523,7 @@ test('removeInvalidMentionContent: equal mentions that end up touching are kept'
   await mentionEditor(page).press('Delete');
   await expect
     .poll(async () => await htmlOutput(page).textContent())
-    .toContain('JaneJane');
+    .toEqual(`<html><p>${JANE.replace('>Jane<', '>JaneJane<')} </p></html>`);
 });
 
 test('removeInvalidMentionContent: editing one of two touching equal mentions keeps the other', async ({
@@ -570,4 +570,38 @@ test('removeInvalidMentionContent: undo brings the removed mention back', async 
   await expect
     .poll(async () => await htmlOutput(page).textContent())
     .toEqual(`<html><p>${JANE} </p></html>`);
+});
+
+test('removeInvalidMentionContent: undo and redo restore touching equal mentions', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await gotoMentionTest(page);
+  await page.locator(sel.removeInvalidToggle).click();
+  await insertTwoMentions(page);
+  await moveRight(page, 4);
+  await mentionEditor(page).press('Delete');
+  const touching = `<html><p>${JANE.replace('>Jane<', '>JaneJane<')} </p></html>`;
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toEqual(touching);
+  // longer than the history's grouping delay
+  await page.waitForTimeout(700);
+  await moveRight(page, 2);
+  await mentionEditor(page).press('Backspace');
+  const edited = `<html><p>${JANE} </p></html>`;
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toEqual(edited);
+  for (const [key, html] of [
+    ['ControlOrMeta+z', touching],
+    ['ControlOrMeta+Shift+z', edited],
+  ] as const) {
+    await mentionEditor(page).press(key);
+    await expect
+      .poll(async () => await htmlOutput(page).textContent())
+      .toEqual(html);
+  }
+  expect(errors).toEqual([]);
 });

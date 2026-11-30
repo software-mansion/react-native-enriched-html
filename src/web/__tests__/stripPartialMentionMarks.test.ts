@@ -110,4 +110,16 @@ describe('stripPartialMentionMarks', () => {
       ).toBe('');
     }
   );
+
+  test('keeps touching mentions whose spaces were collapsed', () => {
+    const pair = Fragment.from(
+      schema.node('paragraph', null, [
+        mentioned('@John Doe@John Doe', '@John  Doe'),
+      ])
+    );
+
+    expect(stripPartialMentionMarks(pair, true).firstChild!.textContent).toBe(
+      '@John Doe@John Doe'
+    );
+  });
 });
