@@ -1,5 +1,5 @@
-import { type FC, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { type FC, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { ModalShell } from './ModalShell';
@@ -24,16 +24,30 @@ export const ImageModal: FC<ImageModalProps> = ({
   const [width, setWidth] = useState('');
   const [height, setHeight] = useState('');
   const [url, setUrl] = useState('');
+  const pendingSubmit = useRef<(() => void) | null>(null);
 
   const handleSave = () => {
     const parsedWidth = parseFloat(width);
     const parsedHeight = parseFloat(height);
     const finalWidth = isNaN(parsedWidth) ? undefined : parsedWidth;
     const finalHeight = isNaN(parsedHeight) ? undefined : parsedHeight;
+    const submit = () =>
+      onSubmit(finalWidth, finalHeight, url.trim() === '' ? undefined : url);
 
-    onSubmit(finalWidth, finalHeight, url.trim() === '' ? undefined : url);
+    // On iOS, onSubmit may present the photo picker, which fails silently
+    // while this modal is still being dismissed. Submit once it's gone.
+    if (Platform.OS === 'ios') {
+      pendingSubmit.current = submit;
+    } else {
+      submit();
+    }
     onClose();
     resetState();
+  };
+
+  const handleDismiss = () => {
+    pendingSubmit.current?.();
+    pendingSubmit.current = null;
   };
 
   const closeModal = () => {
@@ -48,7 +62,11 @@ export const ImageModal: FC<ImageModalProps> = ({
   };
 
   return (
-    <ModalShell isOpen={isOpen} avoidKeyboard={avoidKeyboard}>
+    <ModalShell
+      isOpen={isOpen}
+      avoidKeyboard={avoidKeyboard}
+      onDismiss={handleDismiss}
+    >
       <View style={styles.modal}>
         <View style={styles.header}>
           <Pressable

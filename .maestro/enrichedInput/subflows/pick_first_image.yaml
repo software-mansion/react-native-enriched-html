@@ -20,19 +20,26 @@ appId: swmansion.enriched.example
     when:
       platform: iOS
     commands:
-      # new iOS grid/layout
-      - tapOn:
-          id: 'PXGGridLayout-Info'
-          index: 0
-          optional: true
+      # Target: iOS 26. The picker runs out of process and Maestro only
+      # sometimes sees its cells, so detect it by the app's own UI instead:
+      # the image modal goes away, then the editor gets covered by the picker.
+      - extendedWaitUntil:
+          notVisible:
+            id: 'image-modal-submit-button'
+          timeout: 10000
+      - extendedWaitUntil:
+          notVisible:
+            id: 'editor-input'
+          timeout: 30000
+      - waitForAnimationToEnd
 
-      # fallback: accessibility label for a Photo thumbnail
+      # Centre of the first grid cell. The setup script leaves only copies of
+      # sample_image.jpg in the library, so any cell is the right image.
       - tapOn:
-          text: 'Photo, .*'
-          index: 0
-          optional: true
-      
-      # final fallback: tap on top-left corner where the first photo is
-      - tapOn:
-          point: '33%,20%'
-          optional: true
+          point: '16%,25%'
+
+      # Fail here, not at the screenshot, if the tap didn't pick a photo.
+      - extendedWaitUntil:
+          visible:
+            id: 'editor-input'
+          timeout: 10000
