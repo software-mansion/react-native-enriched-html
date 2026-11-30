@@ -1,14 +1,12 @@
 import type { Mark, MarkType, Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
-import { isMentionIntact } from './isMentionIntact';
 
 export type MentionMarkRange = { from: number; to: number; mark: Mark };
 
 export function removeMentionMarksIfSpansResized(
   transactions: readonly Transaction[],
   oldState: EditorState,
-  newState: EditorState,
-  removeContent: boolean
+  newState: EditorState
 ): Transaction | null {
   if (!transactions.some((tr) => tr.docChanged)) return null;
 
@@ -32,46 +30,8 @@ export function removeMentionMarksIfSpansResized(
       newTo = t.mapping.map(newTo, -1);
     }
 
-    // the edit replaced the whole mention, so nothing of it is left
-    if (
-      newFrom >= newTo ||
-      (removeContent && wholeRangeReplaced(transactions, from, to))
-    ) {
-      continue;
-    }
-
-    const resized = newTo - newFrom !== origLen;
-    const edited =
-      removeContent &&
-      newState.doc.textBetween(newFrom, newTo) !==
-        oldState.doc.textBetween(from, to);
-
-    if (resized || edited) {
-      if (removeContent) {
-        // earlier deletions in this transaction shift the positions
-        tr.delete(tr.mapping.map(newFrom), tr.mapping.map(newTo));
-      } else {
-        tr.removeMark(newFrom, newTo, mark.type);
-      }
-      changed = true;
-    }
-  }
-
-  // mentions that came in with text that doesn't match them (setValue,
-  // defaultValue, paste) have no old version to compare with
-  if (removeContent) {
-    const mismatched = mergeContiguousSameMarkRanges(
-      collectMentionMarkRanges(tr.doc, mentionType)
-    ).filter(
-      ({ from, to, mark }) =>
-        !isMentionIntact(
-          tr.doc.textBetween(from, to),
-          mark.attrs.text as string
-        )
-    );
-    // from the end, so earlier positions stay valid
-    for (const { from, to } of mismatched.reverse()) {
-      tr.delete(from, to);
+    if (newTo - newFrom !== origLen) {
+      tr.removeMark(newFrom, newTo, mark.type);
       changed = true;
     }
   }
@@ -79,7 +39,7 @@ export function removeMentionMarksIfSpansResized(
   return changed ? tr : null;
 }
 
-function collectMentionMarkRanges(
+export function collectMentionMarkRanges(
   doc: Node,
   mentionType: MarkType
 ): MentionMarkRange[] {
@@ -98,34 +58,11 @@ function mergeContiguousSameMarkRanges(
   const merged: MentionMarkRange[] = [];
   for (const range of ranges) {
     const prev = merged[merged.length - 1];
-    if (prev && prev.mark.eq(range.mark) && prev.to === range.from) {
+    if (prev && prev.mark === range.mark && prev.to === range.from) {
       prev.to = range.to;
     } else {
       merged.push({ ...range });
     }
   }
   return merged;
-}
-
-// whether one step replaced the whole range, e.g. text typed over a selected
-// mention or a new value set over it
-function wholeRangeReplaced(
-  transactions: readonly Transaction[],
-  from: number,
-  to: number
-): boolean {
-  let currentFrom = from;
-  let currentTo = to;
-  for (const t of transactions) {
-    for (const map of t.mapping.maps) {
-      let replaced = false;
-      map.forEach((oldStart, oldEnd) => {
-        if (oldStart <= currentFrom && oldEnd >= currentTo) replaced = true;
-      });
-      if (replaced) return true;
-      currentFrom = map.map(currentFrom, 1);
-      currentTo = map.map(currentTo, -1);
-    }
-  }
-  return false;
 }

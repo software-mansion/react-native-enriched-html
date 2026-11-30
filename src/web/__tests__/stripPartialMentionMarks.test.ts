@@ -81,4 +81,33 @@ describe('stripPartialMentionMarks', () => {
       '@Jane@Jane'
     );
   });
+
+  test.each([
+    ['@Jane', '@Ja'],
+    ['ne', '@Jane'],
+  ])('keeps only the whole mention of "%s" and "%s"', (first, second) => {
+    const pair = Fragment.from(
+      schema.node('paragraph', null, [
+        mentioned(first, '@Jane'),
+        mentioned(second, '@Jane'),
+      ])
+    );
+
+    expect(stripPartialMentionMarks(pair, true).firstChild!.textContent).toBe(
+      '@Jane'
+    );
+  });
+
+  test.each(['Hi @Jane', '@Janet', '@Jane @Jane'])(
+    'removes "%s", which is not a sequence of the mention',
+    (text) => {
+      const wrong = Fragment.from(
+        schema.node('paragraph', null, [mentioned(text, '@Jane')])
+      );
+
+      expect(
+        stripPartialMentionMarks(wrong, true).firstChild!.textContent
+      ).toBe('');
+    }
+  );
 });

@@ -1,5 +1,6 @@
 import { Schema } from '@tiptap/pm/model';
 import { EditorState, type Transaction } from '@tiptap/pm/state';
+import { removeChangedMentions } from '../pmPlugins/MentionPlugin/removeChangedMentions';
 import { removeMentionMarksIfSpansResized } from '../pmPlugins/MentionPlugin/removeMentionMarksIfSpansResized';
 
 const schema = new Schema({
@@ -38,12 +39,10 @@ function run(
   const oldState = initialState();
   const tr = edit(oldState);
   const newState = oldState.apply(tr);
-  const fix = removeMentionMarksIfSpansResized(
-    [tr],
-    oldState,
-    newState,
-    removeContent
-  );
+  const plugin = removeContent
+    ? removeChangedMentions
+    : removeMentionMarksIfSpansResized;
+  const fix = plugin([tr], oldState, newState);
   const finalState = fix ? newState.apply(fix) : newState;
   return { fix, doc: finalState.doc };
 }
@@ -155,7 +154,7 @@ describe('removeMentionMarksIfSpansResized', () => {
       state.tr.replaceWith(0, state.doc.content.size, newContent);
 
     expect(run(set, true).doc.textContent).toBe('Hi  and @John');
-    expect(run(set, false).fix).toBeNull();
+    expect(run(set, false).doc.textContent).toBe('Hi @Jake and @John');
   });
 
   test('keeps a mention split into two text nodes with equal marks', () => {
@@ -177,46 +176,89 @@ describe('removeMentionMarksIfSpansResized', () => {
     expect(fix).toBeNull();
   });
 
-  test('keeps two equal mentions that end up touching', () => {
-    const doc = schema.node('doc', null, [
-      schema.node('paragraph', null, [
-        mention('@Jane'),
-        schema.text(' '),
-        mention('@Jane'),
-      ]),
-    ]);
-    const oldState = EditorState.create({ doc });
-    const tr = oldState.tr.delete(6, 7);
-    const newState = oldState.apply(tr);
-    const fix = removeMentionMarksIfSpansResized(
-      [tr],
-      oldState,
-      newState,
-      true
-    );
+  describe('equal mentions next to each other', () => {
+    // "A @Jane@Jane B": the first is 3..8, the second 8..13
+    const edit = (change: (tr: Transaction) => Transaction, between = '') => {
+      const nodes = [schema.text('A '), mention('@Jane')];
+      if (between) nodes.push(schema.text(between));
+      nodes.push(mention('@Jane'), schema.text(' B'));
+      const oldState = EditorState.create({
+        doc: schema.node('doc', null, [schema.node('paragraph', null, nodes)]),
+      });
+      const tr = change(oldState.tr);
+      const newState = oldState.apply(tr);
+      const fix = removeChangedMentions([tr], oldState, newState);
+      const { doc } = fix ? newState.apply(fix) : newState;
+      return [doc.textContent, mentionTexts(doc)];
+    };
 
-    expect((fix ? newState.apply(fix) : newState).doc.textContent).toBe(
-      '@Jane@Jane'
-    );
-  });
+    test.each<[string, (tr: Transaction) => Transaction, string, string[]]>([
+      [
+        'deleting in the first',
+        (tr) => tr.delete(5, 6),
+        'A @Jane B',
+        ['@Jane'],
+      ],
+      [
+        'deleting in the second',
+        (tr) => tr.delete(10, 11),
+        'A @Jane B',
+        ['@Jane'],
+      ],
+      [
+        'typing in the second',
+        (tr) => tr.insertText('x', 10),
+        'A @Jane B',
+        ['@Jane'],
+      ],
+      [
+        'typing a space between',
+        (tr) => tr.insertText(' ', 8),
+        'A @Jane @Jane B',
+        ['@Jane', '@Jane'],
+      ],
+      [
+        'typing text between',
+        (tr) => tr.insertText('hi', 8),
+        'A @Janehi@Jane B',
+        ['@Jane', '@Jane'],
+      ],
+      ['typing across both', (tr) => tr.insertText('z', 6, 10), 'A z B', []],
+      [
+        'replacing the first',
+        (tr) => tr.insertText('z', 3, 8),
+        'A z@Jane B',
+        ['@Jane'],
+      ],
+      [
+        'replacing the second',
+        (tr) => tr.insertText('z', 8, 13),
+        'A @Janez B',
+        ['@Jane'],
+      ],
+      [
+        'typing after them',
+        (tr) => tr.insertText('z', 13),
+        'A @Jane@Janez B',
+        ['@Jane@Jane'],
+      ],
+    ])('%s', (_name, change, text, mentions) => {
+      expect(edit(change)).toEqual([text, mentions]);
+    });
 
-  test('removes an edited mention next to an equal one', () => {
-    const doc = schema.node('doc', null, [
-      schema.node('paragraph', null, [mention('@Jane'), mention('@Jane')]),
-    ]);
-    const oldState = EditorState.create({ doc });
-    const tr = oldState.tr.delete(8, 9);
-    const newState = oldState.apply(tr);
-    const fix = removeMentionMarksIfSpansResized(
-      [tr],
-      oldState,
-      newState,
-      true
-    );
+    test('deleting the text between them keeps both', () => {
+      expect(edit((tr) => tr.delete(8, 9), ' ')).toEqual([
+        'A @Jane@Jane B',
+        ['@Jane@Jane'],
+      ]);
+    });
 
-    expect(
-      (fix ? newState.apply(fix) : newState).doc.textContent
-    ).not.toContain('@Jne');
+    test('typing over a selection that ends in both keeps the text', () => {
+      expect(edit((tr) => tr.insertText('z', 7, 11), ' ')).toEqual([
+        'A z B',
+        [],
+      ]);
+    });
   });
 
   test('keeps a mention whose spaces were collapsed by the HTML parser', () => {

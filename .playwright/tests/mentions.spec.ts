@@ -450,33 +450,6 @@ test('removeInvalidMentionContent: replacing exactly a mention keeps the new tex
     .toEqual('<html><p>Hi Z end</p></html>');
 });
 
-test('removeInvalidMentionContent: equal mentions that end up touching are kept', async ({
-  page,
-}) => {
-  await gotoMentionTest(page);
-  await page.locator(sel.removeInvalidToggle).click();
-  const editor = mentionEditor(page);
-  const mention = '<mention text="Jane" indicator="@" id="1">Jane</mention> ';
-  await editor.click();
-  for (let i = 1; i <= 2; i++) {
-    await editor.pressSequentially('@', { delay: 80 });
-    await page.locator(sel.setUserButton).click();
-    await expect
-      .poll(async () => await htmlOutput(page).textContent())
-      .toEqual(`<html><p>${mention.repeat(i)}</p></html>`);
-    await editor.press('End');
-  }
-  // "Jane Jane ": delete the space between the mentions
-  await editor.press('Home');
-  for (let i = 0; i < 4; i++) {
-    await editor.press('ArrowRight');
-  }
-  await editor.press('Delete');
-  await expect
-    .poll(async () => await htmlOutput(page).textContent())
-    .toContain('JaneJane');
-});
-
 const pasteCases = [
   {
     name: 'a valid mention split by formatting is kept',
@@ -514,3 +487,87 @@ for (const { name, pasted, expected } of pasteCases) {
       .toEqual(`<html><p>${expected}</p></html>`);
   });
 }
+
+const JANE = '<mention text="Jane" indicator="@" id="1">Jane</mention>';
+
+// "Jane Jane " with both as mentions and the caret at the start
+async function insertTwoMentions(page: Page): Promise<void> {
+  const editor = mentionEditor(page);
+  await editor.click();
+  for (let i = 1; i <= 2; i++) {
+    await editor.pressSequentially('@', { delay: 80 });
+    await page.locator(sel.setUserButton).click();
+    await expect
+      .poll(async () => await htmlOutput(page).textContent())
+      .toEqual(`<html><p>${`${JANE} `.repeat(i)}</p></html>`);
+    await editor.press('End');
+  }
+  await editor.press('Home');
+}
+
+async function moveRight(page: Page, steps: number): Promise<void> {
+  for (let i = 0; i < steps; i++) {
+    await mentionEditor(page).press('ArrowRight');
+  }
+  // the editor picks up the new caret position asynchronously
+  await page.waitForTimeout(200);
+}
+
+test('removeInvalidMentionContent: equal mentions that end up touching are kept', async ({
+  page,
+}) => {
+  await gotoMentionTest(page);
+  await page.locator(sel.removeInvalidToggle).click();
+  await insertTwoMentions(page);
+  await moveRight(page, 4);
+  await mentionEditor(page).press('Delete');
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toContain('JaneJane');
+});
+
+test('removeInvalidMentionContent: editing one of two touching equal mentions keeps the other', async ({
+  page,
+}) => {
+  await gotoMentionTest(page);
+  await page.locator(sel.removeInvalidToggle).click();
+  await insertTwoMentions(page);
+  await moveRight(page, 4);
+  await mentionEditor(page).press('Delete');
+  await moveRight(page, 2);
+  await mentionEditor(page).press('x');
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toEqual(`<html><p>${JANE} </p></html>`);
+});
+
+test('removeInvalidMentionContent: a space typed between touching equal mentions keeps both', async ({
+  page,
+}) => {
+  await gotoMentionTest(page);
+  await page.locator(sel.removeInvalidToggle).click();
+  await insertTwoMentions(page);
+  await moveRight(page, 4);
+  await mentionEditor(page).press('Delete');
+  await mentionEditor(page).press('Space');
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toEqual(`<html><p>${JANE} ${JANE} </p></html>`);
+});
+
+test('removeInvalidMentionContent: undo brings the removed mention back', async ({
+  page,
+}) => {
+  await gotoMentionTest(page);
+  await page.locator(sel.removeInvalidToggle).click();
+  await insertMentionAndMoveLeft(page, 3);
+  await page.waitForTimeout(700);
+  await mentionEditor(page).press('x');
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toEqual('<html><p> </p></html>');
+  await mentionEditor(page).press('ControlOrMeta+z');
+  await expect
+    .poll(async () => await htmlOutput(page).textContent())
+    .toEqual(`<html><p>${JANE} </p></html>`);
+});

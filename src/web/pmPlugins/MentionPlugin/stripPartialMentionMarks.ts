@@ -1,6 +1,6 @@
 import { Fragment } from '@tiptap/pm/model';
 import type { Mark, Node } from '@tiptap/pm/model';
-import { isMentionIntact } from './isMentionIntact';
+import { splitMentionRun } from './splitMentionRun';
 
 const mentionMark = (node: Node): Mark | undefined =>
   node.marks.find((m) => m.type.name === 'mention');
@@ -42,9 +42,15 @@ function removePartialMentions(fragment: Fragment): Fragment {
 
   const flushRun = () => {
     const mark = run[0] && mentionMark(run[0]);
-    const text = run.map((node) => node.text).join('');
-    if (mark && isMentionIntact(text, mark.attrs.text as string)) {
-      nodes.push(...run);
+    if (mark) {
+      const text = run.map((node) => node.text).join('');
+      splitMentionRun(text, mark.attrs.text as string)
+        .filter(({ intact }) => intact)
+        .forEach(({ start, end }) =>
+          Fragment.fromArray(run)
+            .cut(start, end)
+            .forEach((node) => nodes.push(node))
+        );
     }
     run = [];
   };
