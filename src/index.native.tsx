@@ -17,6 +17,7 @@ export type {
   MentionStyleProperties,
   FocusEvent,
   BlurEvent,
+  ScrollEvent,
   EnrichedTextInputInstance,
   ContextMenuItem,
   OnChangeMentionEvent,
