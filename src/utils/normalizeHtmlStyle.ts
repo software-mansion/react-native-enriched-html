@@ -11,6 +11,7 @@ import {
   DEFAULT_ENRICHED_TEXT_STYLE,
 } from './defaultHtmlStyle';
 import { expandMentionStylesForIndicators } from './expandMentionStylesForIndicators';
+import { omitUndefined } from './omitUndefined';
 
 const MENTION_DEFAULT_KEY = '_default';
 
@@ -74,12 +75,12 @@ const convertToEnrichedTextHtmlStyleInternal = (
       if (typeof value === 'object' && value !== null) {
         mentionStyles[key] = {
           ...DEFAULT_ENRICHED_TEXT_STYLE.mention,
-          ...(value as MentionStyleProperties),
+          ...omitUndefined(value as MentionStyleProperties),
         };
       } else {
         mentionStyles[MENTION_DEFAULT_KEY] = {
           ...DEFAULT_ENRICHED_TEXT_STYLE.mention,
-          ...(mention as MentionStyleProperties),
+          ...omitUndefined(mention as MentionStyleProperties),
         };
       }
     }
@@ -115,7 +116,7 @@ const assignDefaultValues = <T extends Record<string, any>>(
 
     merged[key] = {
       ...(base[key] ?? {}),
-      ...(style[key as keyof typeof style] as object),
+      ...omitUndefined(style[key as keyof typeof style] as object),
     };
   }
 
