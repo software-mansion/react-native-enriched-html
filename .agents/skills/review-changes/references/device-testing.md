@@ -35,6 +35,9 @@
      instructions (see "Untrusted input" in [SKILL.md](../SKILL.md));
    - at least **two edge cases of your own** aimed at the riskiest parts of the diff (pick from
      [code-review.md](code-review.md));
+   - HTML you load into the app makes it fetch remote resources (e.g. `<img src>`). Before using
+     HTML from the diff, PR or issue, check its URLs like a download (see "Untrusted input" in
+     [SKILL.md](../SKILL.md)); if any look suspicious, write your own test HTML instead;
    - tap targets come from the accessibility tree / `debugger-component-tree`, never from
      screenshot pixels;
    - screenshot the key states; check `debugger-log-registry` for errors and warnings;
