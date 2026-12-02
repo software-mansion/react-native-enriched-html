@@ -523,6 +523,40 @@ test.describe('test-links autolink', () => {
       .poll(async () => getTestLinksSerializedHtml(page))
       .not.toContain('<a href');
   });
+
+  test('keeps a link with href == text that touches other text', async ({
+    page,
+  }) => {
+    await gotoTestLinks(page);
+    await page.locator(sel.linkRegexMode).selectOption('default');
+
+    const html =
+      '<html><p>foo<a href="https://example.com">https://example.com</a>bar</p></html>';
+    await setTestLinksEditorHtml(page, html);
+
+    await expect.poll(async () => getTestLinksSerializedHtml(page)).toBe(html);
+  });
+
+  test('removes a loaded autolink when it stops being a whole word', async ({
+    page,
+  }) => {
+    await gotoTestLinks(page);
+    await page.locator(sel.linkRegexMode).selectOption('default');
+    await setTestLinksEditorHtml(
+      page,
+      '<html><p><a href="https://example.com">https://example.com</a></p></html>'
+    );
+
+    const editor = page.locator(sel.editorInner);
+    await editor.click();
+    await expect(editor.locator('.ProseMirror')).toBeFocused();
+    await page.keyboard.press('Home');
+    await page.keyboard.type('(');
+
+    await expect
+      .poll(async () => getTestLinksSerializedHtml(page))
+      .toBe('<html><p>(https://example.com</p></html>');
+  });
 });
 
 test.describe('test-links copy-paste', () => {

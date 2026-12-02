@@ -14,6 +14,38 @@ function isFullLinkMatch(text: string, linkRegex: RegExp | undefined): boolean {
   return ranges.some((r) => r.start === 0 && r.endExclusive === text.length);
 }
 
+// Elements whose text AutolinkPlugin treats as part of the surrounding word.
+// Anything else (blocks, <br>, <img>, code, mentions) ends the word there.
+const WORD_INLINE_TAGS = new Set(['A', 'B', 'I', 'U', 'S', 'SPAN']);
+
+function adjacentChar(el: Element, side: 'before' | 'after'): string | null {
+  let node: Node = el;
+  while (true) {
+    let sibling = side === 'before' ? node.previousSibling : node.nextSibling;
+    while (sibling) {
+      const isText = sibling.nodeType === Node.TEXT_NODE;
+      if (!isText && !WORD_INLINE_TAGS.has(sibling.nodeName)) return null;
+      const text = sibling.textContent ?? '';
+      if (text.length > 0) {
+        return side === 'before' ? text[text.length - 1]! : text[0]!;
+      }
+      sibling =
+        side === 'before' ? sibling.previousSibling : sibling.nextSibling;
+    }
+    const parent = node.parentElement;
+    if (!parent || !WORD_INLINE_TAGS.has(parent.nodeName)) return null;
+    node = parent;
+  }
+}
+
+// AutolinkPlugin removes auto links that are not a whole word, so a link
+// touching other text has to be a manual one, or it is lost on load.
+function isWholeWord(el: Element): boolean {
+  return [adjacentChar(el, 'before'), adjacentChar(el, 'after')].every(
+    (char) => char === null || /\s/.test(char)
+  );
+}
+
 export const EnrichedLink = Link.extend<
   LinkOptions & { getLinkRegex: () => RegExp | null | undefined }
 >({
@@ -46,7 +78,7 @@ export const EnrichedLink = Link.extend<
           const linkRegex = this.options.getLinkRegex();
           if (linkRegex === null) return false;
 
-          return isFullLinkMatch(href, linkRegex);
+          return isFullLinkMatch(href, linkRegex) && isWholeWord(el);
         },
         renderHTML: () => {
           return {};
