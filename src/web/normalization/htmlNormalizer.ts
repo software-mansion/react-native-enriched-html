@@ -488,13 +488,27 @@ function flattenBqNode(
     }
     return;
   }
+  // A code block can't be nested in a blockquote, so its lines become separate
+  // paragraphs. Its inline content is collected whole first (as for a
+  // top-level code block), so both newlines and <br>s split it.
+  if (isCodeBlockNode(node) && isPurelyInline(node)) {
+    flushInlineP(ib, out);
+    walkChildren(node, ib, inherited);
+    if (hasCodeLineBreak(ib.buf)) {
+      out.buf += emitCodeLines(ib.buf, emitAlignment(node, 'p'));
+      ib.buf = '';
+    } else {
+      flushInlineP(ib, out, emitAlignment(node, 'p'));
+    }
+    return;
+  }
   if (isBlockProducing(node) || isBlockquoteNode(node)) {
     flushInlineP(ib, out);
     flattenBqChildren(node, ib, out, inherited);
     // A code block can't be nested in a blockquote, so its lines become
     // separate paragraphs.
     if (isCodeBlockNode(node) && hasCodeLineBreak(ib.buf)) {
-      out.buf += emitCodeLines(ib.buf);
+      out.buf += emitCodeLines(ib.buf, emitAlignment(node, 'p'));
       ib.buf = '';
       return;
     }
@@ -572,6 +586,23 @@ function flattenLiNode(
   }
   if (isBrNode(node)) {
     flushLiBuffer(ib, out, ctx);
+    return;
+  }
+  // A code block can't be nested in a list item, so its lines become separate
+  // items, like lines split by <br>. Its inline content is collected whole
+  // first (as for a top-level code block), so both newlines and <br>s split
+  // it. Empty lines are dropped.
+  if (isCodeBlockNode(node) && isPurelyInline(node)) {
+    flushLiBuffer(ib, out, ctx);
+    walkChildren(node, ib, ctx.inherited);
+    if (hasCodeLineBreak(ib.buf)) {
+      splitCodeLines(ib.buf, (line, hasContent) => {
+        if (hasContent) flushLiBuffer({ buf: line }, out, ctx);
+      });
+      ib.buf = '';
+    } else {
+      flushLiBuffer(ib, out, ctx);
+    }
     return;
   }
   if (isBlockProducing(node) || isBlockquoteNode(node)) {
@@ -758,13 +789,13 @@ function splitCodeLines(
 }
 
 /** Emits a code block's inline HTML as one <p> per line (see splitCodeLines).
- *  An empty line becomes <br>. */
-function emitCodeLines(html: string): string {
-  if (!hasCodeLineBreak(html)) return `<p>${html}</p>`;
+ *  An empty line becomes <br>. `pAttrs` (e.g. text-align) go on every <p>. */
+function emitCodeLines(html: string, pAttrs = ''): string {
+  if (!hasCodeLineBreak(html)) return `<p${pAttrs}>${html}</p>`;
 
   let out = '';
   splitCodeLines(html, (line, hasContent) => {
-    out += hasContent ? `<p>${line}</p>` : '<br>';
+    out += hasContent ? `<p${pAttrs}>${line}</p>` : '<br>';
   });
   return out;
 }

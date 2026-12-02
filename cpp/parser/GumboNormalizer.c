@@ -690,10 +690,13 @@ static void walk_node(GumboNode *node, buffer_t *out,
  *  has_content is false for an empty line. */
 typedef void (*code_line_fn)(buffer_t *line, bool has_content, void *ctx);
 
+static void walk_children(GumboNode *node, buffer_t *out,
+                          const custom_style_t *inherited);
 static bool has_code_line_break(const char *html, size_t len);
 static void split_code_lines(const char *html, size_t len,
                              code_line_fn emit_line, void *ctx);
-static void emit_code_lines(const char *html, size_t len, buffer_t *out);
+static void emit_code_lines(const char *html, size_t len, buffer_t *out,
+                            GumboElement *align_el);
 
 /* ------------------------------------------------------------------ */
 /*  Blockquote content flattening                                      */
@@ -773,13 +776,27 @@ static void flatten_bq_node(GumboNode *node, buffer_t *ib, buffer_t *out,
     }
     return;
   }
+  // A code block can't be nested in a blockquote, so its lines become separate
+  // paragraphs. Its inline content is collected whole first (as for a
+  // top-level code block), so both newlines and <br>s split it.
+  if (is_code_block_node(node) && is_purely_inline(node)) {
+    flush_inline_p(ib, out, NULL);
+    walk_children(node, ib, inherited);
+    if (has_code_line_break(ib->data, ib->len)) {
+      emit_code_lines(ib->data, ib->len, out, &node->v.element);
+      buffer_clear(ib);
+    } else {
+      flush_inline_p(ib, out, &node->v.element);
+    }
+    return;
+  }
   if (is_block_producing(node) || is_blockquote_node(node)) {
     flush_inline_p(ib, out, NULL);
     flatten_bq_children(node, ib, out, inherited);
     // A code block can't be nested in a blockquote, so its lines become
     // separate paragraphs.
     if (is_code_block_node(node) && has_code_line_break(ib->data, ib->len)) {
-      emit_code_lines(ib->data, ib->len, out);
+      emit_code_lines(ib->data, ib->len, out, &node->v.element);
       buffer_clear(ib);
       return;
     }
@@ -880,6 +897,22 @@ static void flatten_li_node(GumboNode *node, buffer_t *ib, buffer_t *out,
   }
   if (is_br_node(node)) {
     flush_li_buffer(ib, out, ctx);
+    return;
+  }
+  // A code block can't be nested in a list item, so its lines become separate
+  // items, like lines split by <br>. Its inline content is collected whole
+  // first (as for a top-level code block), so both newlines and <br>s split
+  // it.
+  if (is_code_block_node(node) && is_purely_inline(node)) {
+    flush_li_buffer(ib, out, ctx);
+    walk_children(node, ib, ctx->inherited);
+    if (has_code_line_break(ib->data, ib->len)) {
+      li_code_line_ctx_t line_ctx = {out, ctx};
+      split_code_lines(ib->data, ib->len, emit_li_code_line, &line_ctx);
+      buffer_clear(ib);
+    } else {
+      flush_li_buffer(ib, out, ctx);
+    }
     return;
   }
   if (is_block_producing(node) || is_blockquote_node(node)) {
@@ -1104,28 +1137,38 @@ static void split_code_lines(const char *html, size_t len,
   free(open.len);
 }
 
+typedef struct {
+  buffer_t *out;
+  GumboElement *align_el; /* text-align source for each <p>; may be NULL */
+} code_p_ctx_t;
+
 /** Emits a code line as a <p>, or an empty one as <br>. */
 static void emit_code_line_p(buffer_t *line, bool has_content, void *ctx) {
-  buffer_t *out = (buffer_t *)ctx;
+  code_p_ctx_t *c = (code_p_ctx_t *)ctx;
   if (has_content) {
-    buffer_append_str(out, "<p>");
-    buffer_append(out, line->data, line->len);
-    buffer_append_str(out, "</p>");
+    buffer_append_str(c->out, "<p");
+    if (c->align_el)
+      emit_alignment(c->align_el, "p", c->out);
+    buffer_append_str(c->out, ">");
+    buffer_append(c->out, line->data, line->len);
+    buffer_append_str(c->out, "</p>");
   } else {
-    buffer_append_str(out, "<br>");
+    buffer_append_str(c->out, "<br>");
   }
 }
 
 /** Emits a code block's inline HTML as one <p> per line (see
- *  split_code_lines). An empty line becomes <br>. */
-static void emit_code_lines(const char *html, size_t len, buffer_t *out) {
+ *  split_code_lines). An empty line becomes <br>. Each <p> gets the
+ *  text-align of align_el, if given. */
+static void emit_code_lines(const char *html, size_t len, buffer_t *out,
+                            GumboElement *align_el) {
+  code_p_ctx_t ctx = {out, align_el};
   if (!has_code_line_break(html, len)) {
-    buffer_append_str(out, "<p>");
-    buffer_append(out, html, len);
-    buffer_append_str(out, "</p>");
+    buffer_t line = {(char *)html, len, len};
+    emit_code_line_p(&line, true, &ctx);
     return;
   }
-  split_code_lines(html, len, emit_code_line_p, out);
+  split_code_lines(html, len, emit_code_line_p, &ctx);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1375,7 +1418,7 @@ static void walk_node(GumboNode *node, buffer_t *out,
       if (is_purely_inline(node)) {
         buffer_t code = buffer_create(64);
         walk_children(node, &code, inherited);
-        emit_code_lines(code.data, code.len, out);
+        emit_code_lines(code.data, code.len, out, NULL);
         free(code.data);
       } else {
         walk_children(node, out, inherited);
