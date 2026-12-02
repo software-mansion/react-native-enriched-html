@@ -226,7 +226,7 @@ object MeasurementStore {
       }
 
     val size = measure(width, value.spannable, paint, value.paintParams.useLocalePreferredLineHeight)
-    data[id] = MeasurementParams(true, width, size, value.spannable, value.paintParams)
+    data[id] = MeasurementParams(true, width, size, value.spannable, value.paintParams, value.maxTextHeight)
     return size
   }
 
