@@ -18,6 +18,7 @@ export type {
   MentionStyleProperties,
   FocusEvent,
   BlurEvent,
+  ScrollEvent,
   EnrichedTextInputInstance,
   EnrichedTextInstance,
   ContextMenuItem,
@@ -26,5 +27,6 @@ export type {
   OnMentionPressEvent,
   OnLinkPressEvent,
   TextShortcut,
+  TextShortcutStyle,
   OnImagePressEvent,
 } from './types';
