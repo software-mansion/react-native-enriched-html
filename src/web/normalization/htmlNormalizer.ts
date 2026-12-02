@@ -117,6 +117,11 @@ function isBrNode(node: Node | null): boolean {
   return tagName(node) === 'br';
 }
 
+function isCodeBlockNode(node: Node | null): boolean {
+  const name = tagName(node);
+  return name === 'pre' || name === 'codeblock';
+}
+
 function isBlockProducing(node: Node | null): boolean {
   const n = tagName(node);
   if (!n) return false;
@@ -483,9 +488,30 @@ function flattenBqNode(
     }
     return;
   }
+  // A code block can't be nested in a blockquote, so its lines become separate
+  // paragraphs. Its inline content is collected whole first (as for a
+  // top-level code block), so both newlines and <br>s split it.
+  if (isCodeBlockNode(node) && isPurelyInline(node)) {
+    flushInlineP(ib, out);
+    walkChildren(node, ib, inherited);
+    if (hasCodeLineBreak(ib.buf)) {
+      out.buf += emitCodeLines(ib.buf, emitAlignment(node, 'p'));
+      ib.buf = '';
+    } else {
+      flushInlineP(ib, out, emitAlignment(node, 'p'));
+    }
+    return;
+  }
   if (isBlockProducing(node) || isBlockquoteNode(node)) {
     flushInlineP(ib, out);
     flattenBqChildren(node, ib, out, inherited);
+    // A code block can't be nested in a blockquote, so its lines become
+    // separate paragraphs.
+    if (isCodeBlockNode(node) && hasCodeLineBreak(ib.buf)) {
+      out.buf += emitCodeLines(ib.buf, emitAlignment(node, 'p'));
+      ib.buf = '';
+      return;
+    }
     // The flattened block becomes a <p>; carry over its text-align (if any).
     flushInlineP(ib, out, emitAlignment(node, 'p'));
     return;
@@ -562,9 +588,35 @@ function flattenLiNode(
     flushLiBuffer(ib, out, ctx);
     return;
   }
+  // A code block can't be nested in a list item, so its lines become separate
+  // items, like lines split by <br>. Its inline content is collected whole
+  // first (as for a top-level code block), so both newlines and <br>s split
+  // it. Empty lines are dropped.
+  if (isCodeBlockNode(node) && isPurelyInline(node)) {
+    flushLiBuffer(ib, out, ctx);
+    walkChildren(node, ib, ctx.inherited);
+    if (hasCodeLineBreak(ib.buf)) {
+      splitCodeLines(ib.buf, (line, hasContent) => {
+        if (hasContent) flushLiBuffer({ buf: line }, out, ctx);
+      });
+      ib.buf = '';
+    } else {
+      flushLiBuffer(ib, out, ctx);
+    }
+    return;
+  }
   if (isBlockProducing(node) || isBlockquoteNode(node)) {
     flushLiBuffer(ib, out, ctx);
     flattenLiChildren(node, ib, out, ctx);
+    // A code block can't be nested in a list item, so its lines become
+    // separate items, like lines split by <br>. Empty lines are dropped.
+    if (isCodeBlockNode(node) && hasCodeLineBreak(ib.buf)) {
+      splitCodeLines(ib.buf, (line, hasContent) => {
+        if (hasContent) flushLiBuffer({ buf: line }, out, ctx);
+      });
+      ib.buf = '';
+      return;
+    }
     flushLiBuffer(ib, out, ctx);
     return;
   }
@@ -680,16 +732,17 @@ function hasCodeLineBreak(html: string): boolean {
 }
 
 /**
- * Emits normalized inline HTML of a code block (from <pre> or <codeblock>) as
- * one <p> per line, since line breaks in code are significant. A line break is
- * a newline in text or a <br>. Inline tags open across a break are closed
- * before it and reopened after it. An empty line becomes <br>, and a trailing
- * empty line (`a\n</pre>`) is dropped, as browsers don't render it either.
+ * Splits normalized inline HTML of a code block (from <pre> or <codeblock>)
+ * into lines, since line breaks in code are significant. A line break is a
+ * newline in text or a <br>. Inline tags open across a break are closed before
+ * it and reopened after it. `emitLine` gets each line, with `hasContent` false
+ * for an empty one. A trailing empty line (`a\n</pre>`) is dropped, as browsers
+ * don't render it either.
  */
-function emitCodeLines(html: string): string {
-  if (!hasCodeLineBreak(html)) return `<p>${html}</p>`;
-
-  let out = '';
+function splitCodeLines(
+  html: string,
+  emitLine: (line: string, hasContent: boolean) => void
+): void {
   const openTags: string[] = [];
   let line = '';
   let hasContent = false;
@@ -699,7 +752,7 @@ function emitCodeLines(html: string): string {
       const name = openTags[d]!.slice(1).split(/[\s>]/, 1)[0];
       line += `</${name}>`;
     }
-    out += hasContent ? `<p>${line}</p>` : '<br>';
+    emitLine(line, hasContent);
     line = openTags.join('');
     hasContent = false;
   };
@@ -733,6 +786,17 @@ function emitCodeLines(html: string): string {
     i++;
   }
   if (hasContent) flushLine();
+}
+
+/** Emits a code block's inline HTML as one <p> per line (see splitCodeLines).
+ *  An empty line becomes <br>. `pAttrs` (e.g. text-align) go on every <p>. */
+function emitCodeLines(html: string, pAttrs = ''): string {
+  if (!hasCodeLineBreak(html)) return `<p${pAttrs}>${html}</p>`;
+
+  let out = '';
+  splitCodeLines(html, (line, hasContent) => {
+    out += hasContent ? `<p${pAttrs}>${line}</p>` : '<br>';
+  });
   return out;
 }
 
