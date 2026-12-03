@@ -232,36 +232,13 @@
                    [htmlWithoutSpaces hasSuffix:@"</html>"];
 
   if (isWrapped) {
-    // remove html tags, might be with newlines or without them
+    // Editor's own HTML: remove the html tags; their surrounding newlines were
+    // already stripped.
     fixedHtml = [htmlWithoutSpaces copy];
-    // firstly remove newlined html tags if any:
-    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>\n"
-                                                     withString:@""];
-    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"\n</html>"
-                                                     withString:@""];
-    // fallback; remove html tags without their newlines
     fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>"
                                                      withString:@""];
     fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"</html>"
                                                      withString:@""];
-
-    // Additionally, try getting the content from between body tags if there
-    // are some:
-
-    // Firstly make sure there are no newlines between them.
-    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<body>\n"
-                                                     withString:@"<body>"];
-    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"\n</body>"
-                                                     withString:@"</body>"];
-    // Then, if there actually are body tags, use the content between them.
-    NSRange openingBodyRange = [htmlWithoutSpaces rangeOfString:@"<body>"];
-    NSRange closingBodyRange = [htmlWithoutSpaces rangeOfString:@"</body>"];
-    if (openingBodyRange.length != 0 && closingBodyRange.length != 0) {
-      NSInteger newStart = openingBodyRange.location + 6;
-      NSInteger newEnd = closingBodyRange.location - 1;
-      fixedHtml = [htmlWithoutSpaces
-          substringWithRange:NSMakeRange(newStart, newEnd - newStart + 1)];
-    }
   } else if (useHtmlNormalizer) {
     // External HTML (from Google Docs, Word, web pages, etc.)
     // Run through the Gumbo-based normalizer to convert arbitrary HTML
