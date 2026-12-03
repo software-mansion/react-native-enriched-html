@@ -814,6 +814,9 @@ If `true`, external HTML pasted or inserted into the input (for example from
 Google Docs, Word, or web pages) is normalized into the canonical tag subset
 that the enriched parser understands. See
 [Normalization](/fundamentals/core-concepts#normalization).
+If `false`, only the editor's own HTML (wrapped in `<html>`) is parsed; any
+other value is inserted as plain text, and pasted external HTML is replaced
+with the clipboard's plain text.
 
 | Type      | Default | Platforms         |
 | --------- | ------- | ----------------- |
