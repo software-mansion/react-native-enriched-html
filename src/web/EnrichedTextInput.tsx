@@ -31,6 +31,7 @@ import { useOnLinkDetected } from './tiptapWatchers/useOnLinkDetected';
 import type { LinkEmitterState } from './tiptapWatchers/emitLinkDetected';
 import {
   prepareHtmlForTiptap,
+  preparePastedHtmlForTiptap,
   normalizeHtmlFromTiptap,
 } from './normalization/tiptapHtmlNormalizer';
 import { ENRICHED_TEXT_INPUT_DEFAULT_PROPS } from '../utils/EnrichedTextInputDefaultProps';
@@ -66,6 +67,7 @@ import { MergeAdjacentSameKindBlocksPlugin } from './pmPlugins/MergeAdjacentSame
 import { OrderedListMarkerWidthPlugin } from './pmPlugins/OrderedListMarkerWidthPlugin';
 import { StripMarksInCodeBlockPlugin } from './pmPlugins/StripMarksInCodeBlockPlugin';
 import { handleClipboardPasteImages } from './utils/pasteImages';
+import { handlePasteExternalHtmlAsText } from './utils/pasteExternalHtmlAsText';
 import {
   MentionPlugin,
   setMention,
@@ -311,18 +313,23 @@ export const EnrichedTextInput = ({
           },
           mousedown: (_view, event) => handleLinkMouseDown(event),
         },
-        handlePaste: (_view, event) =>
+        handlePaste: (view, event) =>
           handleClipboardPasteImages(
             event,
             () => editorInstanceRef.current,
             () => onPasteImagesRef.current
+          ) ||
+          handlePasteExternalHtmlAsText(
+            view,
+            event,
+            useHtmlNormalizerRef.current
           ),
         attributes: {
           autoCapitalize,
           enterkeyhint: returnKeyTypeToEnterKeyHint(returnKeyType),
         },
         transformPastedHTML: (html) => {
-          return prepareHtmlForTiptap(
+          return preparePastedHtmlForTiptap(
             html,
             useHtmlNormalizerRef.current,
             sanitizationConfigRef.current

@@ -1,22 +1,44 @@
-import { normalizeHtml } from './htmlNormalizer';
+import type { SanitizationConfig } from '../../types';
+import { isInternalHtml, prepareIncomingHtml } from './incomingHtml';
 import { withBaseFontFamilyFallback } from '../styleConversion/enrichedStyleToCSSVariables';
 
 export function prepareHtmlForWeb(
   html: string,
-  useHtmlNormalizer: boolean | undefined
+  useHtmlNormalizer: boolean | undefined,
+  sanitizationConfig?: SanitizationConfig
 ): string {
-  if (useHtmlNormalizer) {
-    html = normalizeHtml(html);
-  }
+  const isInternal = isInternalHtml(html);
+  html = prepareIncomingHtml(html, useHtmlNormalizer, sanitizationConfig);
 
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
 
+  if (isInternal) {
+    removeLayoutWhitespace(doc.body);
+  }
   wrapBareLiContentInParagraph(doc);
   checkboxHtmlToWeb(doc);
   addFontFamilyFallback(doc);
 
   return doc.body.innerHTML;
+}
+
+/*
+ * The editor's HTML can be pretty-printed. That whitespace would render as empty
+ * lines, so drop whitespace-only text outside of text tags.
+ */
+function removeLayoutWhitespace(body: HTMLElement) {
+  const containers = [
+    body,
+    ...body.querySelectorAll('ul, ol, blockquote, codeblock'),
+  ];
+  for (const container of containers) {
+    for (const node of Array.from(container.childNodes)) {
+      if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) {
+        node.remove();
+      }
+    }
+  }
 }
 
 /*
