@@ -835,18 +835,20 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     }
   }
 
-  // autoCorrect
-  if (newViewProps.autoCorrect != oldViewProps.autoCorrect) {
-    textView.autocorrectionType = newViewProps.autoCorrect
-                                      ? UITextAutocorrectionTypeYes
-                                      : UITextAutocorrectionTypeNo;
+  // Codegen's false defaults can match the initial props while UITextView
+  // still uses its system defaults. Synchronize the native state before focus.
+  UITextAutocorrectionType autocorrectionType =
+      newViewProps.autoCorrect ? UITextAutocorrectionTypeYes
+                              : UITextAutocorrectionTypeNo;
+  if (textView.autocorrectionType != autocorrectionType) {
+    textView.autocorrectionType = autocorrectionType;
   }
 
-  // spellCheck
-  if (newViewProps.spellCheck != oldViewProps.spellCheck) {
-    textView.spellCheckingType = newViewProps.spellCheck
-                                     ? UITextSpellCheckingTypeYes
-                                     : UITextSpellCheckingTypeNo;
+  UITextSpellCheckingType spellCheckingType =
+      newViewProps.spellCheck ? UITextSpellCheckingTypeYes
+                             : UITextSpellCheckingTypeNo;
+  if (textView.spellCheckingType != spellCheckingType) {
+    textView.spellCheckingType = spellCheckingType;
   }
 
   // isOnChangeHtmlSet
