@@ -233,12 +233,12 @@
 
   if (isWrapped) {
     // Editor's own HTML: remove the html tags; their surrounding newlines were
-    // already stripped.
+    // already stripped. Body tags are removed too.
     fixedHtml = [htmlWithoutSpaces copy];
-    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>"
-                                                     withString:@""];
-    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"</html>"
-                                                     withString:@""];
+    for (NSString *tag in @[ @"<html>", @"</html>", @"<body>", @"</body>" ]) {
+      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:tag
+                                                       withString:@""];
+    }
   } else if (useHtmlNormalizer) {
     // External HTML (from Google Docs, Word, web pages, etc.)
     // Run through the Gumbo-based normalizer to convert arbitrary HTML
