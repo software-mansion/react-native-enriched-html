@@ -10,7 +10,7 @@ export function copyEnrichedTextSelection(
   clipboardData: DataTransfer | null
 ): boolean {
   const selection = container.ownerDocument.getSelection();
-  if (!clipboardData || !selection || selection.rangeCount === 0) return false;
+  if (!clipboardData || !selection || selection.rangeCount !== 1) return false;
   if (selection.isCollapsed) return false;
 
   const range = selection.getRangeAt(0);

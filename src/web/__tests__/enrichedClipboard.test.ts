@@ -111,4 +111,20 @@ describe('copyEnrichedTextSelection', () => {
     expect(copied).toBe(false);
     outside.remove();
   });
+
+  test('leaves the default copy to a selection of several ranges', () => {
+    // jsdom supports a single range only; Firefox allows several.
+    const getSelection = jest
+      .spyOn(document, 'getSelection')
+      .mockReturnValue({ rangeCount: 2, isCollapsed: false } as Selection);
+    const setData = jest.fn();
+
+    expect(
+      copyEnrichedTextSelection(container, {
+        setData,
+      } as unknown as DataTransfer)
+    ).toBe(false);
+    expect(setData).not.toHaveBeenCalled();
+    getSelection.mockRestore();
+  });
 });

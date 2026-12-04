@@ -82,6 +82,15 @@ describe('prepareHtmlForWeb', () => {
     );
   });
 
+  test('keeps &nbsp; between tags of editor HTML', () => {
+    expect(
+      prepareHtmlForWeb(
+        '<html><blockquote><b>A</b>&nbsp;<i>B</i></blockquote></html>',
+        true
+      )
+    ).toBe('<blockquote><b>A</b>&nbsp;<i>B</i></blockquote>');
+  });
+
   test('keeps whitespace in normalized HTML', () => {
     expect(prepareHtmlForWeb('<b>a</b> <i>b</i>', true)).toBe(
       '<b>a</b> <i>b</i>'

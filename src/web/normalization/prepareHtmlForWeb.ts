@@ -34,7 +34,11 @@ function removeLayoutWhitespace(body: HTMLElement) {
   ];
   for (const container of containers) {
     for (const node of Array.from(container.childNodes)) {
-      if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) {
+      // ASCII whitespace only.
+      if (
+        node.nodeType === Node.TEXT_NODE &&
+        /^[ \t\n\r\f]*$/.test(node.textContent ?? '')
+      ) {
         node.remove();
       }
     }
