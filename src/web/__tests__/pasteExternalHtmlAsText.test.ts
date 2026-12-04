@@ -14,10 +14,22 @@ function paste(
   return { handled, pasteText };
 }
 
+// The clipboard HTML format of Windows Chromium.
+const windowsClipboardHtml = (fragment: string) =>
+  `<html>\r\n<body>\r\n<!--StartFragment-->${fragment}<!--EndFragment-->\r\n</body>\r\n</html>`;
+
 describe('handlePasteExternalHtmlAsText', () => {
-  test('pastes external HTML as plain text with the normalizer off', () => {
+  test.each([
+    ['plain external HTML', '<b>a</b>'],
+    ['external HTML from Windows Chromium', windowsClipboardHtml('<b>a</b>')],
+    ['HTML from another ProseMirror editor', '<p data-pm-slice="1 1 []">a</p>'],
+    [
+      'HTML that only mentions the marker in its text',
+      '<p><b>data-enriched-clipboard</b></p>',
+    ],
+  ])('pastes %s as plain text with the normalizer off', (_, html) => {
     const { handled, pasteText } = paste(
-      { 'text/html': '<b>a</b>', 'text/plain': 'a' },
+      { 'text/html': html, 'text/plain': 'a' },
       false
     );
     expect(handled).toBe(true);
@@ -34,13 +46,17 @@ describe('handlePasteExternalHtmlAsText', () => {
     ['the normalizer is on', { 'text/html': '<b>a</b>' }, true],
     ['there is no HTML', { 'text/plain': 'a' }, false],
     [
-      'the HTML is the editor HTML',
-      { 'text/html': '<html><b>a</b></html>' },
+      'the HTML is copied from our components',
+      { 'text/html': '<p data-enriched-clipboard="">a</p>' },
       false,
     ],
     [
-      'the HTML is from a TipTap editor',
-      { 'text/html': '<p data-pm-slice="1 1 []">a</p>' },
+      'the HTML is copied from our components on Windows Chromium',
+      {
+        'text/html': windowsClipboardHtml(
+          '<ul data-pm-slice="1 1 []"><li data-enriched-clipboard="">a</li></ul>'
+        ),
+      },
       false,
     ],
   ])(
