@@ -18,11 +18,11 @@ import {
 } from './constants/classNames';
 import { enrichedTextThemingToCSSProperties } from './styleConversion/enrichedThemingToCSSProperties';
 import { buildMentionRulesCSS } from './styleConversion/buildMentionRulesCSS';
-import { sanitizeHtml } from './sanitization/htmlSanitizer';
 import { prepareHtmlForWeb } from './normalization/prepareHtmlForWeb';
 import { INLINE_IMAGE_CSS_VARIABLES } from './styleConversion/inlineImageCSSVariables';
 import { useImageErrorFallback } from './htmlExtensions/useImageErrorFallback';
 import { usePressInteractions } from './htmlExtensions/usePressInteractions';
+import { copyEnrichedTextSelection } from './htmlExtensions/copyEnrichedTextSelection';
 import { useEllipsizeMode } from './ellipsizeMode/useEllipsizeMode';
 import { adaptWebToNativeEvent } from './nativeMappers/adaptWebToNativeEvent';
 import { useStableRef } from './utils/useStableRef';
@@ -66,14 +66,9 @@ export const EnrichedText = memo(
       },
     }));
 
-    const sanitizedHtml = useMemo(
-      () => sanitizeHtml(children, sanitizationConfig),
-      [children, sanitizationConfig]
-    );
-
     const finalHtml = useMemo(
-      () => prepareHtmlForWeb(sanitizedHtml, useHtmlNormalizer),
-      [sanitizedHtml, useHtmlNormalizer]
+      () => prepareHtmlForWeb(children, useHtmlNormalizer, sanitizationConfig),
+      [children, useHtmlNormalizer, sanitizationConfig]
     );
 
     const [clampedHtml, setClampedHtml] = useState<string | null>(
@@ -167,6 +162,15 @@ export const EnrichedText = memo(
           onBlur={(event) =>
             onBlur?.(adaptWebToNativeEvent(event, { target: -1 }))
           }
+          onCopy={(event) => {
+            const container = containerRef.current;
+            if (
+              container &&
+              copyEnrichedTextSelection(container, event.clipboardData)
+            ) {
+              event.preventDefault();
+            }
+          }}
           dangerouslySetInnerHTML={{ __html: clampedHtml ?? '' }}
         />
       </>

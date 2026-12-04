@@ -90,6 +90,8 @@ If `true`, external HTML (for example from Google Docs, Word, or web pages) is
 normalized before rendering. This converts arbitrary HTML into the canonical
 tag subset that the enriched parser understands. See
 [Normalization](/fundamentals/core-concepts#normalization).
+If `false`, only the editor's own HTML (wrapped in `<html>`) is parsed and any
+other value is shown as plain text.
 
 | Type      | Default | Platforms         |
 | --------- | ------- | ----------------- |

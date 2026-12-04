@@ -6,19 +6,35 @@ import {
 } from './checkboxHtmlNormalizer';
 import { normalizeColorToHex } from './colorNormalizer';
 import { normalizeHtml } from './htmlNormalizer';
+import { prepareIncomingHtml } from './incomingHtml';
 
 export function prepareHtmlForTiptap(
   html: string,
   useHtmlNormalizer: boolean | undefined,
   sanitizationConfig?: SanitizationConfig
 ): string {
+  return toTiptapFormat(
+    prepareIncomingHtml(html, useHtmlNormalizer, sanitizationConfig)
+  );
+}
+
+/**
+ * Clipboard HTML is treated as external even when <html>-wrapped (Windows Chromium provides such format),
+ * so with the normalizer on, the editor's own copied HTML gets a harmless extra normalizer pass too.
+ * The plain-text fallback with the normalizer off is done in `handlePaste`.
+ */
+export function preparePastedHtmlForTiptap(
+  html: string,
+  useHtmlNormalizer: boolean | undefined,
+  sanitizationConfig?: SanitizationConfig
+): string {
   html = sanitizeHtml(html, sanitizationConfig);
-  if (useHtmlNormalizer) {
-    html = normalizeHtml(html);
-  }
+  return toTiptapFormat(useHtmlNormalizer ? normalizeHtml(html) : html);
+}
+
+function toTiptapFormat(html: string): string {
   html = checkboxHtmlForTiptap(html);
-  html = html.replace(/<br\s*\/?>/gi, '<p></p>');
-  return html;
+  return html.replace(/<br\s*\/?>/gi, '<p></p>');
 }
 
 export function normalizeHtmlFromTiptap(
