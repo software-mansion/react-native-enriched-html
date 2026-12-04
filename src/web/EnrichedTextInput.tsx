@@ -66,6 +66,7 @@ import { StrictMarksPlugin } from './pmPlugins/StrictMarksPlugin';
 import { MergeAdjacentSameKindBlocksPlugin } from './pmPlugins/MergeAdjacentSameKindBlocksPlugin';
 import { OrderedListMarkerWidthPlugin } from './pmPlugins/OrderedListMarkerWidthPlugin';
 import { StripMarksInCodeBlockPlugin } from './pmPlugins/StripMarksInCodeBlockPlugin';
+import { EnrichedClipboardPlugin } from './pmPlugins/EnrichedClipboardPlugin';
 import { handleClipboardPasteImages } from './utils/pasteImages';
 import { handlePasteExternalHtmlAsText } from './utils/pasteExternalHtmlAsText';
 import {
@@ -255,6 +256,7 @@ export const EnrichedTextInput = ({
       MergeAdjacentSameKindBlocksPlugin,
       OrderedListMarkerWidthPlugin,
       StrictMarksPlugin,
+      EnrichedClipboardPlugin,
       MentionPlugin.configure({
         getIndicators: () => mentionIndicatorsRef.current,
       }),

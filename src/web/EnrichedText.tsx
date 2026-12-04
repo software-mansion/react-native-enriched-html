@@ -22,6 +22,7 @@ import { prepareHtmlForWeb } from './normalization/prepareHtmlForWeb';
 import { INLINE_IMAGE_CSS_VARIABLES } from './styleConversion/inlineImageCSSVariables';
 import { useImageErrorFallback } from './htmlExtensions/useImageErrorFallback';
 import { usePressInteractions } from './htmlExtensions/usePressInteractions';
+import { copyEnrichedTextSelection } from './htmlExtensions/copyEnrichedTextSelection';
 import { useEllipsizeMode } from './ellipsizeMode/useEllipsizeMode';
 import { adaptWebToNativeEvent } from './nativeMappers/adaptWebToNativeEvent';
 import { useStableRef } from './utils/useStableRef';
@@ -161,6 +162,15 @@ export const EnrichedText = memo(
           onBlur={(event) =>
             onBlur?.(adaptWebToNativeEvent(event, { target: -1 }))
           }
+          onCopy={(event) => {
+            const container = containerRef.current;
+            if (
+              container &&
+              copyEnrichedTextSelection(container, event.clipboardData)
+            ) {
+              event.preventDefault();
+            }
+          }}
           dangerouslySetInnerHTML={{ __html: clampedHtml ?? '' }}
         />
       </>

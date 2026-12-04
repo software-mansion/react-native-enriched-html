@@ -1,11 +1,11 @@
 import type { EditorView } from '@tiptap/pm/view';
-import { isInternalHtml } from '../normalization/incomingHtml';
+import { hasEnrichedClipboardMarker } from './enrichedClipboard';
 
 /**
- * With the normalizer off, pastes HTML that isn't the editor's own as plain text
- * (or nothing, if there is none). Our own HTML is recognised by the same <html>
- * wrapper check, or `data-pm-slice`, because HTML copied from a TipTap editor has no
- * <html> wrapper.
+ * With the normalizer off, pastes HTML that isn't from our components as plain
+ * text (or nothing, if there is none). Our copies are recognised by their
+ * clipboard marker (there are cases where we don't apply <html> wrapper and where
+ * some external sources can provide it leading to wrong recognition).
  */
 export function handlePasteExternalHtmlAsText(
   view: EditorView,
@@ -13,12 +13,7 @@ export function handlePasteExternalHtmlAsText(
   useHtmlNormalizer: boolean | undefined
 ): boolean {
   const html = event.clipboardData?.getData('text/html');
-  if (
-    useHtmlNormalizer ||
-    !html ||
-    isInternalHtml(html) ||
-    html.includes('data-pm-slice')
-  ) {
+  if (useHtmlNormalizer || !html || hasEnrichedClipboardMarker(html)) {
     return false;
   }
 

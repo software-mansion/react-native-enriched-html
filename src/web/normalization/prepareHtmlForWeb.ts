@@ -97,9 +97,10 @@ function wrapBareLiContentInParagraph(doc: Document) {
  *     <li>bar</li>
  *   </ul>
  *
- * Web-native, display-only format:
+ * Web-native, display-only format (the <li> keeps `checked`, so copying part
+ * of an item, without its <input>, still knows the item's state):
  *   <ul data-type="checkbox">
- *     <li>
+ *     <li checked>
  *       <input type="checkbox" checked>
  *       <label>foo</label>
  *     </li>
@@ -115,7 +116,6 @@ function checkboxHtmlToWeb(doc: Document) {
       const checked = li.hasAttribute('checked');
       const labelContent = li.innerHTML;
 
-      li.removeAttribute('checked');
       li.innerHTML =
         `<input type="checkbox"${checked ? ' checked' : ''}>` +
         `<label>${labelContent}</label>`;
