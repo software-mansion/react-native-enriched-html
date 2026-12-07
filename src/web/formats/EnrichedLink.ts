@@ -14,6 +14,62 @@ function isFullLinkMatch(text: string, linkRegex: RegExp | undefined): boolean {
   return ranges.some((r) => r.start === 0 && r.endExclusive === text.length);
 }
 
+// Inline wrappers whose text counts as part of the link's word.
+const INLINE_TAGS = new Set([
+  'A',
+  'B',
+  'STRONG',
+  'I',
+  'EM',
+  'U',
+  'S',
+  'STRIKE',
+  'DEL',
+  'SPAN',
+]);
+
+// Elements that end a paragraph or line.
+const BOUNDARY_TAGS = new Set([
+  'BR',
+  'P',
+  'DIV',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'UL',
+  'OL',
+  'LI',
+  'BLOCKQUOTE',
+  'PRE',
+  'CODEBLOCK',
+]);
+
+// Whether the link touches something other than whitespace, a line break or
+// the paragraph edge on the given side. Images, mentions, inline code and
+// unknown elements count as touching.
+function touchesContent(el: Element, side: 'before' | 'after'): boolean {
+  const step = (n: Node) =>
+    side === 'before' ? n.previousSibling : n.nextSibling;
+  let node: Node = el;
+  while (true) {
+    for (let sib = step(node); sib; sib = step(sib)) {
+      if (sib.nodeType === Node.ELEMENT_NODE) {
+        if (BOUNDARY_TAGS.has(sib.nodeName)) return false;
+        if (!INLINE_TAGS.has(sib.nodeName)) return true;
+      } else if (sib.nodeType !== Node.TEXT_NODE) continue;
+      const text = sib.textContent ?? '';
+      if (text)
+        return !/\s/.test(side === 'before' ? text.slice(-1) : text[0]!);
+    }
+    const parent = node.parentElement;
+    if (!parent || !INLINE_TAGS.has(parent.nodeName)) return false;
+    node = parent;
+  }
+}
+
 export const EnrichedLink = Link.extend<
   LinkOptions & { getLinkRegex: () => RegExp | null | undefined }
 >({
@@ -38,6 +94,9 @@ export const EnrichedLink = Link.extend<
       ...this.parent?.(),
       auto: {
         default: false,
+        // HTML doesn't say whether a link was manual or automatic, so we guess
+        // strictly (in sync with iOS and Android): only a whole-word link whose
+        // text equals its fully matching href is automatic.
         parseHTML: (el) => {
           const href = el.getAttribute('href');
           const textContent = el.textContent;
@@ -46,7 +105,11 @@ export const EnrichedLink = Link.extend<
           const linkRegex = this.options.getLinkRegex();
           if (linkRegex === null) return false;
 
-          return isFullLinkMatch(href, linkRegex);
+          return (
+            isFullLinkMatch(href, linkRegex) &&
+            !touchesContent(el, 'before') &&
+            !touchesContent(el, 'after')
+          );
         },
         renderHTML: () => {
           return {};

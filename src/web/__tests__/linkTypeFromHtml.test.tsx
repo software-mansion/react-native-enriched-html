@@ -1,0 +1,149 @@
+import { act, createRef } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { Editor } from '@tiptap/core';
+import Document from '@tiptap/extension-document';
+import Paragraph from '@tiptap/extension-paragraph';
+import Text from '@tiptap/extension-text';
+import { EnrichedBold } from '../formats/EnrichedBold';
+import { EnrichedItalic } from '../formats/EnrichedItalic';
+import { EnrichedCode } from '../formats/EnrichedCode';
+import { EnrichedImage } from '../formats/EnrichedImage';
+import { EnrichedMention } from '../formats/EnrichedMention';
+import { EnrichedLink } from '../formats/EnrichedLink';
+import { EnrichedTextInput } from '../EnrichedTextInput';
+import type { EnrichedTextInputInstance } from '../../types';
+
+jest.mock('../EnrichedText.css', () => ({}));
+
+const URL = 'https://example.com';
+const link = (text = URL, href = URL) => `<a href="${href}">${text}</a>`;
+
+type LinkType = 'auto' | 'manual';
+
+// The same cases are expected to give the same link types on iOS and Android.
+const CASES: Array<[string, string, LinkType]> = [
+  ['alone in a paragraph', `<p>${link()}</p>`, 'auto'],
+  ['between spaces', `<p>a ${link()} b</p>`, 'auto'],
+  ['inside bold, between spaces', `<p>a <b>${link()}</b> b</p>`, 'auto'],
+  ['text differs from href', `<p>${link('example')}</p>`, 'manual'],
+  [
+    'href only partly matches',
+    `<p>${link('see example.com', 'see example.com')}</p>`,
+    'manual',
+  ],
+  ['text touching before', `<p>foo${link()}</p>`, 'manual'],
+  ['text touching after', `<p>${link()}bar</p>`, 'manual'],
+  ['in brackets', `<p>(${link()})</p>`, 'manual'],
+  ['bold text touching', `<p><b>foo</b>${link()}</p>`, 'manual'],
+  ['touching through a bold wrapper', `<p><b>${link()}</b>bar</p>`, 'manual'],
+  [
+    'image touching',
+    `<p><img src="https://example.com/a.png">${link()}</p>`,
+    'manual',
+  ],
+  [
+    'mention touching',
+    `<p><mention text="@ann" indicator="@">@ann</mention>${link()}</p>`,
+    'manual',
+  ],
+  ['inline code touching', `<p><code>x</code>${link()}</p>`, 'manual'],
+];
+
+function linkTypesIn(html: string, linkRegex?: RegExp | null): LinkType[] {
+  const editor = new Editor({
+    extensions: [
+      Document,
+      Paragraph,
+      Text,
+      EnrichedBold,
+      EnrichedItalic,
+      EnrichedCode,
+      EnrichedImage,
+      EnrichedMention,
+      EnrichedLink.configure({ getLinkRegex: () => linkRegex }),
+    ],
+    content: html,
+  });
+  const types: LinkType[] = [];
+  editor.state.doc.descendants((node) => {
+    const mark = node.marks.find((m) => m.type.name === 'link');
+    if (mark) types.push(mark.attrs.auto ? 'auto' : 'manual');
+  });
+  editor.destroy();
+  return types;
+}
+
+describe('link type guessed from HTML', () => {
+  test.each(CASES)('%s', (_, html, expected) => {
+    expect(linkTypesIn(html)).toEqual([expected]);
+  });
+
+  test('a disabled linkRegex makes every link manual', () => {
+    expect(linkTypesIn(`<p>${link()}</p>`, null)).toEqual(['manual']);
+  });
+
+  test('a custom linkRegex has to match the whole href', () => {
+    const issue = (id: string) => link(id, id);
+    expect(linkTypesIn(`<p>${issue('issue-12')}</p>`, /issue-\d+/)).toEqual([
+      'auto',
+    ]);
+    expect(linkTypesIn(`<p>${issue('issue-12x')}</p>`, /issue-\d+/)).toEqual([
+      'manual',
+    ]);
+  });
+});
+
+describe('EnrichedTextInput keeps links that touch other text', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  async function mount(defaultValue?: string) {
+    const ref = createRef<EnrichedTextInputInstance>();
+    act(() => {
+      root.render(<EnrichedTextInput ref={ref} defaultValue={defaultValue} />);
+    });
+    // TipTap emits `create` on a timeout once the view is mounted.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    return ref.current!;
+  }
+
+  const KEPT = [
+    `<html><p>foo${link()}bar</p></html>`,
+    `<html><p>(${link()})</p></html>`,
+    `<html><p><b>foo</b>${link()}</p></html>`,
+    `<html><p>a ${link()} b</p></html>`,
+  ];
+
+  test.each(KEPT)('from defaultValue: %s', async (html) => {
+    const input = await mount(html);
+    expect(await input.getHTML()).toBe(html);
+  });
+
+  test.each(KEPT)('from setValue: %s', async (html) => {
+    const input = await mount();
+    await act(async () => input.setValue(html));
+    expect(await input.getHTML()).toBe(html);
+  });
+
+  test('keeps a link set inside a word after a reload', async () => {
+    const first = await mount('<html><p>foobar</p></html>');
+    await act(async () => first.setLink(3, 3, URL, URL));
+    const saved = await first.getHTML();
+    expect(saved).toBe(`<html><p>foo${link()}bar</p></html>`);
+
+    const second = await mount(saved);
+    expect(await second.getHTML()).toBe(saved);
+  });
+});
