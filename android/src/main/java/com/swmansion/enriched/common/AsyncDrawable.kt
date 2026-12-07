@@ -40,6 +40,9 @@ class AsyncDrawable(
         val inputStream = URL(url).openStream()
         val bytes = inputStream.readBytes()
         val d = prepareDrawable(bytes)
+        if (d == null) {
+          warnOnUnsupportedImage(bytes)
+        }
 
         // Switch to Main Thread to update UI
         mainHandler.post {
