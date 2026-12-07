@@ -124,9 +124,9 @@ tasks.register('invokeLibraryCodegen', Exec) {
   def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
 
   if (isWindows) {
-    commandLine 'cmd', '/c', 'npx bob build --target codegen'
+    commandLine 'cmd', '/c', 'yarn bob build --target codegen'
   } else {
-    commandLine 'sh', '-c', 'npx bob build --target codegen'
+    commandLine 'sh', '-c', 'yarn bob build --target codegen'
   }
 }
 
