@@ -124,6 +124,24 @@ to use [`sanitizationConfig`](/api-reference/enriched-text-input#sanitizationcon
 
 :::
 
+## Links in HTML
+
+HTML doesn't say whether a link was added automatically or manually, so when
+links are loaded from HTML (`defaultValue`, `setValue` or pasting), the editor
+guesses. A link loads as an automatic link only when all of these are true:
+
+- its text is the same as its `href`,
+- the whole `href` matches the current [`linkRegex`](/api-reference/enriched-text-input#linkregex),
+- it's a whole word: there's whitespace, a line break, or the start or end of
+  the paragraph on both sides of it.
+
+Any other link loads as a manual link, so it's kept as it is. For example, in
+`foo<a href="https://example.com">https://example.com</a>bar` the link touches
+other text, so it loads as a manual link.
+
+Changing the input's props, like `htmlStyle`, never changes the type of links
+that are already in it.
+
 ## Try it out
 
 The editor below uses a custom `linkRegex` that autolinks `enriched://` URLs - type them and watch it become a link. Then
@@ -138,10 +156,12 @@ while editing an autolinked token breaks it.
 There are a few events that allow you to handle user interaction with links.
 
 In `EnrichedTextInput`:
+
 - [**`onLinkDetected`**](/api-reference/enriched-text-input#onlinkdetected) fires when the cursor enters or leaves a created link.
 - [**`onLinkPress`**](/api-reference/enriched-text-input#onlinkpress) fires when the user clicks a link. Available only on Web.
 
 In `EnrichedText`:
+
 - [**`onLinkPress`**](/api-reference/enriched-text#onlinkpress) fires when the user presses a link.
 
 :::info
