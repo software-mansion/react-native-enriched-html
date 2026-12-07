@@ -2,6 +2,7 @@ import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react';
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { BROKEN_IMAGE_PATH_D } from '../constants/brokenImageGlyph';
+import { warnOnUnsupportedImage } from '../utils/warnOnUnsupportedImage';
 
 const IMAGE_FALLBACK_SIZE = 80;
 
@@ -80,7 +81,10 @@ export function EnrichedImageNodeView({ node }: ReactNodeViewProps) {
         style={imgStyle}
         contentEditable={false}
         draggable={false}
-        onError={() => setErrored(true)}
+        onError={({ currentTarget }) => {
+          setErrored(true);
+          warnOnUnsupportedImage(currentTarget);
+        }}
       />
     </NodeViewWrapper>
   );
