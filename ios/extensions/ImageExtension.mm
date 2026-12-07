@@ -1,6 +1,7 @@
 #import "ImageExtension.h"
 #import <ImageIO/ImageIO.h>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #if __has_feature(objc_arc)
@@ -10,6 +11,78 @@
 #define toCF (CFTypeRef)
 #define fromCF (id)
 #endif
+
+@interface EnrichedSVGRoot : NSObject <NSXMLParserDelegate>
+@property(nonatomic) BOOL isSVG;
+@end
+
+@implementation EnrichedSVGRoot
+- (void)parser:(NSXMLParser *)parser
+    didStartElement:(NSString *)elementName
+       namespaceURI:(NSString *)namespaceURI
+      qualifiedName:(NSString *)qualifiedName
+         attributes:(NSDictionary<NSString *, NSString *> *)attributeDict {
+  self.isSVG = [elementName isEqualToString:@"svg"] &&
+               [namespaceURI isEqualToString:@"http://www.w3.org/2000/svg"];
+  [parser abortParsing];
+}
+@end
+
+NSString *EnrichedImageFormatFromData(NSData *data) {
+  NSUInteger length = MIN(data.length, 4096);
+  const uint8_t *bytes = (const uint8_t *)data.bytes;
+
+  if (length >= 16 && memcmp(bytes + 4, "ftyp", 4) == 0) {
+    uint32_t boxSize = (uint32_t)bytes[0] << 24 | (uint32_t)bytes[1] << 16 |
+                       (uint32_t)bytes[2] << 8 | (uint32_t)bytes[3];
+    if (boxSize < 16 || boxSize % 4 || boxSize > length) {
+      return nil;
+    }
+    for (NSUInteger i = 8; i < boxSize; i += i == 8 ? 8 : 4) {
+      if (memcmp(bytes + i, "avif", 4) == 0 ||
+          memcmp(bytes + i, "avis", 4) == 0) {
+        return @"image/avif";
+      }
+      if (memcmp(bytes + i, "heic", 4) == 0 ||
+          memcmp(bytes + i, "heix", 4) == 0 ||
+          memcmp(bytes + i, "hevc", 4) == 0 ||
+          memcmp(bytes + i, "hevx", 4) == 0) {
+        return @"image/heic";
+      }
+    }
+    return nil;
+  }
+
+  NSData *prefix = [data subdataWithRange:NSMakeRange(0, length)];
+  NSXMLParser *parser = [[NSXMLParser alloc] initWithData:prefix];
+  EnrichedSVGRoot *root = [EnrichedSVGRoot new];
+  parser.shouldProcessNamespaces = YES;
+  parser.shouldResolveExternalEntities = NO;
+  parser.delegate = root;
+  [parser parse];
+  return root.isSVG ? @"image/svg+xml" : nil;
+}
+
+NSString *EnrichedUnsupportedImageFormat(NSData *data) {
+  NSString *mime = EnrichedImageFormatFromData(data);
+  if (mime == nil) {
+    return nil;
+  }
+
+  NSDictionary<NSString *, NSArray<NSString *> *> *types = @{
+    @"image/avif" : @[ @"public.avif" ],
+    @"image/heic" : @[ @"public.heic", @"public.heif" ],
+    @"image/svg+xml" : @[ @"public.svg-image" ]
+  };
+  NSArray<NSString *> *readers =
+      CFBridgingRelease(CGImageSourceCopyTypeIdentifiers());
+  for (NSString *type in types[mime]) {
+    if ([readers containsObject:type]) {
+      return nil;
+    }
+  }
+  return mime;
+}
 
 // implementation from:
 // https://github.com/mayoff/uiimage-from-animated-gif/blob/master/uiimage-from-animated-gif/UIImage%2BanimatedGIF.m
