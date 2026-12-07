@@ -132,6 +132,9 @@ class EnrichedTextInputView :
     }
 
   var linkRegex: Pattern? = Patterns.WEB_URL
+
+  // Used for incoming parsed links.
+  private var parserLinkRegex: Pattern? = Patterns.WEB_URL
   var spanWatcher: EnrichedSpanWatcher? = null
   var layoutManager: EnrichedTextInputViewLayoutManager = EnrichedTextInputViewLayoutManager(this)
 
@@ -515,7 +518,7 @@ class EnrichedTextInputView :
     val normalized = GumboNormalizer.normalizeHtml(text.toString()) ?: return text
 
     return try {
-      val parsed = EnrichedParser.fromHtml(normalized, htmlStyle, spannableFactory, linkRegex)
+      val parsed = EnrichedParser.fromHtml(normalized, htmlStyle, spannableFactory, parserLinkRegex)
       parsed.trimEnd('\n')
     } catch (e: Exception) {
       Log.e(TAG, "Error parsing normalized HTML: ${e.message}")
@@ -526,7 +529,7 @@ class EnrichedTextInputView :
   private fun parseText(text: CharSequence): CharSequence {
     if (isInternalHtml(text)) {
       try {
-        val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, linkRegex)
+        val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, parserLinkRegex)
         return parsed.trimEnd('\n')
       } catch (e: Exception) {
         Log.e(TAG, "Error parsing HTML: ${e.message}")
@@ -745,16 +748,19 @@ class EnrichedTextInputView :
     val patternStr = config?.getString("pattern")
     if (patternStr == null) {
       linkRegex = Patterns.WEB_URL
+      parserLinkRegex = Patterns.WEB_URL
       return
     }
 
     if (config.getBoolean("isDefault")) {
       linkRegex = Patterns.WEB_URL
+      parserLinkRegex = Patterns.WEB_URL
       return
     }
 
     if (config.getBoolean("isDisabled")) {
       linkRegex = null
+      parserLinkRegex = null
       return
     }
 
@@ -764,9 +770,11 @@ class EnrichedTextInputView :
 
     try {
       linkRegex = Pattern.compile("(?s).*?($patternStr).*", flags)
+      parserLinkRegex = Pattern.compile(patternStr, flags)
     } catch (_: PatternSyntaxException) {
       Log.w(TAG, "Invalid link regex pattern: $patternStr")
       linkRegex = Patterns.WEB_URL
+      parserLinkRegex = Patterns.WEB_URL
     }
   }
 

@@ -598,6 +598,8 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
           zeroWidthSpaceSpan, start, end, EnrichedSpanFlags.forSpan(zeroWidthSpaceSpan));
     }
 
+    demoteAutomaticLinksThatAreNotWholeWords();
+
     return mSpannableStringBuilder;
   }
 
@@ -971,9 +973,39 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new Href(href));
   }
 
-  private static boolean urlMatchesLinkRegex(String url, Pattern linkRegex) {
-    if (linkRegex == null) return false;
-    return linkRegex.matcher(url).matches();
+  // Whether one of the regex's matches covers the whole url.
+  private static boolean urlFullyMatchesLinkRegex(String url, Pattern linkRegex) {
+    if (linkRegex == null || url.isEmpty()) return false;
+    Matcher matcher = linkRegex.matcher(url);
+    while (matcher.find()) {
+      if (matcher.start() == 0 && matcher.end() == url.length()) return true;
+    }
+    return false;
+  }
+
+  private static boolean isWordBoundary(CharSequence text, int index) {
+    if (index < 0 || index >= text.length()) return true;
+    char c = text.charAt(index);
+    // A zero-width space marks the start of an empty-looking paragraph.
+    return Character.isWhitespace(c) || c == EnrichedConstants.ZWS;
+  }
+
+  // Automatic links are always whole words, so a link touching other text, an image
+  // or a mention must have been added manually.
+  private void demoteAutomaticLinksThatAreNotWholeWords() {
+    SpannableStringBuilder text = mSpannableStringBuilder;
+    EnrichedLinkSpan[] links = text.getSpans(0, text.length(), EnrichedLinkSpan.class);
+    for (EnrichedLinkSpan link : links) {
+      if (link.getIsManual()) continue;
+      int start = text.getSpanStart(link);
+      int end = text.getSpanEnd(link);
+      if (isWordBoundary(text, start - 1) && isWordBoundary(text, end)) continue;
+
+      int flags = text.getSpanFlags(link);
+      text.removeSpan(link);
+      EnrichedLinkSpan manualLink = mSpanFactory.createLinkSpan(link.getUrl(), mStyle, true);
+      text.setSpan(manualLink, start, end, flags);
+    }
   }
 
   private static <T> void endA(
@@ -981,7 +1013,15 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     Href h = getLast(text, Href.class);
     if (h != null && h.mHref != null) {
       String linkText = text.subSequence(text.getSpanStart(h), text.length()).toString();
-      boolean isManual = !linkText.equals(h.mHref) || !urlMatchesLinkRegex(h.mHref, linkRegex);
+      // HTML doesn't say whether a link was manual or automatic, so we guess.
+      // A link is automatic only if:
+      // - its text equals its href,
+      // - the whole href matches the link regex,
+      // - it's a whole word: whitespace, a line break or the paragraph edge on
+      //   both sides. Its neighbours aren't parsed yet here, so this part is
+      //   checked at the end of convert() by
+      //   demoteAutomaticLinksThatAreNotWholeWords().
+      boolean isManual = !linkText.equals(h.mHref) || !urlFullyMatchesLinkRegex(h.mHref, linkRegex);
       setSpanFromMark(text, h, spanFactory.createLinkSpan(h.mHref, style, isManual));
     }
   }
