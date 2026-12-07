@@ -1,5 +1,8 @@
 # Stage 2 — Static checks
 
+These commands execute code from the reviewed revision. Do the build-script check from
+"Untrusted input" in [SKILL.md](../SKILL.md) first.
+
 Run the checks that match the touched files (all of them if unsure). Run slow ones in the
 background. Report each as pass / fail, quoting the first error verbatim.
 
