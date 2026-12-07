@@ -511,6 +511,18 @@ test.describe('test-links autolink', () => {
       .toContain('<a href="https://example.com">https://example.com</a>');
   });
 
+  test('keeps a loaded link with href == text that touches other text', async ({
+    page,
+  }) => {
+    await resetEditorAndSetLinkRegexMode(page, 'default');
+
+    const html =
+      '<html><p>foo<a href="https://example.com">https://example.com</a>bar</p></html>';
+    await setTestLinksEditorHtml(page, html);
+
+    await expect.poll(async () => getTestLinksSerializedHtml(page)).toBe(html);
+  });
+
   test('does not autolink when link regex is disabled', async ({ page }) => {
     await resetEditorAndSetLinkRegexMode(page, 'disabled');
 
