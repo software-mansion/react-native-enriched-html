@@ -383,6 +383,37 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
   return [userRegex numberOfMatchesInString:url options:0 range:range] > 0;
 }
 
+// Whether one of the regex's matches covers the whole string
++ (BOOL)regex:(NSRegularExpression *)regex fullyMatches:(NSString *)string {
+  if (regex == nullptr || string.length == 0) {
+    return NO;
+  }
+  for (NSTextCheckingResult *match in
+       [regex matchesInString:string
+                      options:0
+                        range:NSMakeRange(0, string.length)]) {
+    if (match.range.location == 0 && match.range.length == string.length) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
++ (BOOL)fullyMatchesLinkRegexWithConfig:(NSString *)url
+                                 config:(EnrichedConfig *)config {
+  LinkRegexConfig *linkRegexConfig = [config linkRegexConfig];
+  if (linkRegexConfig == nullptr || linkRegexConfig.isDisabled) {
+    return NO;
+  }
+  NSRegularExpression *userRegex = [config parsedLinkRegex];
+  if (linkRegexConfig.isDefault || userRegex == nullptr) {
+    return [self regex:[self fullRegex] fullyMatches:url] ||
+           [self regex:[self wwwRegex] fullyMatches:url] ||
+           [self regex:[self bareRegex] fullyMatches:url];
+  }
+  return [self regex:userRegex fullyMatches:url];
+}
+
 // handles refreshing manual links
 - (void)handleManualLinks:(NSString *)word inRange:(NSRange)wordRange {
   // look for manual links within the word

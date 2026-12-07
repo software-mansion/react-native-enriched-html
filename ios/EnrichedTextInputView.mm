@@ -646,9 +646,13 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     // being used!
 
     // the html needs to be generated using the old config
+
+    // we want to preserve link types - so we use an additional html attribute,
+    // which gets stripped whenever html is shared
     NSString *currentHtml = [HtmlParser
         parseToHtmlFromRange:NSMakeRange(0, textView.textStorage.string.length)
-                        host:self];
+                        host:self
+           preserveLinkTypes:YES];
     // we want to preserve the selection between props changes
     NSRange prevSelectedRange = textView.selectedRange;
 
@@ -675,7 +679,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     NSString *initiallyProcessedHtml =
         [parser initiallyProcessHtml:currentHtml];
     if (initiallyProcessedHtml != nullptr) {
-      [parser replaceWholeFromHtml:initiallyProcessedHtml];
+      [parser replaceWholeFromHtml:initiallyProcessedHtml
+                 preserveLinkTypes:YES];
     }
 
     blockEmitting = NO;
@@ -2275,9 +2280,10 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 
   NSString *currentHtml = [HtmlParser
       parseToHtmlFromRange:NSMakeRange(0, textView.textStorage.string.length)
-                      host:self];
+                      host:self
+         preserveLinkTypes:YES];
   NSString *initiallyProcessedHtml = [parser initiallyProcessHtml:currentHtml];
-  [parser replaceWholeFromHtml:initiallyProcessedHtml];
+  [parser replaceWholeFromHtml:initiallyProcessedHtml preserveLinkTypes:YES];
 
   textView.selectedRange = prevSelectedRange;
   [self anyTextMayHaveBeenModified];
