@@ -918,7 +918,7 @@ details.
 
 Using this method with `text=""` will result in removal of the text marked by the `start` and `end` indexes.
 
-;;;
+:::
 
 ### `.removeLink()`
 
