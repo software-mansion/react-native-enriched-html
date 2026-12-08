@@ -7,12 +7,7 @@ import {
   nativePosToTiptapPos,
 } from '../nativeMappers/positionMapping';
 import { isLinkBlocked } from './formatRules';
-import { findAutolinkRangesInWord } from '../pmPlugins/AutolinkPlugin/autolinkRegex';
-
-function isFullLinkMatch(text: string, linkRegex: RegExp | undefined): boolean {
-  const ranges = findAutolinkRangesInWord(text, linkRegex);
-  return ranges.some((r) => r.start === 0 && r.endExclusive === text.length);
-}
+import { fullyMatchesLinkRegex } from '../pmPlugins/AutolinkPlugin/autolinkRegex';
 
 // Inline wrappers whose text counts as part of the link's word.
 const INLINE_TAGS = new Set([
@@ -106,7 +101,7 @@ export const EnrichedLink = Link.extend<
           if (linkRegex === null) return false;
 
           return (
-            isFullLinkMatch(href, linkRegex) &&
+            fullyMatchesLinkRegex(href, linkRegex) &&
             !touchesContent(el, 'before') &&
             !touchesContent(el, 'after')
           );

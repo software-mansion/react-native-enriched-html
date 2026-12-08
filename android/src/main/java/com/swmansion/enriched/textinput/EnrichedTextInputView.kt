@@ -16,7 +16,6 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.util.AttributeSet
 import android.util.Log
-import android.util.Patterns
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Gravity
@@ -40,6 +39,7 @@ import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
+import com.swmansion.enriched.common.DEFAULT_LINK_REGEX
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
@@ -131,10 +131,10 @@ class EnrichedTextInputView :
       }
     }
 
-  var linkRegex: Pattern? = Patterns.WEB_URL
+  var linkRegex: Pattern? = DEFAULT_LINK_REGEX
 
   // Used for incoming parsed links.
-  private var parserLinkRegex: Pattern? = Patterns.WEB_URL
+  private var parserLinkRegex: Pattern? = DEFAULT_LINK_REGEX
   var spanWatcher: EnrichedSpanWatcher? = null
   var layoutManager: EnrichedTextInputViewLayoutManager = EnrichedTextInputViewLayoutManager(this)
 
@@ -747,14 +747,14 @@ class EnrichedTextInputView :
   fun setLinkRegex(config: ReadableMap?) {
     val patternStr = config?.getString("pattern")
     if (patternStr == null) {
-      linkRegex = Patterns.WEB_URL
-      parserLinkRegex = Patterns.WEB_URL
+      linkRegex = DEFAULT_LINK_REGEX
+      parserLinkRegex = DEFAULT_LINK_REGEX
       return
     }
 
     if (config.getBoolean("isDefault")) {
-      linkRegex = Patterns.WEB_URL
-      parserLinkRegex = Patterns.WEB_URL
+      linkRegex = DEFAULT_LINK_REGEX
+      parserLinkRegex = DEFAULT_LINK_REGEX
       return
     }
 
@@ -773,8 +773,8 @@ class EnrichedTextInputView :
       parserLinkRegex = Pattern.compile(patternStr, flags)
     } catch (_: PatternSyntaxException) {
       Log.w(TAG, "Invalid link regex pattern: $patternStr")
-      linkRegex = Patterns.WEB_URL
-      parserLinkRegex = Patterns.WEB_URL
+      linkRegex = DEFAULT_LINK_REGEX
+      parserLinkRegex = DEFAULT_LINK_REGEX
     }
   }
 

@@ -25,9 +25,10 @@ no longer holds and the link naturally breaks.
 ### Customizing detection
 
 You control what counts as a link with the
-[`linkRegex`](/api-reference/enriched-text-input#linkregex) prop. Pass your own `RegExp`
-to recognize custom patterns - for example, only `https://` URLs or a custom
-scheme that detects URLs like `enriched://home`:
+[`linkRegex`](/api-reference/enriched-text-input#linkregex) prop. The default
+pattern is the same on every platform. Pass your own `RegExp` to recognize
+custom patterns - for example, only `https://` URLs or a custom scheme that
+detects URLs like `enriched://home`:
 
 ```tsx
 // Detect "enriched://" URLs as links.

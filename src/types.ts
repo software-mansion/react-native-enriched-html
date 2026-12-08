@@ -723,8 +723,8 @@ export interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
 
   /**
    * Regular expression used to auto-detect links as the user types. Set to
-   * `null` to disable automatic link detection. Defaults to a built-in URL
-   * pattern.
+   * `null` to disable automatic link detection. Defaults to a built-in,
+   * case-insensitive URL pattern, the same on every platform.
    */
   linkRegex?: RegExp | null;
 

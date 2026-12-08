@@ -8,7 +8,7 @@ import {
   type LinkEmitterState,
 } from '../../tiptapWatchers/emitLinkDetected';
 import { tiptapPosToNativePos } from '../../nativeMappers/positionMapping';
-import { findAutolinkRangesInWord } from './autolinkRegex';
+import { fullyMatchesLinkRegex } from './autolinkRegex';
 
 interface Run {
   text: string;
@@ -209,12 +209,7 @@ export const AutolinkPlugin = Extension.create<AutolinkPluginOptions>({
                 const wordStart = run.startPos + match.index!;
                 const wordEnd = wordStart + word.length;
 
-                const ranges = findAutolinkRangesInWord(word, state.linkRegex);
-                const fullMatch = ranges.some(
-                  (r) => r.start === 0 && r.endExclusive === word.length
-                );
-
-                if (!fullMatch) continue;
+                if (!fullyMatchesLinkRegex(word, state.linkRegex)) continue;
                 if (rangeHasManualLink(doc, linkType, wordStart, wordEnd))
                   continue;
 

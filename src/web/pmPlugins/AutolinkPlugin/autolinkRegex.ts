@@ -1,17 +1,11 @@
-const FULL_URL_REGEX =
-  /https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b([-a-zA-Z0-9@:%_+.~#?&/=]*)/;
-const WWW_REGEX =
-  /www\.[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b([-a-zA-Z0-9@:%_+.~#?&/=]*)/;
-const BARE_REGEX =
-  /[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b([-a-zA-Z0-9@:%_+.~#?&/=]*)/;
+import defaultLinkRegex from '../../../utils/defaultLinkRegex.json';
 
-const DEFAULT_AUTOLINK_SUBSTRING_PATTERN = `(?:${FULL_URL_REGEX.source})|(?:${WWW_REGEX.source})|(?:${BARE_REGEX.source})`;
-
-export type AutolinkRangeInWord = {
-  start: number;
-  endExclusive: number;
-  text: string;
-};
+// Shared with iOS and Android, which get generated copies of it
+// (`yarn generate:link-regex`).
+const DEFAULT_LINK_REGEX = new RegExp(
+  defaultLinkRegex.pattern,
+  defaultLinkRegex.caseInsensitive ? 'gi' : 'g'
+);
 
 function asGlobalRegex(re: RegExp): RegExp {
   return re.global
@@ -19,25 +13,15 @@ function asGlobalRegex(re: RegExp): RegExp {
     : new RegExp(re.source, `${re.flags.replace(/g/g, '')}g`);
 }
 
-// URL-like substrings inside a single whitespace-delimited token (`\S+`),
-export function findAutolinkRangesInWord(
-  word: string,
+// Whether one of the regex's matches covers the whole text. Automatic links
+// are always whole words that fully match the link regex, on every platform.
+export function fullyMatchesLinkRegex(
+  text: string,
   linkRegex: RegExp | undefined
-): readonly AutolinkRangeInWord[] {
-  const re = linkRegex
-    ? asGlobalRegex(linkRegex)
-    : new RegExp(DEFAULT_AUTOLINK_SUBSTRING_PATTERN, 'gi');
-
-  const out: AutolinkRangeInWord[] = [];
-  for (const m of word.matchAll(re)) {
-    const text = m[0] ?? '';
-    if (text.length === 0 || m.index === undefined) continue;
-    const start = m.index;
-    out.push({
-      start,
-      endExclusive: start + text.length,
-      text,
-    });
+): boolean {
+  const re = linkRegex ? asGlobalRegex(linkRegex) : DEFAULT_LINK_REGEX;
+  for (const m of text.matchAll(re)) {
+    if (m.index === 0 && m[0].length === text.length) return true;
   }
-  return out;
+  return false;
 }

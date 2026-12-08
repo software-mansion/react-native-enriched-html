@@ -217,16 +217,17 @@ The recognized mention indicators. Each item must be a 1-character string. See
 ### `linkRegex` {#linkregex}
 
 A custom regex pattern for detecting links in the input. If not provided, a
-default regex is used. You can customize which patterns are recognized as links
+default, case-insensitive URL regex (the same on every platform) is used. You
+can customize which patterns are recognized as links
 
 - for example only `https://` URLs, or custom schemes.
 
 Not all JS regex features are supported; for example variable-width lookbehinds
 won't work.
 
-| Type             | Default                       | Platforms         |
-| ---------------- | ----------------------------- | ----------------- |
-| `RegExp \| null` | default native platform regex | Android, iOS, Web |
+| Type             | Default           | Platforms         |
+| ---------------- | ----------------- | ----------------- |
+| `RegExp \| null` | default URL regex | Android, iOS, Web |
 
 :::tip
 

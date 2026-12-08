@@ -107,7 +107,7 @@
 // MARK: - Input only props
 - (LinkRegexConfig *)linkRegexConfig;
 - (void)setLinkRegexConfig:(LinkRegexConfig *)newValue;
-- (NSRegularExpression *)parsedLinkRegex;
+- (NSRegularExpression *)linkRegex;
 
 // MARK: - Text only props
 - (UIColor *)linkPressColor;
