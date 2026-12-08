@@ -208,6 +208,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   // initial config
   if (config == nullptr) {
     isFirstMount = YES;
+    // always run the initial style setup on the first mount
+    stylePropChanged = YES;
     config = [[EnrichedConfig alloc] init];
   }
 
@@ -415,17 +417,14 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     stylePropChanged = YES;
   }
 
-  // since this prop defaults to undefined on JS side, we need to force set the
-  // value on first mount
   if (newViewProps.htmlStyle.blockquote.color !=
-          oldViewProps.htmlStyle.blockquote.color ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.blockquote.color) {
     if (isColorMeaningful(newViewProps.htmlStyle.blockquote.color)) {
       [newConfig
           setBlockquoteColor:RCTUIColorFromSharedColor(
                                  newViewProps.htmlStyle.blockquote.color)];
     } else {
-      [newConfig setBlockquoteColor:[newConfig primaryColor]];
+      [newConfig setBlockquoteColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -460,33 +459,27 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     stylePropChanged = YES;
   }
 
-  // since this prop defaults to undefined on JS side, we need to force set the
-  // value on first mount
   if (newViewProps.htmlStyle.ol.markerFontWeight !=
-          oldViewProps.htmlStyle.ol.markerFontWeight ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerFontWeight) {
     if (!newViewProps.htmlStyle.ol.markerFontWeight.empty()) {
       [newConfig
           setOrderedListMarkerFontWeight:
               [NSString
                   fromCppString:newViewProps.htmlStyle.ol.markerFontWeight]];
     } else {
-      [newConfig setOrderedListMarkerFontWeight:[newConfig primaryFontWeight]];
+      [newConfig setOrderedListMarkerFontWeight:nullptr];
     }
     stylePropChanged = YES;
   }
 
-  // since this prop defaults to undefined on JS side, we need to force set the
-  // value on first mount
   if (newViewProps.htmlStyle.ol.markerColor !=
-          oldViewProps.htmlStyle.ol.markerColor ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerColor) {
     if (isColorMeaningful(newViewProps.htmlStyle.ol.markerColor)) {
       [newConfig
           setOrderedListMarkerColor:RCTUIColorFromSharedColor(
                                         newViewProps.htmlStyle.ol.markerColor)];
     } else {
-      [newConfig setOrderedListMarkerColor:[newConfig primaryColor]];
+      [newConfig setOrderedListMarkerColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -769,14 +762,12 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     [self refreshPlaceholderLabelStyles];
   }
 
-  // placeholder
-  if (newViewProps.placeholder != oldViewProps.placeholder) {
-    _placeholderLabel.text = [NSString fromCppString:newViewProps.placeholder];
+  // placeholder - its visibility is handled by handlePlaceholderVisibility,
+  // which anyTextMayHaveBeenModified runs at the end of updateProps
+  NSString *placeholder = [NSString fromCppString:newViewProps.placeholder];
+  if (![_placeholderLabel.text isEqualToString:placeholder]) {
+    _placeholderLabel.text = placeholder;
     [self refreshPlaceholderLabelStyles];
-    // additionally show placeholder on first mount if it should be there
-    if (isFirstMount && textView.text.length == 0) {
-      [self setPlaceholderLabelShown:YES];
-    }
   }
 
   // mention indicators
