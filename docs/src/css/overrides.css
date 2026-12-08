@@ -35,6 +35,11 @@ table thead tr {
   white-space: nowrap;
 }
 
+.compatibility--wrap table {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .compatibility td {
   padding: 0;
   border: transparent 2px solid;
@@ -44,6 +49,23 @@ table thead tr {
 .compatibility th {
   background: var(--ifm-background-color);
   border: transparent 2px solid;
+}
+
+.compatibility--wrap td {
+  height: 1px;
+}
+
+.compatibility--wrap td > div {
+  display: grid;
+  height: 100%;
+  place-content: center;
+}
+
+@media (max-width: 600px) {
+  .compatibility--wrap th,
+  .compatibility--wrap td > div {
+    padding-inline: 4px;
+  }
 }
 
 .header-github {

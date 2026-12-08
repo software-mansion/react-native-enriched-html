@@ -66,3 +66,28 @@ When rendering content with [`EnrichedText`](/core-functionalities/rendering-ric
 use [**`onImagePress`**](/api-reference/enriched-text#onimagepress) to react when
 the user taps an inline image. The callback receives the image's URI and
 dimensions. No visual feedback is applied on press.
+
+## Image format support
+
+For inline images shared across web, iOS, and Android, we recommend **JPEG, PNG, GIF, or still WebP**.
+
+<div className="compatibility compatibility--wrap">
+
+| Format                                    | Chrome and Firefox (desktop)              | Safari                               | iOS 17.0+                                      | Android 12.0+                    |
+| ----------------------------------------- | ----------------------------------------- | ------------------------------------ | ---------------------------------------------- | -------------------------------- |
+| <Version version="JPEG" />                | <Yes />                                   | <Yes />                              | <Yes />                                        | <Yes />                          |
+| <Version version="PNG" />                 | <Yes />                                   | <Yes />                              | <Yes />                                        | <Yes />                          |
+| <Version version="GIF" />                 | <Yes />                                   | <Yes />                              | <Yes label="Animated" />                       | <Yes label="Animated" />         |
+| <Version version="WebP (still)" />        | <Yes />                                   | <Yes />                              | <Yes />                                        | <Yes />                          |
+| <Version version="AVIF (8-bit, still)" /> | <Yes />                                   | <Yes label="16.0+ (OS-dependent)" /> | <Yes />                                        | <Yes />                          |
+| <Version version="APNG" />                | <Yes label="Animated" />                  | <Yes label="Animated" />             | <Yes label="Animated, uses fallback timing" /> | <Yes label="Static image" />     |
+| <Version version="HEIC (8-bit, still)" /> | <No />                                    | <Yes label="17.0+" />                | <Yes />                                        | <Yes label="Device-dependent" /> |
+| <Version version="SVG" />                 | <Yes />                                   | <Yes />                              | <No />                                         | <No />                           |
+| <Version version="JPEG XL (still)" />     | <Yes label="Chrome 155+, Firefox 158+" /> | <Yes label="17.0+" />                | <Yes />                                        | <No />                           |
+| <Version version="TIFF (single page)" />  | <No />                                    | <Yes />                              | <Yes />                                        | <No />                           |
+| <Version version="BMP (24-bit)" />        | <Yes />                                   | <Yes />                              | <Yes />                                        | <Yes />                          |
+| <Version version="ICO (PNG entries)" />   | <Yes />                                   | <Yes />                              | <Yes />                                        | <Yes />                          |
+
+</div>
+
+On iOS, use the Safari column for browsers that use WebKit.
