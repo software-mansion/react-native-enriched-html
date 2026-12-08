@@ -147,7 +147,8 @@ class ParametrizedStyles(
       spannable.removeSpan(span)
     }
 
-    val wordsRegex = Regex("\\S+")
+    // Words are split on any whitespace, no-break spaces (\p{Z}) included.
+    val wordsRegex = Regex("[^\\s\\p{Z}]+")
     for (wordMatch in wordsRegex.findAll(contextText)) {
       var word = wordMatch.value
       var wordStart = wordMatch.range.first
@@ -164,6 +165,9 @@ class ParametrizedStyles(
       val (safeStart, safeEnd) =
         spannable.getSafeSpanBoundaries(start + wordStart, start + wordStart + word.length)
 
+      // Words with inline code, a code block or a mention in them are never links
+      if (hasLinkBlockingStyle(spannable, safeStart, safeEnd)) continue
+
       // Do not overwrite a manual link span with an auto-detected one
       val overlappingManual =
         spannable
@@ -178,6 +182,22 @@ class ParametrizedStyles(
         safeEnd,
         EnrichedSpanFlags.forSpan(span),
       )
+    }
+  }
+
+  private fun hasLinkBlockingStyle(
+    spannable: Spannable,
+    start: Int,
+    end: Int,
+  ): Boolean {
+    val blockingStyles =
+      EnrichedSpans.getMergingConfigForStyle(EnrichedSpans.LINK, view.htmlStyle)?.blockingStyles ?: return false
+    return blockingStyles.any { style ->
+      val clazz = EnrichedSpans.allSpans[style]?.clazz ?: return@any false
+      // check for a real overlap
+      spannable.getSpans(start, end, clazz).any {
+        spannable.getSpanStart(it) < end && spannable.getSpanEnd(it) > start
+      }
     }
   }
 

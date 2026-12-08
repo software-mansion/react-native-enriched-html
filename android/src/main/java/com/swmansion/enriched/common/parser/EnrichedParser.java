@@ -978,7 +978,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     if (index < 0 || index >= text.length()) return true;
     char c = text.charAt(index);
     // A zero-width space marks the start of an empty-looking paragraph.
-    return Character.isWhitespace(c) || c == EnrichedConstants.ZWS;
+    return Character.isWhitespace(c) || Character.isSpaceChar(c) || c == EnrichedConstants.ZWS;
   }
 
   // Automatic links are always whole words, so a link touching other text, an image
