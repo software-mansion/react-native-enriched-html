@@ -92,17 +92,15 @@ export function EnrichedImageNodeView({
                   const pos = getPos();
                   if (pos == null) return;
                   const { view } = editor;
-                  const current = view.state.doc.nodeAt(pos);
-                  if (!current) return;
+                  if (!view.state.doc.nodeAt(pos)) return;
+                  // Attribute-only steps keep a NodeSelection on the image,
+                  // unlike setNodeMarkup which replaces the node.
                   // Not undoable: otherwise Ctrl+Z reverts the image to the
                   // fallback size instead of undoing the user's last action.
                   view.dispatch(
                     view.state.tr
-                      .setNodeMarkup(pos, undefined, {
-                        ...current.attrs,
-                        width: naturalWidth,
-                        height: naturalHeight,
-                      })
+                      .setNodeAttribute(pos, 'width', naturalWidth)
+                      .setNodeAttribute(pos, 'height', naturalHeight)
                       .setMeta('addToHistory', false)
                   );
                 }

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 import { toolbarButton } from '../helpers/toolbar';
 import {
@@ -184,5 +184,63 @@ test.describe('images', () => {
     }
 
     await expect.poll(async () => getSerializedHtml(page)).toBe(expectedHtml);
+  });
+
+  test.describe('image without width/height', () => {
+    const naturalWidth = 160;
+    const naturalHeight = 120;
+    const src = '/pw-e2e-natural.svg';
+    const html = `<html><p>text<img src="${src}" /></p></html>`;
+
+    // Holds the response back so a test can act before the image has loaded.
+    async function routeDelayedImage(page: Page) {
+      let release = () => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(`**${src}`, async (route) => {
+        await released;
+        await route.fulfill({
+          status: 200,
+          contentType: 'image/svg+xml',
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="${naturalWidth}" height="${naturalHeight}"/>`,
+        });
+      });
+      return release;
+    }
+
+    test('adopts the natural size once loaded', async ({ page }) => {
+      const release = await routeDelayedImage(page);
+      await setEditorHtml(page, html);
+
+      const img = page.locator('.eti-inline-image-img');
+      await expect(img).toHaveAttribute('width', '80');
+      release();
+
+      await expect(img).toHaveAttribute('width', String(naturalWidth));
+      await expect(img).toHaveAttribute('height', String(naturalHeight));
+      await expect
+        .poll(async () => getSerializedHtml(page))
+        .toContain(`width="${naturalWidth}" height="${naturalHeight}"`);
+    });
+
+    test('keeps the image selected while it loads', async ({ page }) => {
+      const release = await routeDelayedImage(page);
+      await setEditorHtml(page, html);
+
+      const img = page.locator('.eti-inline-image-img');
+      // An <img> that is still loading has no height, so click its node view.
+      await page.locator('.node-image').click();
+      await expect(page.locator('.ProseMirror-selectednode')).toHaveCount(1);
+      release();
+      await expect(img).toHaveAttribute('width', String(naturalWidth));
+
+      await page.keyboard.press('Backspace');
+
+      await expect(img).toHaveCount(0);
+      await expect
+        .poll(async () => getSerializedHtml(page))
+        .toBe('<html><p>text</p></html>');
+    });
   });
 });
