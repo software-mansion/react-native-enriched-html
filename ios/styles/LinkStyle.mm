@@ -327,9 +327,9 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     return;
   }
 
-  // all conditions are met; try matching the word to a proper regex
+  // all conditions are met; the whole word has to match the link regex
   NSString *regexPassedUrl =
-      [LinkStyle matchesLinkRegexWithConfig:word config:self.host.config]
+      [LinkStyle fullyMatchesLinkRegexWithConfig:word config:self.host.config]
           ? word
           : nullptr;
 
@@ -360,15 +360,6 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     // to be removed
     [self remove:wordRange withDirtyRange:YES];
   }
-}
-
-+ (BOOL)matchesLinkRegexWithConfig:(NSString *)url
-                            config:(EnrichedConfig *)config {
-  NSRegularExpression *regex = [config linkRegex];
-  return regex != nullptr &&
-         [regex numberOfMatchesInString:url
-                                options:0
-                                  range:NSMakeRange(0, url.length)] > 0;
 }
 
 // Whether one of the link regex's matches covers the whole string

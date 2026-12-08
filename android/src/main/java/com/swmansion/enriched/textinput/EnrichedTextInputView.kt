@@ -132,9 +132,6 @@ class EnrichedTextInputView :
     }
 
   var linkRegex: Pattern? = DEFAULT_LINK_REGEX
-
-  // Used for incoming parsed links.
-  private var parserLinkRegex: Pattern? = DEFAULT_LINK_REGEX
   var spanWatcher: EnrichedSpanWatcher? = null
   var layoutManager: EnrichedTextInputViewLayoutManager = EnrichedTextInputViewLayoutManager(this)
 
@@ -518,7 +515,7 @@ class EnrichedTextInputView :
     val normalized = GumboNormalizer.normalizeHtml(text.toString()) ?: return text
 
     return try {
-      val parsed = EnrichedParser.fromHtml(normalized, htmlStyle, spannableFactory, parserLinkRegex)
+      val parsed = EnrichedParser.fromHtml(normalized, htmlStyle, spannableFactory, linkRegex)
       parsed.trimEnd('\n')
     } catch (e: Exception) {
       Log.e(TAG, "Error parsing normalized HTML: ${e.message}")
@@ -529,7 +526,7 @@ class EnrichedTextInputView :
   private fun parseText(text: CharSequence): CharSequence {
     if (isInternalHtml(text)) {
       try {
-        val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, parserLinkRegex)
+        val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, linkRegex)
         return parsed.trimEnd('\n')
       } catch (e: Exception) {
         Log.e(TAG, "Error parsing HTML: ${e.message}")
@@ -746,21 +743,13 @@ class EnrichedTextInputView :
 
   fun setLinkRegex(config: ReadableMap?) {
     val patternStr = config?.getString("pattern")
-    if (patternStr == null) {
+    if (config == null || patternStr == null || config.getBoolean("isDefault")) {
       linkRegex = DEFAULT_LINK_REGEX
-      parserLinkRegex = DEFAULT_LINK_REGEX
-      return
-    }
-
-    if (config.getBoolean("isDefault")) {
-      linkRegex = DEFAULT_LINK_REGEX
-      parserLinkRegex = DEFAULT_LINK_REGEX
       return
     }
 
     if (config.getBoolean("isDisabled")) {
       linkRegex = null
-      parserLinkRegex = null
       return
     }
 
@@ -768,14 +757,13 @@ class EnrichedTextInputView :
     if (config.getBoolean("caseInsensitive")) flags = flags or Pattern.CASE_INSENSITIVE
     if (config.getBoolean("dotAll")) flags = flags or Pattern.DOTALL
 
-    try {
-      linkRegex = Pattern.compile("(?s).*?($patternStr).*", flags)
-      parserLinkRegex = Pattern.compile(patternStr, flags)
-    } catch (_: PatternSyntaxException) {
-      Log.w(TAG, "Invalid link regex pattern: $patternStr")
-      linkRegex = DEFAULT_LINK_REGEX
-      parserLinkRegex = DEFAULT_LINK_REGEX
-    }
+    linkRegex =
+      try {
+        Pattern.compile(patternStr, flags)
+      } catch (_: PatternSyntaxException) {
+        Log.w(TAG, "Invalid link regex pattern: $patternStr")
+        DEFAULT_LINK_REGEX
+      }
   }
 
   fun setContextMenuItems(items: ReadableArray?) {

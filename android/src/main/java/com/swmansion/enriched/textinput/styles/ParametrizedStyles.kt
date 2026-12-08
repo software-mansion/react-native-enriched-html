@@ -7,6 +7,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
+import com.swmansion.enriched.common.fullyMatches
 import com.swmansion.enriched.textinput.EnrichedTextInputView
 import com.swmansion.enriched.textinput.spans.EnrichedInputImageSpan
 import com.swmansion.enriched.textinput.spans.EnrichedInputLinkSpan
@@ -157,32 +158,26 @@ class ParametrizedStyles(
         wordStart += 1
       }
 
-      // Loop over words and detect links
-      val matcher = regex.matcher(word)
-      while (matcher.find()) {
-        val linkStart = matcher.start()
-        val linkEnd = matcher.end()
+      // A word is an automatic link only when the whole word matches the regex
+      if (!regex.fullyMatches(word)) continue
 
-        val spanStart = start + wordStart + linkStart
-        val spanEnd = start + wordStart + linkEnd
+      val (safeStart, safeEnd) =
+        spannable.getSafeSpanBoundaries(start + wordStart, start + wordStart + word.length)
 
-        val (safeStart, safeEnd) = spannable.getSafeSpanBoundaries(spanStart, spanEnd)
+      // Do not overwrite a manual link span with an auto-detected one
+      val overlappingManual =
+        spannable
+          .getSpans(safeStart, safeEnd, EnrichedInputLinkSpan::class.java)
+          .any { it.getIsManual() }
+      if (overlappingManual) continue
 
-        // Do not overwrite a manual link span with an auto-detected one
-        val overlappingManual =
-          spannable
-            .getSpans(safeStart, safeEnd, EnrichedInputLinkSpan::class.java)
-            .any { it.getIsManual() }
-        if (overlappingManual) continue
-
-        val span = EnrichedInputLinkSpan(matcher.group(), view.htmlStyle)
-        spannable.setSpan(
-          span,
-          safeStart,
-          safeEnd,
-          EnrichedSpanFlags.forSpan(span),
-        )
-      }
+      val span = EnrichedInputLinkSpan(word, view.htmlStyle)
+      spannable.setSpan(
+        span,
+        safeStart,
+        safeEnd,
+        EnrichedSpanFlags.forSpan(span),
+      )
     }
   }
 

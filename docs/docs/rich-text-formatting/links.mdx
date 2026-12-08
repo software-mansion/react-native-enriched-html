@@ -22,6 +22,11 @@ Because an autolink is tied to the text that produced it, it stays a link only a
 long as that text still matches. The moment the user edits the words, the pattern
 no longer holds and the link naturally breaks.
 
+An autolink is always a whole word: the editor links a word only when the
+whole word matches the pattern. So `https://example.com,` or
+`(https://example.com)` stay as plain text because coma/brackets touch the word.
+An image, mention or inline code touching a word counts as part of it too.
+
 ### Customizing detection
 
 You control what counts as a link with the
