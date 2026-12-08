@@ -147,3 +147,68 @@ describe('EnrichedTextInput keeps links that touch other text', () => {
     expect(await second.getHTML()).toBe(saved);
   });
 });
+
+describe('EnrichedTextInput autolinks only whole words', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  async function htmlAfterSetValue(text: string, linkRegex?: RegExp) {
+    const ref = createRef<EnrichedTextInputInstance>();
+    act(() => {
+      root.render(<EnrichedTextInput ref={ref} linkRegex={linkRegex} />);
+    });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    await act(async () => ref.current!.setValue(`<html><p>${text}</p></html>`));
+    return ref.current!.getHTML();
+  }
+
+  // The same cases are expected to give the same links on iOS and Android.
+  const LIVE: Array<[string, string, string]> = [
+    ['a full URL', `a ${URL} b`, `a ${link()} b`],
+    [
+      'a bare domain',
+      'a example.com b',
+      `a ${link('example.com', 'example.com')} b`,
+    ],
+    [
+      'an upper-case URL',
+      'HTTPS://EXAMPLE.COM',
+      link('HTTPS://EXAMPLE.COM', 'HTTPS://EXAMPLE.COM'),
+    ],
+    ['a URL with trailing punctuation', `${URL},`, `${URL},`],
+    ['a URL in brackets', `(${URL})`, `(${URL})`],
+    ['a URL glued to text', `see:${URL}`, `see:${URL}`],
+  ];
+
+  test('a URL glued to an image', async () => {
+    const img = '<img src="https://example.com/a.png" width="10" height="10">';
+    expect(await htmlAfterSetValue(`${img}${URL}`)).not.toContain('<a ');
+  });
+
+  test.each(LIVE)('%s', async (_, text, expected) => {
+    expect(await htmlAfterSetValue(text)).toBe(
+      `<html><p>${expected}</p></html>`
+    );
+  });
+
+  test('a custom linkRegex has to match the whole word', async () => {
+    expect(await htmlAfterSetValue('issue-12 x', /issue-\d+/)).toBe(
+      `<html><p>${link('issue-12', 'issue-12')} x</p></html>`
+    );
+    expect(await htmlAfterSetValue('see-issue-12 x', /issue-\d+/)).toBe(
+      '<html><p>see-issue-12 x</p></html>'
+    );
+  });
+});

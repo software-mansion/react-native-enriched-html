@@ -10,11 +10,6 @@ import {
 import { tiptapPosToNativePos } from '../../nativeMappers/positionMapping';
 import { fullyMatchesLinkRegex } from './autolinkRegex';
 
-interface Run {
-  text: string;
-  startPos: number;
-}
-
 interface DirtyBlock {
   node: Node;
   pos: number;
@@ -25,6 +20,8 @@ interface AutolinkPluginOptions {
 }
 
 const WHITESPACE_RE = /\S+/g;
+// Stands in for images, mentions and inline code in a block's text.
+const NON_TEXT_PLACEHOLDER = '\uFFFC';
 
 function removeAutoLinksInRange(
   doc: Node,
@@ -97,37 +94,20 @@ function rangeHasExactAutoLink(
   return hasText && hasExact;
 }
 
-function extractRuns(
-  block: Node,
-  blockStartPos: number,
-  schema: Schema
-): Run[] {
-  const runs: Run[] = [];
-  let current: Run | null = null;
-
-  block.forEach((child, offset) => {
-    const eligibleText =
+// The block's text, with one character per document position, so an index
+// in it maps to `blockStart + index`.
+function blockText(block: Node, schema: Schema): string {
+  let text = '';
+  block.forEach((child) => {
+    const isPlainText =
       child.isText &&
-      child.text &&
       !schema.marks.code?.isInSet(child.marks) &&
       !schema.marks.mention?.isInSet(child.marks);
-
-    if (eligibleText) {
-      if (!current) {
-        current = { text: '', startPos: blockStartPos + 1 + offset };
-      }
-      current.text += child.text;
-      return;
-    }
-
-    if (current) {
-      runs.push(current);
-      current = null;
-    }
+    text += isPlainText
+      ? child.text!
+      : NON_TEXT_PLACEHOLDER.repeat(child.nodeSize);
   });
-
-  if (current) runs.push(current);
-  return runs;
+  return text;
 }
 
 function getDirtyBlocks(
@@ -203,22 +183,23 @@ export const AutolinkPlugin = Extension.create<AutolinkPluginOptions>({
               href: string;
             }> = [];
 
-            for (const run of extractRuns(node, pos, schema)) {
-              for (const match of run.text.matchAll(WHITESPACE_RE)) {
-                const word = match[0];
-                const wordStart = run.startPos + match.index!;
-                const wordEnd = wordStart + word.length;
+            for (const match of blockText(node, schema).matchAll(
+              WHITESPACE_RE
+            )) {
+              const word = match[0];
+              if (word.includes(NON_TEXT_PLACEHOLDER)) continue;
+              const wordStart = blockFrom + match.index!;
+              const wordEnd = wordStart + word.length;
 
-                if (!fullyMatchesLinkRegex(word, state.linkRegex)) continue;
-                if (rangeHasManualLink(doc, linkType, wordStart, wordEnd))
-                  continue;
+              if (!fullyMatchesLinkRegex(word, state.linkRegex)) continue;
+              if (rangeHasManualLink(doc, linkType, wordStart, wordEnd))
+                continue;
 
-                desiredLinks.push({
-                  start: wordStart,
-                  end: wordEnd,
-                  href: word,
-                });
-              }
+              desiredLinks.push({
+                start: wordStart,
+                end: wordEnd,
+                href: word,
+              });
             }
 
             let lastPos = blockFrom;
