@@ -1,13 +1,9 @@
 #import "ImageAttachment.h"
 #import "extensions/ImageExtension.h"
 
-// NSTextStorage frequently recreates NSTextAttachment objects during attribute
-// invalidation (e.g. on every keystroke). Without this cache each recreation
-// would trigger a fresh async network/disk load, causing images to flicker or
-// disappear temporarily. Caching by URI ensures that once an image is loaded it
-// is reused instantly for all subsequent attachment instances with the same
-// URI
-static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
+// Reuse local images when NSTextStorage recreates an attachment during editing.
+// NSURLSession handles HTTP caching for remote images.
+static NSCache<NSString *, UIImage *> *LocalImageAttachmentCache(void) {
   static NSCache<NSString *, UIImage *> *cache = nil;
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
@@ -74,10 +70,15 @@ typedef void (^ImageCompletion)(UIImage *image);
     return;
   }
 
-  UIImage *cached = [ImageAttachmentCache() objectForKey:uri];
-  if (cached) {
-    completion(cached);
-    return;
+  NSString *scheme = url.scheme.lowercaseString;
+  BOOL isRemote =
+      [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
+  if (!isRemote) {
+    UIImage *cached = [LocalImageAttachmentCache() objectForKey:uri];
+    if (cached) {
+      completion(cached);
+      return;
+    }
   }
 
   static NSMutableDictionary<NSString *, NSMutableArray<ImageCompletion> *>
@@ -91,11 +92,11 @@ typedef void (^ImageCompletion)(UIImage *image);
   void (^decode)(NSData *) = ^(NSData *bytes) {
     UIImage *image = bytes ? [UIImage animatedImageWithData:bytes] : nil;
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (image) {
+      if (image && !isRemote) {
         CGFloat scale = image.scale;
         NSUInteger cost = (NSUInteger)(image.size.width * scale *
                                        image.size.height * scale * 4.0);
-        [ImageAttachmentCache() setObject:image forKey:uri cost:cost];
+        [LocalImageAttachmentCache() setObject:image forKey:uri cost:cost];
       }
       NSArray<ImageCompletion> *callbacks = pending[uri];
       [pending removeObjectForKey:uri];
@@ -105,8 +106,7 @@ typedef void (^ImageCompletion)(UIImage *image);
     });
   };
 
-  NSString *scheme = url.scheme.lowercaseString;
-  if ([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) {
+  if (isRemote) {
     [[[NSURLSession sharedSession]
           dataTaskWithURL:url
         completionHandler:^(NSData *data, NSURLResponse *response,
