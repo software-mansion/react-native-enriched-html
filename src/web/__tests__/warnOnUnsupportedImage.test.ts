@@ -7,6 +7,10 @@ import {
   warnOnUnsupportedImageFile,
 } from '../utils/warnOnUnsupportedImage';
 
+const ownerDocument = {
+  location: { origin: 'https://example.test' },
+} as Document;
+
 beforeEach(() => {
   jest
     .spyOn(dimensions, 'tryImageElementDimensions')
@@ -29,7 +33,7 @@ test('warns once for unsupported HEIC and leaves other failures silent', async (
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const heic = sampleBytes('image/heic');
   const imageUrl = 'https://example.test/image';
-  jest
+  const fetchImage = jest
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async (url) =>
       String(url) === imageUrl
@@ -37,7 +41,7 @@ test('warns once for unsupported HEIC and leaves other failures silent', async (
         : new Response(null, { status: 404 })
     );
 
-  const image = { currentSrc: imageUrl };
+  const image = { currentSrc: imageUrl, ownerDocument };
   const element = image as HTMLImageElement;
   await warnOnUnsupportedImage(element);
   await warnOnUnsupportedImage(element);
@@ -50,6 +54,24 @@ test('warns once for unsupported HEIC and leaves other failures silent', async (
   expect(warn).toHaveBeenCalledWith(
     '[EnrichedHTML] Unsupported inline image format (image/heic) on web.'
   );
+  expect(fetchImage).toHaveBeenCalledWith(
+    new URL(imageUrl),
+    expect.objectContaining({ mode: 'same-origin' })
+  );
+});
+
+test('skips cross-origin image URLs even with a cross-origin base URL', async () => {
+  const fetchImage = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 404 }));
+
+  await warnOnUnsupportedImage({
+    currentSrc: 'https://images.example.test/sample.heic',
+    baseURI: 'https://images.example.test/',
+    ownerDocument,
+  } as HTMLImageElement);
+
+  expect(fetchImage).toHaveBeenCalledTimes(0);
 });
 
 test.each(['image/heic', 'image/jxl', 'image/tiff'] as const)(

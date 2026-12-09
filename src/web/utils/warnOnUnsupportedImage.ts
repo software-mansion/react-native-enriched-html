@@ -107,6 +107,8 @@ export async function warnOnUnsupportedImageFile(file: Blob, blobUrl: string) {
 
 async function readUrlHeader(url: URL) {
   const response = await fetch(url, {
+    // Keep HTTP(S) redirects on the page's origin too.
+    mode: url.protocol === 'blob:' ? undefined : 'same-origin',
     headers: { Range: `bytes=0-${HEADER_LIMIT - 1}` },
   });
   if (!response.ok || !response.body) {
@@ -155,7 +157,10 @@ export async function warnOnUnsupportedImage(img: HTMLImageElement) {
     const url = new URL(src, img.baseURI);
     if (url.protocol === 'blob:') {
       if (!shouldCheckBlobUrl(url.href)) return;
-    } else if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    } else if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.origin !== img.ownerDocument.location?.origin
+    ) {
       return;
     }
     const header = await readUrlHeader(url);
