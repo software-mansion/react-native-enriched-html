@@ -671,16 +671,27 @@
   return _linkRegexConfig;
 }
 
+// Link regexes are only used to check whether a whole word is a link, so they
+// are anchored to match the whole string.
+static NSRegularExpression *
+anchoredLinkRegex(NSString *pattern, NSRegularExpressionOptions options,
+                  NSError **error) {
+  return [NSRegularExpression
+      regularExpressionWithPattern:[NSString stringWithFormat:@"\\A(?:%@)\\z",
+                                                              pattern]
+                           options:options
+                             error:error];
+}
+
 static NSRegularExpression *defaultLinkRegex(void) {
   static NSRegularExpression *regex;
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
-    regex = [NSRegularExpression
-        regularExpressionWithPattern:DefaultLinkRegexPattern
-                             options:DefaultLinkRegexCaseInsensitive
-                                         ? NSRegularExpressionCaseInsensitive
-                                         : 0
-                               error:nullptr];
+    regex = anchoredLinkRegex(DefaultLinkRegexPattern,
+                              DefaultLinkRegexCaseInsensitive
+                                  ? NSRegularExpressionCaseInsensitive
+                                  : 0,
+                              nullptr);
   });
   return regex;
 }
@@ -702,9 +713,7 @@ static NSRegularExpression *defaultLinkRegex(void) {
       (newValue.caseInsensitive ? NSRegularExpressionCaseInsensitive : 0) |
       (newValue.dotAll ? NSRegularExpressionDotMatchesLineSeparators : 0);
   NSRegularExpression *userRegex =
-      [NSRegularExpression regularExpressionWithPattern:newValue.pattern
-                                                options:options
-                                                  error:&regexInitError];
+      anchoredLinkRegex(newValue.pattern, options, &regexInitError);
 
   if (regexInitError) {
     RCTLogWarn(@"[EnrichedTextInput]: Couldn't parse the user-defined link "

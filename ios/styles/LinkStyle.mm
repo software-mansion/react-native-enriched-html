@@ -362,20 +362,16 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
   }
 }
 
-// Whether one of the link regex's matches covers the whole string
+// Whether the link regex can match the whole string
 + (BOOL)fullyMatchesLinkRegexWithConfig:(NSString *)url
                                  config:(EnrichedConfig *)config {
   NSRegularExpression *regex = [config linkRegex];
   if (regex == nullptr || url.length == 0) {
     return NO;
   }
-  for (NSTextCheckingResult *match in
-       [regex matchesInString:url options:0 range:NSMakeRange(0, url.length)]) {
-    if (match.range.location == 0 && match.range.length == url.length) {
-      return YES;
-    }
-  }
-  return NO;
+  return [regex firstMatchInString:url
+                           options:0
+                             range:NSMakeRange(0, url.length)] != nullptr;
 }
 
 // handles refreshing manual links

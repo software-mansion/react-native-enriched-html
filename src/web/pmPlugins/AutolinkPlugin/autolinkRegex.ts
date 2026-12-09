@@ -4,24 +4,29 @@ import defaultLinkRegex from '../../../utils/defaultLinkRegex.json';
 // (`yarn generate:link-regex`).
 const DEFAULT_LINK_REGEX = new RegExp(
   defaultLinkRegex.pattern,
-  defaultLinkRegex.caseInsensitive ? 'gi' : 'g'
+  defaultLinkRegex.caseInsensitive ? 'i' : ''
 );
 
-function asGlobalRegex(re: RegExp): RegExp {
-  return re.global
-    ? re
-    : new RegExp(re.source, `${re.flags.replace(/g/g, '')}g`);
+// Anchored copies of the link regexes, so a match has to cover the whole text.
+const anchoredRegexes = new WeakMap<RegExp, RegExp>();
+
+function anchored(re: RegExp): RegExp {
+  let result = anchoredRegexes.get(re);
+  if (!result) {
+    // `g`/`y` would make `test` stateful and `m` would let `$` stop at a line
+    // break, so drop them.
+    result = new RegExp(`^(?:${re.source})$`, re.flags.replace(/[gmy]/g, ''));
+    anchoredRegexes.set(re, result);
+  }
+  return result;
 }
 
-// Whether one of the regex's matches covers the whole text. Automatic links
-// are always whole words that fully match the link regex, on every platform.
+// Whether the regex can match the whole text. Automatic links are always whole
+// words that fully match the link regex, on every platform.
 export function fullyMatchesLinkRegex(
   text: string,
   linkRegex: RegExp | undefined
 ): boolean {
-  const re = linkRegex ? asGlobalRegex(linkRegex) : DEFAULT_LINK_REGEX;
-  for (const m of text.matchAll(re)) {
-    if (m.index === 0 && m[0].length === text.length) return true;
-  }
-  return false;
+  if (!text) return false;
+  return anchored(linkRegex ?? DEFAULT_LINK_REGEX).test(text);
 }

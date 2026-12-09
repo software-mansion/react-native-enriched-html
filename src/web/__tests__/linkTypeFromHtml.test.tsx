@@ -101,6 +101,20 @@ describe('link type guessed from HTML', () => {
       'manual',
     ]);
   });
+
+  test('a lazy custom linkRegex can still match the whole href', () => {
+    const url = 'https://example.com/path';
+    expect(linkTypesIn(`<p>${link(url, url)}</p>`, /https?:\/\/\S+?/)).toEqual([
+      'auto',
+    ]);
+  });
+
+  test('a custom linkRegex with a shorter alternative first matches the whole href', () => {
+    const url = 'foo.com/path';
+    expect(
+      linkTypesIn(`<p>${link(url, url)}</p>`, /foo\.com|foo\.com\/path/g)
+    ).toEqual(['auto']);
+  });
 });
 
 describe('EnrichedTextInput keeps links that touch other text', () => {
