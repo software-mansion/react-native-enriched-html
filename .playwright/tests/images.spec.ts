@@ -224,6 +224,61 @@ test.describe('images', () => {
         .toContain(`width="${naturalWidth}" height="${naturalHeight}"`);
     });
 
+    test('sizes an image pasted with text and undoes the paste in one step', async ({
+      page,
+    }) => {
+      const release = await routeDelayedImage(page);
+      const initialHtml = '<html><p>Existing text</p></html>';
+      const pastedText = 'Pasted text';
+
+      try {
+        await setEditorHtml(page, initialHtml);
+        await expect.poll(() => getSerializedHtml(page)).toBe(initialHtml);
+        const editor = await focusEnrichedEditable(page);
+        await page.keyboard.press('Control+End');
+        await page.evaluate(
+          async ({ imagePath, text }) => {
+            const imageUrl = new URL(imagePath, window.location.href).href;
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/plain': new Blob([text], { type: 'text/plain' }),
+                'text/html': new Blob(
+                  [`<p>${text} <img src="${imageUrl}"></p>`],
+                  { type: 'text/html' }
+                ),
+              }),
+            ]);
+          },
+          { imagePath: src, text: pastedText }
+        );
+
+        // Keep the initial content and the paste in separate history groups.
+        await page.waitForTimeout(600);
+        await page.keyboard.press('ControlOrMeta+v');
+
+        const img = page.locator('.eti-inline-image-img');
+        await expect(editor).toContainText(pastedText);
+        await expect(img).toHaveAttribute('width', '80');
+
+        // Load after the history group closes so a recorded size change would
+        // take a separate Undo.
+        await page.waitForTimeout(600);
+        release();
+        await expect
+          .poll(async () => (await img.boundingBox())?.width)
+          .toBe(naturalWidth);
+        await expect
+          .poll(() => getSerializedHtml(page))
+          .toContain(`width="${naturalWidth}" height="${naturalHeight}"`);
+
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(img).toHaveCount(0);
+        await expect.poll(() => getSerializedHtml(page)).toBe(initialHtml);
+      } finally {
+        release();
+      }
+    });
+
     test('keeps the image selected while it loads', async ({ page }) => {
       const release = await routeDelayedImage(page);
       await setEditorHtml(page, html);
