@@ -1,25 +1,23 @@
 package com.swmansion.enriched.common
 
 import android.content.res.Resources
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.util.LruCache
 import androidx.core.graphics.drawable.toDrawable
 import com.facebook.common.memory.PooledByteBuffer
-import com.facebook.common.memory.PooledByteBufferInputStream
 import com.facebook.common.references.CloseableReference
 import com.facebook.datasource.BaseDataSubscriber
 import com.facebook.datasource.DataSource
 import com.facebook.drawee.backends.pipeline.Fresco
-import com.facebook.imagepipeline.request.ImageRequest
+import com.facebook.imagepipeline.request.ImageRequestBuilder
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -29,11 +27,7 @@ import kotlin.math.roundToInt
 /**
  * Shared loader for the remote images displayed by image spans.
  *
- * Fetching goes through React Native's Fresco image pipeline, which already provides an encoded
- * memory cache, a disk cache and merging of concurrent requests for the same URL (and shares all of
- * that with React Native's own `<Image>`). On top of that, this loader merges concurrent decodes of
- * the same image and keeps decoded static bitmaps in an LRU cache, so every span showing the same
- * image shares a single bitmap.
+ * Fresco merges in-flight downloads by URI. Spans requesting the same size also share a decode.
  */
 object EnrichedImageLoader {
   private const val TAG = "EnrichedImageLoader"
@@ -50,14 +44,6 @@ object EnrichedImageLoader {
   // Callbacks waiting for an image that is currently being fetched or decoded, keyed by cache key.
   private val pending = HashMap<String, MutableList<(Drawable?) -> Unit>>()
 
-  private val bitmapCache =
-    object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
-      override fun sizeOf(
-        key: String,
-        value: Bitmap,
-      ): Int = value.allocationByteCount
-    }
-
   /**
    * Loads and decodes [uri], downsampling the image so that it is no larger than needed to cover
    * [targetWidthPx] x [targetHeightPx]. [callback] is always invoked on the main thread and
@@ -70,11 +56,6 @@ object EnrichedImageLoader {
     callback: (Drawable?) -> Unit,
   ) {
     val key = "$uri|${targetWidthPx}x$targetHeightPx"
-
-    bitmapCache.get(key)?.let { bitmap ->
-      runOnMain { callback(bitmap.toDrawable(Resources.getSystem())) }
-      return
-    }
 
     synchronized(pending) {
       val waiters = pending[key]
@@ -100,11 +81,14 @@ object EnrichedImageLoader {
       return
     }
 
-    val request = ImageRequest.fromUri(uri)
-    if (request == null) {
-      onBytes(null)
-      return
-    }
+    // The encoded result has no HTTP cache headers. Share only in-flight requests so a
+    // response marked no-store cannot be reused by a later span.
+    val request =
+      ImageRequestBuilder
+        .newBuilderWithSource(Uri.parse(uri))
+        .disableDiskCache()
+        .disableMemoryCache()
+        .build()
 
     Fresco
       .getImagePipeline()
@@ -118,7 +102,7 @@ object EnrichedImageLoader {
             val bytes =
               try {
                 reference?.get()?.let { buffer ->
-                  PooledByteBufferInputStream(buffer).use { it.readBytes() }
+                  ByteArray(buffer.size()).also { buffer.read(0, it, 0, it.size) }
                 }
               } finally {
                 CloseableReference.closeSafely(reference)
@@ -148,9 +132,6 @@ object EnrichedImageLoader {
   ) {
     val decoded = bytes?.let { decode(it, targetWidthPx, targetHeightPx) }
     val bitmap = (decoded as? BitmapDrawable)?.bitmap
-    if (bitmap != null) {
-      bitmapCache.put(key, bitmap)
-    }
 
     val waiters = synchronized(pending) { pending.remove(key) } ?: return
     val drawables =
@@ -215,11 +196,27 @@ object EnrichedImageLoader {
     }
 
     return try {
-      BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.toDrawable(Resources.getSystem())
+      decodeSampledBitmap(bytes, targetWidthPx, targetHeightPx)
     } catch (e: Exception) {
       Log.e(TAG, "Failed to decode image", e)
       null
     }
+  }
+
+  private fun decodeSampledBitmap(
+    bytes: ByteArray,
+    targetWidthPx: Int,
+    targetHeightPx: Int,
+  ): BitmapDrawable? {
+    val options = BitmapFactory.Options()
+    if (targetWidthPx > 0 && targetHeightPx > 0) {
+      options.inJustDecodeBounds = true
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+      val ratio = min(options.outWidth / targetWidthPx, options.outHeight / targetHeightPx)
+      options.inSampleSize = Integer.highestOneBit(max(1, ratio))
+      options.inJustDecodeBounds = false
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.toDrawable(Resources.getSystem())
   }
 
   /** The largest scale (at most 1) at which the image still covers the target area. */
