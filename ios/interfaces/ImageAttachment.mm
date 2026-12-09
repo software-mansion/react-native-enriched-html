@@ -89,7 +89,7 @@ typedef void (^ImageCompletion)(UIImage *image);
   }
   pending[uri] = [NSMutableArray arrayWithObject:completion];
 
-  void (^decode)(NSData *) = ^(NSData *bytes) {
+  void (^decodeAndNotify)(NSData *) = ^(NSData *bytes) {
     UIImage *image = bytes ? [UIImage animatedImageWithData:bytes] : nil;
     dispatch_async(dispatch_get_main_queue(), ^{
       if (image && !isRemote) {
@@ -112,11 +112,11 @@ typedef void (^ImageCompletion)(UIImage *image);
         completionHandler:^(NSData *data, NSURLResponse *response,
                             NSError *error) {
           NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
-          decode(!error && status >= 200 && status < 300 ? data : nil);
+          decodeAndNotify(!error && status >= 200 && status < 300 ? data : nil);
         }] resume];
   } else {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-      decode([NSData dataWithContentsOfURL:url]);
+      decodeAndNotify([NSData dataWithContentsOfURL:url]);
     });
   }
 }

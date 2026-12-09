@@ -25,14 +25,14 @@ import okhttp3.OkHttpClient;
 final class InlineImagePipeline {
   private static final long CACHE_SIZE_BYTES = 10L * 1024 * 1024;
   private final ImagePipeline host;
-  private final Producer<CloseableReference<PooledByteBuffer>> downloads;
+  private final Producer<CloseableReference<PooledByteBuffer>> inlineDownloadProducer;
   private final BaseRequestListener2 listener = new BaseRequestListener2();
 
   InlineImagePipeline(ImagePipeline host) {
     this.host = host;
-    // A host-provided fetcher owns authentication and HTTP cache policy.
+    // React Native's default fetcher sends no-store. Keep custom fetchers for auth and caching.
     if (host.getConfig().getNetworkFetcher().getClass() != ReactOkHttpNetworkFetcher.class) {
-      downloads = null;
+      inlineDownloadProducer = null;
       return;
     }
     OkHttpClient base = OkHttpClientProvider.createClient();
@@ -48,9 +48,7 @@ final class InlineImagePipeline {
     OkHttpClient client = builder.build();
     OkHttpNetworkFetcher fetcher =
         new OkHttpNetworkFetcher(client, client.dispatcher().executorService(), false);
-    // A separate producer chain shares concurrent inline requests without changing the host
-    // pipeline.
-    downloads =
+    inlineDownloadProducer =
         new RemoveImageTransformMetaDataProducer(
             host.getProducerSequenceFactory()
                 .newCommonNetworkFetchToEncodedMemorySequence(fetcher));
@@ -63,7 +61,7 @@ final class InlineImagePipeline {
             .disableDiskCache()
             .disableMemoryCache()
             .build();
-    if (downloads == null) {
+    if (inlineDownloadProducer == null) {
       return host.fetchEncodedImage(request, null);
     }
     SettableProducerContext context =
@@ -77,6 +75,6 @@ final class InlineImagePipeline {
             false,
             request.getPriority(),
             host.getConfig());
-    return CloseableProducerToDataSourceAdapter.create(downloads, context, listener);
+    return CloseableProducerToDataSourceAdapter.create(inlineDownloadProducer, context, listener);
   }
 }

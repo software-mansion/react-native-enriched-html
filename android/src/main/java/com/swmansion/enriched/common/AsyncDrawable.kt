@@ -8,10 +8,6 @@ import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.toDrawable
 import com.swmansion.enriched.R
 
-/**
- * A drawable that starts out transparent and swaps in the image at [url] once
- * [EnrichedImageLoader] delivers it, or a "broken image" placeholder when loading fails.
- */
 class AsyncDrawable(
   url: String,
   targetWidthPx: Int,
@@ -26,10 +22,9 @@ class AsyncDrawable(
 
   init {
     internalDrawable.bounds = bounds
-    EnrichedImageLoader.load(url, targetWidthPx, targetHeightPx) { onImageLoaded(it) }
+    EnrichedImageLoader.load(url, targetWidthPx, targetHeightPx, ::onImageLoaded)
   }
 
-  // Invoked on the main thread by the loader.
   private fun onImageLoaded(drawable: Drawable?) {
     internalDrawable = drawable ?: ResourceManager.getDrawableResource(R.drawable.broken_image)
     internalDrawable.bounds = bounds
