@@ -9,7 +9,7 @@ import {
 import { isLinkBlocked } from './formatRules';
 import { fullyMatchesLinkRegex } from '../pmPlugins/AutolinkPlugin/autolinkRegex';
 
-// Inline wrappers whose text counts as part of the link's word.
+// Inline wrappers whose content counts as part of the link's word.
 const INLINE_TAGS = new Set([
   'A',
   'B',
@@ -21,6 +21,7 @@ const INLINE_TAGS = new Set([
   'STRIKE',
   'DEL',
   'SPAN',
+  'CODE',
 ]);
 
 // Elements that end a paragraph or line.
@@ -42,22 +43,41 @@ const BOUNDARY_TAGS = new Set([
   'CODEBLOCK',
 ]);
 
+type Side = 'before' | 'after';
+
+// The neighbour of `node` on the given side of the link.
+const step = (node: Node, side: Side) =>
+  side === 'before' ? node.previousSibling : node.nextSibling;
+
+// Whether the edge of `node` facing the link touches it: true or false once
+// decided, null when `node` is empty.
+function edgeTouches(node: Node, side: Side): boolean | null {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = node.textContent ?? '';
+    if (!text) return null;
+    return !/\s/.test(side === 'before' ? text.slice(-1) : text[0]!);
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return null;
+  if (BOUNDARY_TAGS.has(node.nodeName)) return false;
+  if (!INLINE_TAGS.has(node.nodeName)) return true;
+
+  let child = side === 'before' ? node.lastChild : node.firstChild;
+  for (; child; child = step(child, side)) {
+    const touches = edgeTouches(child, side);
+    if (touches !== null) return touches;
+  }
+  return null;
+}
+
 // Whether the link touches something other than whitespace, a line break or
-// the paragraph edge on the given side. Images, mentions, inline code and
-// unknown elements count as touching.
-function touchesContent(el: Element, side: 'before' | 'after'): boolean {
-  const step = (n: Node) =>
-    side === 'before' ? n.previousSibling : n.nextSibling;
+// the paragraph edge on the given side. Images, mentions and unknown elements
+// count as touching.
+function touchesContent(el: Element, side: Side): boolean {
   let node: Node = el;
   while (true) {
-    for (let sib = step(node); sib; sib = step(sib)) {
-      if (sib.nodeType === Node.ELEMENT_NODE) {
-        if (BOUNDARY_TAGS.has(sib.nodeName)) return false;
-        if (!INLINE_TAGS.has(sib.nodeName)) return true;
-      } else if (sib.nodeType !== Node.TEXT_NODE) continue;
-      const text = sib.textContent ?? '';
-      if (text)
-        return !/\s/.test(side === 'before' ? text.slice(-1) : text[0]!);
+    for (let sib = step(node, side); sib; sib = step(sib, side)) {
+      const touches = edgeTouches(sib, side);
+      if (touches !== null) return touches;
     }
     const parent = node.parentElement;
     if (!parent || !INLINE_TAGS.has(parent.nodeName)) return false;

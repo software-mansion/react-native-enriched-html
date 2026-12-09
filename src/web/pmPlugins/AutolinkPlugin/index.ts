@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import type { MarkType, Node, Schema } from '@tiptap/pm/model';
+import type { MarkType, Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
 import type { OnLinkDetected } from '../../../types';
@@ -20,7 +20,7 @@ interface AutolinkPluginOptions {
 }
 
 const WHITESPACE_RE = /\S+/g;
-// Stands in for images, mentions and inline code in a block's text.
+// Stands in for images and other non-text nodes in a block's text.
 const NON_TEXT_PLACEHOLDER = '\uFFFC';
 
 function removeAutoLinksInRange(
@@ -96,14 +96,10 @@ function rangeHasExactAutoLink(
 
 // The block's text, with one character per document position, so an index
 // in it maps to `blockStart + index`.
-function blockText(block: Node, schema: Schema): string {
+function blockText(block: Node): string {
   let text = '';
   block.forEach((child) => {
-    const isPlainText =
-      child.isText &&
-      !schema.marks.code?.isInSet(child.marks) &&
-      !schema.marks.mention?.isInSet(child.marks);
-    text += isPlainText
+    text += child.isText
       ? child.text!
       : NON_TEXT_PLACEHOLDER.repeat(child.nodeSize);
   });
@@ -166,6 +162,10 @@ export const AutolinkPlugin = Extension.create<AutolinkPluginOptions>({
           const { schema, doc, tr } = newState;
           const linkType = schema.marks.link;
           if (!linkType) return null;
+          const blockingMarks = [
+            schema.marks.code,
+            schema.marks.mention,
+          ].filter((mark): mark is MarkType => mark !== undefined);
 
           const dirtyBlocks = getDirtyBlocks(doc, transactions);
           if (dirtyBlocks.length === 0) return null;
@@ -183,15 +183,20 @@ export const AutolinkPlugin = Extension.create<AutolinkPluginOptions>({
               href: string;
             }> = [];
 
-            for (const match of blockText(node, schema).matchAll(
-              WHITESPACE_RE
-            )) {
+            for (const match of blockText(node).matchAll(WHITESPACE_RE)) {
               const word = match[0];
               if (word.includes(NON_TEXT_PLACEHOLDER)) continue;
               const wordStart = blockFrom + match.index!;
               const wordEnd = wordStart + word.length;
 
               if (!fullyMatchesLinkRegex(word, state.linkRegex)) continue;
+              // words with inline code or a mention in them are never linked
+              if (
+                blockingMarks.some((mark) =>
+                  doc.rangeHasMark(wordStart, wordEnd, mark)
+                )
+              )
+                continue;
               if (rangeHasManualLink(doc, linkType, wordStart, wordEnd))
                 continue;
 

@@ -47,6 +47,16 @@ const CASES: Array<[string, string, LinkType]> = [
     'manual',
   ],
   ['inline code touching', `<p><code>x</code>${link()}</p>`, 'manual'],
+  [
+    'inline code ending in a space before it',
+    `<p><code>x </code>${link()}</p>`,
+    'auto',
+  ],
+  [
+    'image inside bold touching',
+    `<p><b><img src="https://example.com/a.png"></b>${link()}</p>`,
+    'manual',
+  ],
 ];
 
 function linkTypesIn(html: string, linkRegex?: RegExp | null): LinkType[] {
@@ -195,6 +205,28 @@ describe('EnrichedTextInput autolinks only whole words', () => {
   test('a URL glued to an image', async () => {
     const img = '<img src="https://example.com/a.png" width="10" height="10">';
     expect(await htmlAfterSetValue(`${img}${URL}`)).not.toContain('<a ');
+  });
+
+  test('keeps a link glued to an image inside bold', async () => {
+    const img = '<img src="https://example.com/a.png" width="10" height="10">';
+    expect(await htmlAfterSetValue(`<b>${img}</b>${link()}`)).toContain(link());
+  });
+
+  test('a URL glued to inline code', async () => {
+    expect(await htmlAfterSetValue(`<code>x</code>${URL}`)).not.toContain(
+      '<a '
+    );
+  });
+
+  test('a URL after inline code ending in a space', async () => {
+    expect(await htmlAfterSetValue(`<code>x </code>${URL}`)).toContain(
+      `</code>${link()}`
+    );
+  });
+
+  test('keeps an automatic link after inline code ending in a space', async () => {
+    const html = `<code>x </code>${link()}`;
+    expect(await htmlAfterSetValue(html)).toBe(`<html><p>${html}</p></html>`);
   });
 
   test.each(LIVE)('%s', async (_, text, expected) => {
