@@ -39,7 +39,7 @@ export function removeMentionMarksIfSpansResized(
   return changed ? tr : null;
 }
 
-function collectMentionMarkRanges(
+export function collectMentionMarkRanges(
   doc: Node,
   mentionType: MarkType
 ): MentionMarkRange[] {
