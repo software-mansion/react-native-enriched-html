@@ -6,7 +6,6 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -17,7 +16,6 @@ import com.facebook.common.references.CloseableReference
 import com.facebook.datasource.BaseDataSubscriber
 import com.facebook.datasource.DataSource
 import com.facebook.drawee.backends.pipeline.Fresco
-import com.facebook.imagepipeline.request.ImageRequestBuilder
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -33,6 +31,7 @@ object EnrichedImageLoader {
   private const val TAG = "EnrichedImageLoader"
 
   private val mainHandler = Handler(Looper.getMainLooper())
+  private val pipeline by lazy { InlineImagePipeline(Fresco.getImagePipeline()) }
 
   // Downloads are handled by Fresco; decoding happens on this small shared pool
   // instead of on a new thread per image.
@@ -81,18 +80,8 @@ object EnrichedImageLoader {
       return
     }
 
-    // The encoded result has no HTTP cache headers. Share only in-flight requests so a
-    // response marked no-store cannot be reused by a later span.
-    val request =
-      ImageRequestBuilder
-        .newBuilderWithSource(Uri.parse(uri))
-        .disableDiskCache()
-        .disableMemoryCache()
-        .build()
-
-    Fresco
-      .getImagePipeline()
-      .fetchEncodedImage(request, null)
+    pipeline
+      .fetch(uri)
       .subscribe(
         object : BaseDataSubscriber<CloseableReference<PooledByteBuffer>>() {
           override fun onNewResultImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
