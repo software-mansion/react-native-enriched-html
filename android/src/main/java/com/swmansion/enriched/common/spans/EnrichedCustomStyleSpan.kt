@@ -4,11 +4,11 @@ import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
-import android.util.Log
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.swmansion.enriched.common.CustomStyle
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.pixelFromSpOrDp
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
 import com.swmansion.enriched.common.withOpacity
@@ -27,7 +27,7 @@ open class EnrichedCustomStyleSpan(
       if (isFontFamilyAvailable(family)) {
         family
       } else {
-        Log.w(TAG, "Font family '$family' not found, keeping the current font.")
+        EnrichedLog.warn(TAG, "Font family '$family' not found, keeping the current font.")
         null
       }
     }
