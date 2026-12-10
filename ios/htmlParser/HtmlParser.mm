@@ -843,7 +843,7 @@
       // extract html expression into dict using some regex
       NSMutableDictionary *paramsDict = [[NSMutableDictionary alloc] init];
       // An attribute name is anything but whitespace, quotes, "=", "<", ">"
-      // and "/", so names such as "data-id" are kept whole.
+      // and "/".
       NSString *pattern = @"([^\\s\"'=<>/]+)=(['\"])(.*?)\\2";
       NSRegularExpression *regex =
           [NSRegularExpression regularExpressionWithPattern:pattern
