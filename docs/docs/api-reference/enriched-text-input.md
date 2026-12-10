@@ -59,6 +59,7 @@ interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
   onChangeHtml?: (e: NativeSyntheticEvent<OnChangeHtmlEvent>) => void;
   onChangeState?: (e: NativeSyntheticEvent<OnChangeStateEvent>) => void;
   onLinkDetected?: (e: OnLinkDetected) => void;
+  onLinkPress?: (event: OnLinkPressEvent) => void;
   onMentionDetected?: (e: OnMentionDetected) => void;
   onStartMention?: (indicator: string) => void;
   onChangeMention?: (e: OnChangeMentionEvent) => void;
@@ -346,6 +347,12 @@ interface OnChangeStateEvent {
   mention: StyleState;
   checkboxList: StyleState;
   alignment: string;
+  customStyle: {
+    foregroundColor: string;
+    backgroundColor: string;
+    fontSize: number;
+    fontFamily: string;
+  };
 }
 ```
 
@@ -355,6 +362,10 @@ interface OnChangeStateEvent {
 - `isConflicting` - toggling the style removes a conflicting active style
 - `alignment` - current text alignment of the paragraph at the cursor:
   `'left'`, `'center'`, `'right'`, `'justify'`, or `'auto'`
+- `customStyle` - the [custom style](/rich-text-formatting/custom-style) values
+  within the current selection. A field that isn't set, or
+  differs across the selection, is empty - `''` for strings and `0` for
+  `fontSize`. Colors are reported as hex strings (e.g. `#FF0000`)
 
 :::note
 
@@ -427,6 +438,23 @@ interface OnLinkDetected {
 | --------------------------------- | ----------------- |
 | `(event: OnLinkDetected) => void` | Android, iOS, Web |
 
+### `onLinkPress` {#onlinkpress}
+
+Called when the user clicks a link inside the editor. Receives an
+`OnLinkPressEvent` containing the link's URL. If not provided, clicking a link
+has no effect. See [Links](/rich-text-formatting/links) for more on how links
+are created and detected.
+
+```ts
+interface OnLinkPressEvent {
+  url: string;
+}
+```
+
+| Type                                | Platforms |
+| ----------------------------------- | --------- |
+| `(event: OnLinkPressEvent) => void` | Web       |
+
 ### `onMentionDetected` {#onmentiondetected}
 
 Called when the
@@ -490,6 +518,27 @@ interface OnSubmitEditing {
 | Type                                                     | Platforms         |
 | -------------------------------------------------------- | ----------------- |
 | `(event: NativeSyntheticEvent<OnSubmitEditing>) => void` | Android, iOS, Web |
+
+### `onScroll` {#onscroll}
+
+Called when the input's content is scrolled, either by the user or
+programmatically.
+
+```ts
+interface OnScrollEvent {
+  contentOffset: {
+    x: number;
+    y: number;
+  };
+}
+```
+
+- `contentOffset` is the current scroll position of the input's content, in
+  points
+
+| Type                                                   | Platforms         |
+| ------------------------------------------------------ | ----------------- |
+| `(event: NativeSyntheticEvent<OnScrollEvent>) => void` | Android, iOS, Web |
 
 ### `onPasteImages` {#onpasteimages}
 
@@ -955,6 +1004,27 @@ up with natural alignment, the same as `'auto'`.
 
 :::
 
+### `.setStyle()`
+
+```ts
+setStyle: (customStyle: {
+  foregroundColor?: ColorValue | null;
+  backgroundColor?: ColorValue | null;
+  fontSize?: number | null;
+  fontFamily?: string | null;
+}) => void;
+```
+
+Sets the [custom style](/rich-text-formatting/custom-style) at the current
+selection. Omitting a field leaves the given formatting untouched, whereas passing `null` for a field removes it.
+
+- `foregroundColor` - text color; use a hex (e.g. `#FFE066`) or named (e.g.
+  `'red'`) color
+- `backgroundColor` - text highlight color; use a hex (e.g. `#FFE066`) or named
+  (e.g. `'red'`) color
+- `fontSize` - font size of the text
+- `fontFamily` - font family of the text
+
 ### `.startMention()`
 
 ```ts
@@ -1174,6 +1244,7 @@ interface MentionStyleProperties {
   color?: ColorValue;
   backgroundColor?: ColorValue;
   textDecorationLine?: 'underline' | 'none';
+  borderRadius?: number;
 }
 ```
 
@@ -1229,6 +1300,9 @@ should be a record with indicators as keys and configs as values.
   [color](https://reactnative.dev/docs/colors) value, defaults to `yellow`
 - `textDecorationLine` - whether mentions are underlined; `'underline'` or
   `'none'`, defaults to `'underline'`
+- `borderRadius` - corner radius of the mention background; defaults to `0`.
+  When a mention wraps onto multiple lines, only its outer corners (at the
+  start of the first line and the end of the last line) are rounded
 
 :::tip
 

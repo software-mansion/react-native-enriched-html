@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.BlendMode
 import android.graphics.BlendModeColorFilter
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.text.LineBreaker
@@ -33,6 +34,7 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
@@ -41,12 +43,15 @@ import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
+import com.swmansion.enriched.common.MentionBackgroundDrawer
+import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
 import com.swmansion.enriched.textinput.events.MentionHandler
 import com.swmansion.enriched.textinput.events.OnContextMenuItemPressEvent
 import com.swmansion.enriched.textinput.events.OnInputBlurEvent
 import com.swmansion.enriched.textinput.events.OnInputFocusEvent
+import com.swmansion.enriched.textinput.events.OnInputScrollEvent
 import com.swmansion.enriched.textinput.events.OnRequestHtmlResultEvent
 import com.swmansion.enriched.textinput.events.OnSubmitEditingEvent
 import com.swmansion.enriched.textinput.spans.EnrichedInputH1Span
@@ -60,6 +65,7 @@ import com.swmansion.enriched.textinput.spans.EnrichedLineHeightSpan
 import com.swmansion.enriched.textinput.spans.EnrichedSpans
 import com.swmansion.enriched.textinput.spans.interfaces.EnrichedInputSpan
 import com.swmansion.enriched.textinput.styles.AlignmentStyles
+import com.swmansion.enriched.textinput.styles.CustomStyles
 import com.swmansion.enriched.textinput.styles.HtmlStyle
 import com.swmansion.enriched.textinput.styles.InlineStyles
 import com.swmansion.enriched.textinput.styles.ListStyles
@@ -91,13 +97,19 @@ class EnrichedTextInputView :
   val shortcutsHandler: ShortcutsHandler? = ShortcutsHandler(this)
   val parametrizedStyles: ParametrizedStyles? = ParametrizedStyles(this)
   val alignmentStyles: AlignmentStyles? = AlignmentStyles(this)
+  val customStyles: CustomStyles? = CustomStyles(this)
   var isDuringTransaction: Boolean = false
   var isRemovingMany: Boolean = false
+
+  var isWaitingForHeightUpdate: Boolean = false
+  private var didCapScrollWhileWaiting = false
   var scrollEnabled: Boolean = true
   var allowFontScaling: Boolean = EnrichedConstants.ALLOW_FONT_SCALING_DEFAULT
     set(value) {
       if (field != value) {
         field = value
+        // Invalidate the spannable factory so that it is recreated with the new allowFontScaling value
+        cachedSpannableFactory = null
         val raw = fontSizeRaw
         if (raw != null) {
           setFontSize(raw) // re-invokes invalidateStyles internally
@@ -125,6 +137,7 @@ class EnrichedTextInputView :
 
   var shouldEmitHtml: Boolean = false
   var shouldEmitOnChangeText: Boolean = false
+  var shouldEmitOnScroll: Boolean = false
   var experimentalSynchronousEvents: Boolean = false
   var useHtmlNormalizer: Boolean = false
 
@@ -146,7 +159,13 @@ class EnrichedTextInputView :
   private var defaultValueDirty: Boolean = false
 
   private var inputMethodManager: InputMethodManager? = null
-  private val spannableFactory = EnrichedTextInputSpannableFactory()
+
+  private var cachedSpannableFactory: EnrichedTextInputSpannableFactory? = null
+  private val spannableFactory: EnrichedTextInputSpannableFactory
+    get() =
+      cachedSpannableFactory
+        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling).also { cachedSpannableFactory = it }
+
   private var contextMenuItems: List<Pair<Int, String>> = emptyList()
 
   constructor(context: Context) : super(context) {
@@ -172,7 +191,25 @@ class EnrichedTextInputView :
     // Android's internal cursor tracker gets confused by ALIGN_CENTER + LeadingMarginSpan
     // and attempts to scroll the text horizontally.
     // We lock the horizontal scroll to 0 to prevent the view from shifting.
-    super.scrollTo(0, y)
+    // Height updates are async, so new text is laid out before the view grows. Cap the scroll at its
+    // post-resize value, otherwise EditText jumps to the new line and back.
+    val targetY = if (isWaitingForHeightUpdate) y.coerceAtMost(getMaxScrollAfterHeightUpdate()) else y
+    if (targetY < y) didCapScrollWhileWaiting = true
+    super.scrollTo(0, targetY)
+  }
+
+  fun onHeightUpdateMounted() {
+    isWaitingForHeightUpdate = false
+    if (!didCapScrollWhileWaiting) return
+    didCapScrollWhileWaiting = false
+    // The predicted height can be wrong (e.g. when it comes from flex)
+    post { forceScrollToSelection() }
+  }
+
+  private fun getMaxScrollAfterHeightUpdate(): Int {
+    val maxTextHeight = MeasurementStore.getMaxTextHeight(id) ?: return Int.MAX_VALUE
+    val textHeight = layout?.height ?: return Int.MAX_VALUE
+    return (textHeight - maxTextHeight).toInt().coerceAtLeast(0)
   }
 
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
@@ -283,6 +320,20 @@ class EnrichedTextInputView :
     )
   }
 
+  override fun onDraw(canvas: Canvas) {
+    val currentLayout = MentionBackgroundDrawer.ensureLayout(this)
+    val currentText = text
+    if (currentLayout != null && currentText != null) {
+      canvas.save()
+      MentionBackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
+      canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
+      MentionBackgroundDrawer.draw(canvas, currentLayout, currentText, htmlStyle)
+      canvas.restore()
+    }
+
+    super.onDraw(canvas)
+  }
+
   // https://github.com/facebook/react-native/blob/36df97f500aa0aa8031098caf7526db358b6ddc1/packages/react-native/ReactAndroid/src/main/java/com/facebook/react/views/textinput/ReactEditText.kt#L295C1-L296C1
   override fun onTouchEvent(ev: MotionEvent): Boolean {
     when (ev.action) {
@@ -314,6 +365,34 @@ class EnrichedTextInputView :
   override fun canScrollVertically(direction: Int): Boolean = scrollEnabled
 
   override fun canScrollHorizontally(direction: Int): Boolean = scrollEnabled
+
+  override fun onScrollChanged(
+    horiz: Int,
+    vert: Int,
+    oldHoriz: Int,
+    oldVert: Int,
+  ) {
+    super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+    if (!shouldEmitOnScroll) return
+    if (horiz == oldHoriz && vert == oldVert) return
+
+    val reactContext = context as? ReactContext ?: return
+    val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
+    val dispatcher = UIManagerHelper.getEventDispatcher(reactContext)
+
+    val dipHorizontal = PixelUtil.toDIPFromPixel(horiz.toFloat())
+    val dipVertical = PixelUtil.toDIPFromPixel(vert.toFloat())
+
+    dispatcher?.dispatchEvent(
+      OnInputScrollEvent(
+        surfaceId,
+        id,
+        dipHorizontal,
+        dipVertical,
+        experimentalSynchronousEvents,
+      ),
+    )
+  }
 
   override fun onSelectionChanged(
     selStart: Int,
@@ -397,7 +476,10 @@ class EnrichedTextInputView :
       when {
         item.htmlText != null -> {
           val parsed = parseText(item.htmlText)
-          (parsed as? Spannable) ?: return
+          // Not parsed (e.g. external HTML with the normalizer off): fall back to the plain text item
+          (parsed as? Spannable)
+            ?: item.text?.let { SpannableString(it.toString()) }
+            ?: return
         }
 
         item.text != null -> {
@@ -442,9 +524,7 @@ class EnrichedTextInputView :
   }
 
   private fun parseText(text: CharSequence): CharSequence {
-    val isInternalHtml = text.startsWith("<html>") && text.endsWith("</html>")
-
-    if (isInternalHtml) {
+    if (isInternalHtml(text)) {
       try {
         val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, linkRegex)
         return parsed.trimEnd('\n')
@@ -1034,6 +1114,16 @@ class EnrichedTextInputView :
     selection?.validateStyles()
   }
 
+  fun setStyle(styleJSON: String) {
+    val isValid = verifyStyle(EnrichedSpans.CUSTOM_STYLE)
+    if (!isValid) return
+
+    runAsATransaction {
+      customStyles?.setStyle(styleJSON)
+    }
+    layoutManager.invalidateLayout()
+  }
+
   fun requestHTML(requestId: Int) {
     val html =
       try {
@@ -1059,6 +1149,9 @@ class EnrichedTextInputView :
       isDuringTransaction = false
     }
   }
+
+  fun usesLocalePreferredLineHeight(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && isLocalePreferredLineHeightForMinimumUsed
 
   private fun forceScrollToSelection() {
     val textLayout = layout ?: return

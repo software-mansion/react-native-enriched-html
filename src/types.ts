@@ -195,6 +195,7 @@ export interface MentionStyleProperties {
   color?: ColorValue;
   backgroundColor?: ColorValue;
   textDecorationLine?: 'underline' | 'none';
+  borderRadius?: number;
 }
 
 export interface HtmlStyle {
@@ -389,6 +390,12 @@ export interface OnChangeStateEvent {
     isBlocking: boolean;
   };
   alignment: string;
+  customStyle: {
+    foregroundColor: string;
+    backgroundColor: string;
+    fontSize: number;
+    fontFamily: string;
+  };
 }
 
 export interface OnLinkDetected {
@@ -427,10 +434,18 @@ export interface OnSubmitEditing {
   text: string;
 }
 
+export interface OnScrollEvent {
+  contentOffset: {
+    x: number;
+    y: number;
+  };
+}
+
 // Component types
 
 export type FocusEvent = NativeSyntheticEvent<TargetedEvent>;
 export type BlurEvent = NativeSyntheticEvent<TargetedEvent>;
+export type ScrollEvent = NativeSyntheticEvent<OnScrollEvent>;
 
 /**
  * Imperative handle exposed via `ref` on `<EnrichedTextInput />`.
@@ -582,6 +597,22 @@ export interface EnrichedTextInputInstance {
   setTextAlignment: (
     alignment: 'left' | 'center' | 'right' | 'justify' | 'auto'
   ) => void;
+
+  /**
+   * Sets the custom style (text and background colors, font size, font family) for
+   * the current text selection.
+   *
+   * @param customStyle - An object specifying the styles to apply.
+   * Provide `foregroundColor` to change the text color, `backgroundColor` to change
+   * the text highlight color, `fontSize` to change the font size, and `fontFamily`
+   * to change the font family. Passing `null` for a property will remove that specific style.
+   */
+  setStyle: (customStyle: {
+    foregroundColor?: ColorValue | null;
+    backgroundColor?: ColorValue | null;
+    fontSize?: number | null;
+    fontFamily?: string | null;
+  }) => void;
 }
 
 export interface ContextMenuItem {
@@ -783,6 +814,9 @@ export interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
    * to avoid retaining blob memory. Native uses non-blob URIs; revoke does not apply.
    */
   onPasteImages?: (e: NativeSyntheticEvent<OnPasteImagesEvent>) => void;
+
+  /** Called when the inputs content is scrolled by the user or programmatically. */
+  onScroll?: (e: ScrollEvent) => void;
 
   /**
    * Additional items to inject into the native text-selection context menu
