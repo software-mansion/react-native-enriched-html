@@ -27,7 +27,7 @@ open class EnrichedCustomStyleSpan(
       if (isFontFamilyAvailable(family)) {
         family
       } else {
-        EnrichedLog.warn(TAG, "Font family '$family' not found, keeping the current font.")
+        EnrichedLog.warn(TAG, "Font family '$family' not found, keeping the current font.", oncePerContext = true)
         null
       }
     }
