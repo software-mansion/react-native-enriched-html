@@ -21,29 +21,51 @@
          [tagName isEqualToString:@"codeblock"];
 }
 
+// Tags that start a new line: block tags and the text tags that are
+// paragraphs.
++ (BOOL)isLineTag:(NSString *)tagName {
+  return [self isBlockTag:tagName] || [tagName isEqualToString:@"p"] ||
+         [tagName isEqualToString:@"li"] || [tagName isEqualToString:@"h1"] ||
+         [tagName isEqualToString:@"h2"] || [tagName isEqualToString:@"h3"] ||
+         [tagName isEqualToString:@"h4"] || [tagName isEqualToString:@"h5"] ||
+         [tagName isEqualToString:@"h6"];
+}
+
 /**
- * Prepares HTML for the parser by stripping extraneous whitespace and newlines
- * from structural tags, while preserving them within text content.
+ * Prepares HTML for the parser by stripping layout whitespace (indentation and
+ * newlines that only format the HTML source), while preserving spaces within
+ * text content.
  *
  * APPROACH:
  * This function treats the HTML as having two distinct states:
  * 1. Structure Mode (Depth == 0): We are inside or between container tags (like
- * blockquote, ul, codeblock). In this mode whitespace and newlines are
- * considered layout artifacts and are REMOVED to prevent the parser from
- * creating unwanted spaces.
+ * blockquote, ul, codeblock). Whitespace here is layout.
  * 2. Content Mode (Depth > 0): We are inside a text-containing tag (like p,
- * b, li). In this mode, all whitespace is PRESERVED exactly as is, ensuring
- * that sentences and inline formatting remain readable.
+ * b, li). Spaces here are text content and are PRESERVED exactly as is,
+ * ensuring that sentences and inline formatting remain readable. A newline in
+ * text is not a line break in HTML, so it becomes a space. Our own HTML never
+ * has newlines inside text tags.
+ * The exception is whitespace-only text right before an opening line tag or
+ * right after a closing one (e.g. `<li>  <p>a</p>  </li>`). It is layout
+ * around a nested block, not text content.
  *
  * The function iterates character-by-character, using a depth counter to track
  * nesting levels of the specific tags defined in `textTags`.
+ *
+ * `stripLayout` YES REMOVES both kinds of layout whitespace: everything in
+ * Structure Mode and the whitespace around nested line tags in Content Mode.
+ * `stripLayout` NO leaves both untouched and only turns newlines in text into
+ * spaces. Used for normalizer output: the normalizer already drops layout
+ * whitespace, and text it leaves outside text tags is real content that we
+ * don't want to strip.
  *
  * IMPORTANT:
  * The `textTags` set acts as a whitelist for "Content Mode". If you add support
  * for a new HTML tag that contains visible text (e.g., h4, h5, h6),
  * you MUST add it to the `textTags` set below.
  */
-+ (NSString *)stripExtraWhiteSpacesAndNewlines:(NSString *)html {
++ (NSString *)stripExtraWhiteSpacesAndNewlines:(NSString *)html
+                                   stripLayout:(BOOL)stripLayout {
   NSSet *textTags =
       [NSSet setWithObjects:@"p", @"h1", @"h2", @"h3", @"h4", @"h5", @"h6",
                             @"li", @"b", @"a", @"s", @"mention", @"code", @"u",
@@ -57,12 +79,22 @@
   BOOL isReadingTag = NO;
   NSInteger textDepth = 0;
 
+  // With `stripLayout`, whitespace-only text inside a text tag waits here until
+  // the next tag shows whether it is text content or layout around a nested
+  // block.
+  NSMutableString *pendingWhitespace = [NSMutableString string];
+  // Whether the text since the last tag has anything besides whitespace.
+  BOOL textHasContent = NO;
+  BOOL afterLineTagEnd = NO;
+  NSUInteger tagStart = 0;
+
   for (NSUInteger i = 0; i < html.length; i++) {
     unichar c = [html characterAtIndex:i];
 
     if (c == '<') {
       isReadingTag = YES;
       [currentTagBuffer setString:@""];
+      tagStart = output.length;
       [output appendString:@"<"];
     } else if (c == '>') {
       isReadingTag = NO;
@@ -77,12 +109,25 @@
           [cleanName componentsSeparatedByCharactersInSet:
                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
       NSString *tagName = parts.firstObject;
+      BOOL isClosing = [fullTag hasPrefix:@"/"];
+      BOOL isLineTag = [self isLineTag:tagName];
+
+      // Whitespace right after a closing line tag or right before an opening
+      // one is layout. Before an inline tag or a closing tag it is content.
+      if (pendingWhitespace.length > 0) {
+        if (!afterLineTagEnd && (isClosing || !isLineTag)) {
+          [output insertString:pendingWhitespace atIndex:tagStart];
+        }
+        [pendingWhitespace setString:@""];
+      }
+      textHasContent = NO;
+      afterLineTagEnd = isClosing && isLineTag;
 
       if (![textTags containsObject:tagName]) {
         continue;
       }
 
-      if ([fullTag hasPrefix:@"/"]) {
+      if (isClosing) {
         textDepth--;
         if (textDepth < 0)
           textDepth = 0;
@@ -102,9 +147,19 @@
       }
 
       if (textDepth > 0) {
-        [output appendFormat:@"%C", c];
+        unichar textChar = c == '\n' ? ' ' : c;
+        if (!stripLayout || textHasContent) {
+          [output appendFormat:@"%C", textChar];
+        } else if ([whitespaceAndNewlineSet characterIsMember:c]) {
+          [pendingWhitespace appendFormat:@"%C", textChar];
+        } else {
+          [output appendString:pendingWhitespace];
+          [pendingWhitespace setString:@""];
+          [output appendFormat:@"%C", textChar];
+          textHasContent = YES;
+        }
       } else {
-        if (![whitespaceAndNewlineSet characterIsMember:c]) {
+        if (!stripLayout || ![whitespaceAndNewlineSet characterIsMember:c]) {
           [output appendFormat:@"%C", c];
         }
       }
@@ -144,8 +199,10 @@
  * strips unknown tags while preserving text
  */
 + (NSString *_Nullable)normalizeExternalHtml:(NSString *_Nonnull)html {
-  std::string result =
-      GumboParser::normalizeHtml(std::string([html UTF8String]));
+  const char *utf8 = [html UTF8String];
+  if (utf8 == NULL)
+    return nil;
+  std::string result = GumboParser::normalizeHtml(std::string(utf8));
   if (result.empty())
     return nil;
   return [NSString stringWithUTF8String:result.c_str()];
@@ -212,41 +269,32 @@
 
 + (NSString *_Nullable)initiallyProcessHtml:(NSString *_Nonnull)html
                           useHtmlNormalizer:(BOOL)useHtmlNormalizer {
-  NSString *htmlWithoutSpaces = [self stripExtraWhiteSpacesAndNewlines:html];
+  NSString *htmlWithoutSpaces = [self stripExtraWhiteSpacesAndNewlines:html
+                                                           stripLayout:YES];
   NSString *fixedHtml = nullptr;
 
-  if (htmlWithoutSpaces.length >= 13) {
-    NSString *firstSix =
-        [htmlWithoutSpaces substringWithRange:NSMakeRange(0, 6)];
-    NSString *lastSeven = [htmlWithoutSpaces
-        substringWithRange:NSMakeRange(htmlWithoutSpaces.length - 7, 7)];
+  // 13 is the length of "<html></html>". The length guard only applies to the
+  // wrapper check; external HTML of any length goes through the normalizer.
+  BOOL isWrapped = htmlWithoutSpaces.length >= 13 &&
+                   [htmlWithoutSpaces hasPrefix:@"<html>"] &&
+                   [htmlWithoutSpaces hasSuffix:@"</html>"];
 
-    if ([firstSix isEqualToString:@"<html>"] &&
-        [lastSeven isEqualToString:@"</html>"]) {
-      // remove html tags, might be with newlines or without them
-      fixedHtml = [htmlWithoutSpaces copy];
-      // firstly remove newlined html tags if any:
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>\n"
-                                                       withString:@""];
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"\n</html>"
-                                                       withString:@""];
-      // fallback; remove html tags without their newlines
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>"
-                                                       withString:@""];
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"</html>"
-                                                       withString:@""];
-    } else if (useHtmlNormalizer) {
-      // External HTML (from Google Docs, Word, web pages, etc.)
-      // Run through the Gumbo-based normalizer to convert arbitrary HTML
-      // into our canonical tag subset.
-      NSString *normalized = [self normalizeExternalHtml:html];
-      if (normalized != nil) {
-        fixedHtml = normalized;
-      }
-    }
+  if (isWrapped) {
+    // remove html tags, might be with newlines or without them
+    fixedHtml = [htmlWithoutSpaces copy];
+    // firstly remove newlined html tags if any:
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>\n"
+                                                     withString:@""];
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"\n</html>"
+                                                     withString:@""];
+    // fallback; remove html tags without their newlines
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>"
+                                                     withString:@""];
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"</html>"
+                                                     withString:@""];
 
-    // Additionally, try getting the content from between body tags if there are
-    // some:
+    // Additionally, try getting the content from between body tags if there
+    // are some:
 
     // Firstly make sure there are no newlines between them.
     fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<body>\n"
@@ -261,6 +309,17 @@
       NSInteger newEnd = closingBodyRange.location - 1;
       fixedHtml = [htmlWithoutSpaces
           substringWithRange:NSMakeRange(newStart, newEnd - newStart + 1)];
+    }
+  } else if (useHtmlNormalizer) {
+    // External HTML (from Google Docs, Word, web pages, etc.)
+    // Run through the Gumbo-based normalizer to convert arbitrary HTML
+    // into our canonical tag subset. Gumbo already extracts the <body>.
+    NSString *normalized = [self normalizeExternalHtml:html];
+    if (normalized != nil) {
+      // Only turn newlines inside text tags into spaces; leave everything else
+      // as the normalizer wrote it.
+      fixedHtml = [self stripExtraWhiteSpacesAndNewlines:normalized
+                                             stripLayout:NO];
     }
   }
 
@@ -621,7 +680,10 @@
         NSArray *entityInfo = htmlEntitiesDict[@(i)];
         if (entityInfo != nullptr) {
           NSString *escaped = entityInfo[0];
-          NSString *unescaped = entityInfo[1];
+          // A newline written as an entity (e.g. &#10;) becomes a space.
+          NSString *unescaped =
+              [entityInfo[1] stringByReplacingOccurrencesOfString:@"\n"
+                                                       withString:@" "];
           [plainText appendString:unescaped];
           // the iterator will forward by 1 itself
           i += escaped.length - 1;

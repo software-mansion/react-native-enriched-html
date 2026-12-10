@@ -1764,7 +1764,7 @@ PODS:
     - React-utils (= 0.88.0)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.88.0)
-  - ReactNativeEnrichedHtml (1.2.0):
+  - ReactNativeEnrichedHtml (1.3.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2148,10 +2148,10 @@ SPEC CHECKSUMS:
   ReactCodegen: 5b3cdb1f612a81f3b543a94f425ecd8518c32f2c
   ReactCommon: c6895b36d81986f89a7e40a00b4b72ca70e82710
   ReactNativeDependencies: d3b7423ba1e52525e42085c8470109abde583d2e
-  ReactNativeEnrichedHtml: 0575ded0afcd0b6b242d24011b8761925f4a0767
+  ReactNativeEnrichedHtml: 0d374fa17927224c563a971f91a1e757bc8a393e
   SocketRocket: d57b1af80c029e12a75cd9b218287c67381e4593
   Yoga: 58b502c52b14ad3c4468805d461fc37d275c2a42
 
-PODFILE CHECKSUM: 17de42bc1248ff5392a5a74f9edf4660b05a1695
+PODFILE CHECKSUM: f664936397accfdd4a36a3257882737298ffddcf
 
 COCOAPODS: 1.15.2

@@ -94,6 +94,13 @@ import { normalizeColorValue } from './normalization/colorNormalizer';
 import { handleCheckboxPress } from './htmlExtensions/handleCheckboxPress';
 import { runFocused } from './utils/runFocused';
 
+// Keep leading, trailing and consecutive spaces, which ProseMirror collapses by
+// default. `true` rather than `'full'`, so that line breaks between blocks of
+// pretty-printed HTML don't turn into content.
+const SET_CONTENT_OPTIONS = {
+  parseOptions: { preserveWhitespace: true },
+} as const;
+
 export const EnrichedTextInput = ({
   ref,
   defaultValue,
@@ -117,6 +124,7 @@ export const EnrichedTextInput = ({
   onLinkDetected,
   onLinkPress,
   onSubmitEditing,
+  onScroll,
   returnKeyType,
   submitBehavior,
   onPasteImages,
@@ -168,7 +176,6 @@ export const EnrichedTextInput = ({
   const textShortcutsRef = useStableRef(textShortcuts);
 
   const editorInstanceRef = useRef<Editor | null>(null);
-
   const handleKeyDown = (doc: Node, event: KeyboardEvent): boolean => {
     onKeyPressRef.current?.(adaptWebToNativeEvent(event, { key: event.key }));
     if (event.key !== 'Enter') {
@@ -187,6 +194,15 @@ export const EnrichedTextInput = ({
     }
 
     return false;
+  };
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const element = event.currentTarget;
+    onScroll?.(
+      adaptWebToNativeEvent(event, {
+        contentOffset: { x: element.scrollLeft, y: element.scrollTop },
+      })
+    );
   };
 
   const { handleLinkPress, handleLinkMouseDown } = useLinkPress(
@@ -266,7 +282,7 @@ export const EnrichedTextInput = ({
       onCreate: ({ editor: _editor }) => {
         // Setting initial content in this way ensures all custom plugins are run and applied
         runSafelyInEditor(_editor, (e) =>
-          e.commands.setContent(tiptapContent ?? '')
+          e.commands.setContent(tiptapContent ?? '', SET_CONTENT_OPTIONS)
         );
       },
       onFocus: ({ event }) => {
@@ -364,7 +380,8 @@ export const EnrichedTextInput = ({
               value,
               useHtmlNormalizerRef.current,
               sanitizationConfigRef.current
-            )
+            ),
+            SET_CONTENT_OPTIONS
           )
         ),
       setSelection: (start, end) => {
@@ -506,6 +523,7 @@ export const EnrichedTextInput = ({
         }
         style={finalStyle}
         data-placeholder={placeholder}
+        onScroll={handleScroll}
       />
     </>
   );

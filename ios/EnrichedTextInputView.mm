@@ -57,10 +57,13 @@ using namespace facebook::react;
   UIColor *_placeholderColor;
   BOOL _emitFocusBlur;
   BOOL _emitTextChange;
+  BOOL _emitScroll;
+  CGPoint _lastEmittedContentOffset;
   NSMutableDictionary<NSValue *, UIImageView *> *_attachmentViews;
   NSArray<NSDictionary *> *_contextMenuItems;
   NSString *_submitBehavior;
   NSDictionary<NSAttributedStringKey, id> *_capturedAttributesBeforeChange;
+  NSRange _capturedReplacementRange;
   NSString *_recentlyEmittedAlignment;
   CustomStyleData *_recentlyEmittedCustomStyle;
 }
@@ -141,6 +144,7 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   preserveTypingAttributesOnNextEmptyCheck = NO;
   _emitFocusBlur = YES;
   _emitTextChange = NO;
+  _emitScroll = NO;
   dotReplacementRange = nullptr;
 
   defaultTypingAttributes =
@@ -204,6 +208,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   // initial config
   if (config == nullptr) {
     isFirstMount = YES;
+    // always run the initial style setup on the first mount
+    stylePropChanged = YES;
     config = [[EnrichedConfig alloc] init];
   }
 
@@ -411,17 +417,14 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     stylePropChanged = YES;
   }
 
-  // since this prop defaults to undefined on JS side, we need to force set the
-  // value on first mount
   if (newViewProps.htmlStyle.blockquote.color !=
-          oldViewProps.htmlStyle.blockquote.color ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.blockquote.color) {
     if (isColorMeaningful(newViewProps.htmlStyle.blockquote.color)) {
       [newConfig
           setBlockquoteColor:RCTUIColorFromSharedColor(
                                  newViewProps.htmlStyle.blockquote.color)];
     } else {
-      [newConfig setBlockquoteColor:[newConfig primaryColor]];
+      [newConfig setBlockquoteColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -456,33 +459,27 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     stylePropChanged = YES;
   }
 
-  // since this prop defaults to undefined on JS side, we need to force set the
-  // value on first mount
   if (newViewProps.htmlStyle.ol.markerFontWeight !=
-          oldViewProps.htmlStyle.ol.markerFontWeight ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerFontWeight) {
     if (!newViewProps.htmlStyle.ol.markerFontWeight.empty()) {
       [newConfig
           setOrderedListMarkerFontWeight:
               [NSString
                   fromCppString:newViewProps.htmlStyle.ol.markerFontWeight]];
     } else {
-      [newConfig setOrderedListMarkerFontWeight:[newConfig primaryFontWeight]];
+      [newConfig setOrderedListMarkerFontWeight:nullptr];
     }
     stylePropChanged = YES;
   }
 
-  // since this prop defaults to undefined on JS side, we need to force set the
-  // value on first mount
   if (newViewProps.htmlStyle.ol.markerColor !=
-          oldViewProps.htmlStyle.ol.markerColor ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerColor) {
     if (isColorMeaningful(newViewProps.htmlStyle.ol.markerColor)) {
       [newConfig
           setOrderedListMarkerColor:RCTUIColorFromSharedColor(
                                         newViewProps.htmlStyle.ol.markerColor)];
     } else {
-      [newConfig setOrderedListMarkerColor:[newConfig primaryColor]];
+      [newConfig setOrderedListMarkerColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -760,14 +757,12 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     [self refreshPlaceholderLabelStyles];
   }
 
-  // placeholder
-  if (newViewProps.placeholder != oldViewProps.placeholder) {
-    _placeholderLabel.text = [NSString fromCppString:newViewProps.placeholder];
+  // placeholder - its visibility is handled by handlePlaceholderVisibility,
+  // which anyTextMayHaveBeenModified runs at the end of updateProps
+  NSString *placeholder = [NSString fromCppString:newViewProps.placeholder];
+  if (![_placeholderLabel.text isEqualToString:placeholder]) {
+    _placeholderLabel.text = placeholder;
     [self refreshPlaceholderLabelStyles];
-    // additionally show placeholder on first mount if it should be there
-    if (isFirstMount && textView.text.length == 0) {
-      [self setPlaceholderLabelShown:YES];
-    }
   }
 
   // mention indicators
@@ -832,17 +827,19 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   }
 
   // autoCorrect
-  if (newViewProps.autoCorrect != oldViewProps.autoCorrect) {
-    textView.autocorrectionType = newViewProps.autoCorrect
-                                      ? UITextAutocorrectionTypeYes
-                                      : UITextAutocorrectionTypeNo;
+  UITextAutocorrectionType autocorrectionType =
+      newViewProps.autoCorrect ? UITextAutocorrectionTypeYes
+                               : UITextAutocorrectionTypeNo;
+  if (textView.autocorrectionType != autocorrectionType) {
+    textView.autocorrectionType = autocorrectionType;
   }
 
   // spellCheck
-  if (newViewProps.spellCheck != oldViewProps.spellCheck) {
-    textView.spellCheckingType = newViewProps.spellCheck
-                                     ? UITextSpellCheckingTypeYes
-                                     : UITextSpellCheckingTypeNo;
+  UITextSpellCheckingType spellCheckingType = newViewProps.spellCheck
+                                                  ? UITextSpellCheckingTypeYes
+                                                  : UITextSpellCheckingTypeNo;
+  if (textView.spellCheckingType != spellCheckingType) {
+    textView.spellCheckingType = spellCheckingType;
   }
 
   // isOnChangeHtmlSet
@@ -850,6 +847,9 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 
   // isOnChangeTextSet
   _emitTextChange = newViewProps.isOnChangeTextSet;
+
+  // isOnScrollSet
+  _emitScroll = newViewProps.isOnScrollSet;
 
   // contextMenuItems
   bool contextMenuChanged = newViewProps.contextMenuItems.size() !=
@@ -1088,6 +1088,18 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
               [linkStyleClass getLinkDataAt:textView.selectedRange.location];
           candidateLinkRange = [linkStyleClass
               getFullLinkRangeAt:textView.selectedRange.location];
+        }
+
+        // Stored link text is only refreshed for automatic links (which are
+        // single words). Manual links keep the text they were created with: it
+        // must stay identical along the whole link so that
+        // longestEffectiveRange finds its full extent, while edits are handled
+        // per word. So always read the current text from the detected range.
+        if (candidateLinkData != nullptr && candidateLinkRange.length > 0 &&
+            NSMaxRange(candidateLinkRange) <= textView.textStorage.length) {
+          candidateLinkData = [candidateLinkData copy];
+          candidateLinkData.text = [textView.textStorage.string
+              substringWithRange:candidateLinkRange];
         }
 
         if (wasActive == NO) {
@@ -1391,43 +1403,17 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 }
 
 - (void)setCustomSelection:(NSInteger)visibleStart end:(NSInteger)visibleEnd {
-  NSString *text = textView.textStorage.string;
-
-  NSUInteger actualStart = [self getActualIndex:visibleStart text:text];
-  NSUInteger actualEnd = [self getActualIndex:visibleEnd text:text];
-
-  textView.selectedRange = NSMakeRange(actualStart, actualEnd - actualStart);
-}
-
-// Helper: Walks through the string skipping ZWSPs to find the Nth visible
-// character
-- (NSUInteger)getActualIndex:(NSInteger)visibleIndex text:(NSString *)text {
-  NSUInteger currentVisibleCount = 0;
-  NSUInteger actualIndex = 0;
-
-  while (actualIndex < text.length) {
-    if (currentVisibleCount == visibleIndex) {
-      return actualIndex;
-    }
-
-    // If the current char is not a hidden space, it counts towards our visible
-    // index.
-    if ([text characterAtIndex:actualIndex] != 0x200B) {
-      currentVisibleCount++;
-    }
-
-    actualIndex++;
-  }
-
-  return actualIndex;
+  textView.selectedRange = [ZeroWidthSpaceUtils
+      actualRangeFromVisibleStart:visibleStart
+                              end:visibleEnd
+                           inText:textView.textStorage.string];
 }
 
 - (void)emitOnSubmitEdittingEvent {
   auto emitter = [self getEventEmitter];
   if (emitter != nullptr) {
-    NSString *stringToBeEmitted = [[textView.textStorage.string
-        stringByReplacingOccurrencesOfString:@"\u200B"
-                                  withString:@""] copy];
+    NSString *stringToBeEmitted = [ZeroWidthSpaceUtils
+        stringByRemovingZeroWidthSpaces:textView.textStorage.string];
 
     emitter->onSubmitEditing({
         .text = [stringToBeEmitted toCppString],
@@ -1442,11 +1428,16 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     _recentlyActiveLinkData = linkData;
     _recentlyActiveLinkRange = range;
 
+    NSString *text = textView.textStorage.string;
+    NSRange visibleRange =
+        [ZeroWidthSpaceUtils visibleRangeFromActualRange:range inText:text];
+
     emitter->onLinkDetected({
-        .text = [linkData.text toCppString],
+        .text = [[ZeroWidthSpaceUtils
+            stringByRemovingZeroWidthSpaces:linkData.text] toCppString],
         .url = [linkData.url toCppString],
-        .start = static_cast<int>(range.location),
-        .end = static_cast<int>(range.location + range.length),
+        .start = static_cast<int>(visibleRange.location),
+        .end = static_cast<int>(NSMaxRange(visibleRange)),
     });
   }
 }
@@ -1539,6 +1530,24 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   auto emitter = [self getEventEmitter];
   if (emitter != nullptr) {
     emitter->onInputKeyPress({.key = [key toCppString]});
+  }
+}
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+  if (!_emitScroll) {
+    return;
+  }
+  if (CGPointEqualToPoint(scrollView.contentOffset,
+                          _lastEmittedContentOffset)) {
+    return;
+  }
+  _lastEmittedContentOffset = scrollView.contentOffset;
+
+  auto emitter = [self getEventEmitter];
+  if (emitter != nullptr) {
+    emitter->onInputScroll({.contentOffset = {
+                                .x = scrollView.contentOffset.x,
+                                .y = scrollView.contentOffset.y,
+                            }});
   }
 }
 
@@ -1643,8 +1652,11 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     return;
   }
 
-  // translate the output start-end notation to range
-  NSRange linkRange = NSMakeRange(start, end - start);
+  // translate the visible start-end notation to the actual range
+  NSRange linkRange = [ZeroWidthSpaceUtils
+      actualRangeFromVisibleStart:start
+                              end:end
+                           inText:textView.textStorage.string];
   if ([StyleUtils handleStyleBlocksAndConflicts:[LinkStyle getType]
                                           range:linkRange
                                         forHost:self]) {
@@ -1663,17 +1675,19 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     return;
   }
 
-  NSInteger textLength = (NSInteger)textView.textStorage.length;
   if (start < 0) {
     start = 0;
   }
-  if (end > textLength) {
-    end = textLength;
+  if (end < 0) {
+    end = 0;
   }
 
-  NSInteger rangeStart = MIN(start, end);
-  NSInteger rangeLength = MAX(start, end) - rangeStart;
-  NSRange linkRange = NSMakeRange(rangeStart, rangeLength);
+  // translate the visible start-end notation to the actual range
+  // (indices past the end of the text are clamped by the conversion)
+  NSRange linkRange = [ZeroWidthSpaceUtils
+      actualRangeFromVisibleStart:start
+                              end:end
+                           inText:textView.textStorage.string];
 
   [linkStyleClass remove:linkRange withDirtyRange:YES];
   [self anyTextMayHaveBeenModified];
@@ -1759,8 +1773,11 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   [attributesManager
       manageTypingAttributesWithOnlySelection:onlySelectionChanged];
 
-  // always update active styles
-  [self tryUpdatingActiveStyles];
+  // When text changed, anyTextMayHaveBeenModified runs tryUpdatingActiveStyles
+  if ([_recentInputString isEqualToString:currentString]) {
+    // update active styles
+    [self tryUpdatingActiveStyles];
+  }
 }
 
 - (void)handleWordModificationBasedChanges:(NSString *)word
@@ -1847,9 +1864,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
       // emit onChangeText event
       if (_emitTextChange) {
         // emit string without zero width spaces
-        NSString *stringToBeEmitted = [[textView.textStorage.string
-            stringByReplacingOccurrencesOfString:@"\u200B"
-                                      withString:@""] copy];
+        NSString *stringToBeEmitted = [ZeroWidthSpaceUtils
+            stringByRemovingZeroWidthSpaces:textView.textStorage.string];
 
         emitter->onChangeText({.value = [stringToBeEmitted toCppString]});
       }
@@ -1979,9 +1995,13 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     NSRange selectedRange = textView.selectedRange;
     NSString *selectedText = @"";
     if (selectedRange.length > 0) {
-      selectedText =
-          [textView.textStorage.string substringWithRange:selectedRange];
+      selectedText = [ZeroWidthSpaceUtils
+          stringByRemovingZeroWidthSpaces:
+              [textView.textStorage.string substringWithRange:selectedRange]];
     }
+    NSRange visibleSelectedRange = [ZeroWidthSpaceUtils
+        visibleRangeFromActualRange:selectedRange
+                             inText:textView.textStorage.string];
 
     AlignmentStyle *alignmentStyle = stylesDict[@([AlignmentStyle getType])];
     NSString *currentAlignment = [alignmentStyle getStyleState];
@@ -1993,9 +2013,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     emitter->onContextMenuItemPress(
         {.itemText = [itemText toCppString],
          .selectedText = [selectedText toCppString],
-         .selectionStart = static_cast<int>(selectedRange.location),
-         .selectionEnd =
-             static_cast<int>(selectedRange.location + selectedRange.length),
+         .selectionStart = static_cast<int>(visibleSelectedRange.location),
+         .selectionEnd = static_cast<int>(NSMaxRange(visibleSelectedRange)),
          .styleState = {
              .bold = GET_STYLE_STATE([BoldStyle getType]),
              .italic = GET_STYLE_STATE([ItalicStyle getType]),
@@ -2055,15 +2074,32 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 - (bool)textView:(UITextView *)textView
     shouldChangeTextInRange:(NSRange)range
             replacementText:(NSString *)text {
-  // Capture the attributes at range.location that are being replaced
-  // (autocorrect / predictive) so didProcessEditing: can re-stamp them onto the
-  // replacement. Skip pure deletions (text.length == 0) — there is no incoming
-  // text to receive attributes, and capturing here would cause the deleted
-  // character's CustomStyleData to be re-stamped onto the widened editedRange.
-  if (range.length > 0 && text.length > 0) {
-    _capturedAttributesBeforeChange =
-        [textView.textStorage attributesAtIndex:range.location
-                                 effectiveRange:NULL];
+  // Autocorrect, spellcheck and predictive text replace a word at the caret and
+  // drop its styling, so capture it for didProcessEditing: to re-apply.
+  // Typing over a selection is handled by the typing attributes instead.
+  if (range.length > 0 && text.length > 0 &&
+      textView.selectedRange.length == 0) {
+    NSDictionary *attrs = [textView.textStorage attributesAtIndex:range.location
+                                                   effectiveRange:NULL];
+    NSMutableDictionary *captured = [[NSMutableDictionary alloc] init];
+    for (StyleBase *style in stylesDict.allValues) {
+      if ([style isParagraph]) {
+        id value = attrs[[style getKey]];
+        if (value != nil) {
+          captured[[style getKey]] = value;
+        }
+        continue;
+      }
+      // Skips styles that never extend to new text (mentions, links, images).
+      AttributeEntry *entry =
+          [style getEntryIfPresent:NSMakeRange(range.location, 1)];
+      if (entry != nullptr) {
+        captured[entry.key] = entry.value;
+      }
+    }
+    _capturedAttributesBeforeChange = captured;
+    // Only the replacement text; didProcessEditing:'s editedRange can be wider.
+    _capturedReplacementRange = NSMakeRange(range.location, text.length);
   }
 
   // Check if the user pressed "Enter"
@@ -2104,6 +2140,11 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
       [ZeroWidthSpaceUtils handleBackspaceInRange:range
                                   replacementText:text
                                              host:self] ||
+      // Enter in an empty list item ends the list. Has to run before the
+      // checkbox newline handling.
+      [ParagraphAttributesUtils handleNewlineInEmptyListItem:range
+                                             replacementText:text
+                                                       input:self] ||
       [cbLStyle handleNewlinesInRange:range replacementText:text] ||
       [h1Style handleNewlinesInRange:range replacementText:text] ||
       [h2Style handleNewlinesInRange:range replacementText:text] ||
@@ -2144,6 +2185,14 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   // native TextKit issue.
   if (textView.markedTextRange == nil && text.length > 0) {
     [attributesManager repeatRecentTypingAttributesManagement];
+
+    // Replacing a selection - we need to manually extend typing attributes that
+    // were there before, as by default the attributes manager only takes a
+    // preceding index into account. Must run after the repeat above, which
+    // resets the typing attributes.
+    if (range.length > 0 && textView.selectedRange.length > 0) {
+      [attributesManager extendTypingAttributesFromReplacedRange:range];
+    }
   }
 
   return YES;
@@ -2151,9 +2200,13 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 
 - (void)textViewDidChangeSelection:(UITextView *)textView {
   // emit the event
-  NSString *textAtSelection =
-      [[[NSMutableString alloc] initWithString:textView.textStorage.string]
-          substringWithRange:textView.selectedRange];
+  NSString *text = textView.textStorage.string;
+  NSString *textAtSelection = [ZeroWidthSpaceUtils
+      stringByRemovingZeroWidthSpaces:
+          [text substringWithRange:textView.selectedRange]];
+  NSRange visibleRange =
+      [ZeroWidthSpaceUtils visibleRangeFromActualRange:textView.selectedRange
+                                                inText:text];
 
   auto emitter = [self getEventEmitter];
   if (emitter != nullptr) {
@@ -2161,9 +2214,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     // here, start is the location, but end is the first index BEHIND the end.
     // So a 0 length range will have equal start and end
     emitter->onChangeSelection(
-        {.start = static_cast<int>(textView.selectedRange.location),
-         .end = static_cast<int>(textView.selectedRange.location +
-                                 textView.selectedRange.length),
+        {.start = static_cast<int>(visibleRange.location),
+         .end = static_cast<int>(NSMaxRange(visibleRange)),
          .text = [textAtSelection toCppString]});
   }
 
@@ -2285,12 +2337,14 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     if (_capturedAttributesBeforeChange != nil) {
       // Skip while an IME composition is in progress; restamp on commit.
       if (textView.markedTextRange == nil) {
+        NSRange restampRange = NSIntersectionRange(
+            _capturedReplacementRange, NSMakeRange(0, textStorage.length));
         NSSet *customKeys = [attributesManager customAttributesKeys];
         for (NSString *key in _capturedAttributesBeforeChange) {
           if ([customKeys containsObject:key]) {
             [textStorage addAttribute:key
                                 value:_capturedAttributesBeforeChange[key]
-                                range:editedRange];
+                                range:restampRange];
           }
         }
       }
