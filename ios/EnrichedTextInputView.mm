@@ -66,6 +66,9 @@ using namespace facebook::react;
   NSRange _capturedReplacementRange;
   NSString *_recentlyEmittedAlignment;
   CustomStyleData *_recentlyEmittedCustomStyle;
+  // set only while removeLinkAt settles its own change, so automatic link
+  // detection does not re-link the words whose link was just removed
+  BOOL _skipAutomaticLinks;
 }
 
 @synthesize blockEmitting = blockEmitting;
@@ -1690,7 +1693,12 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
                            inText:textView.textStorage.string];
 
   [linkStyleClass remove:linkRange withDirtyRange:YES];
+  // the dirty range restyles the words as plain text, but must not make
+  // automatic link detection link them again: removing a link is an explicit
+  // request for no link (Android behaves the same way)
+  _skipAutomaticLinks = YES;
   [self anyTextMayHaveBeenModified];
+  _skipAutomaticLinks = NO;
 }
 
 - (void)addMention:(NSString *)indicator
@@ -1789,7 +1797,9 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     // manual links need to be handled first because they can block automatic
     // links after being refreshed
     [linkStyle handleManualLinks:word inRange:range];
-    [linkStyle handleAutomaticLinks:word inRange:range];
+    if (!_skipAutomaticLinks) {
+      [linkStyle handleAutomaticLinks:word inRange:range];
+    }
   }
 }
 
