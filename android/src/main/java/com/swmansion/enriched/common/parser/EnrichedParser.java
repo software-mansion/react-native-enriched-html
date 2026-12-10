@@ -480,9 +480,9 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   // Depth of tags that hold text. Whitespace outside of them is layout only.
   private int mTextTagDepth = 0;
   // Whitespace-only text inside a text tag waits here until the next tag shows whether it is
-  // text content or layout around a nested block.
+  // text content or layout around a nested line tag.
   private final StringBuilder mPendingWhitespace = new StringBuilder();
-  private boolean mAfterBlockEnd = false;
+  private boolean mAfterLineTagEnd = false;
   private int currentOrderedListItemIndex = 0;
   private boolean isInOrderedList = false;
   private boolean isInCheckboxList = false;
@@ -544,7 +544,9 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
         || tag.equalsIgnoreCase("h6");
   }
 
-  private static boolean isBlockTag(String tag) {
+  // Tags that start a new line: the paragraph text tags and the block tags that contain them.
+  // Whitespace around them inside a text tag is layout only.
+  private static boolean isLineTag(String tag) {
     return isTextTag(tag)
         || tag.equalsIgnoreCase("ul")
         || tag.equalsIgnoreCase("ol")
@@ -1119,13 +1121,13 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   public void endPrefixMapping(String prefix) {}
 
   public void startElement(String uri, String localName, String qName, Attributes attributes) {
-    // Whitespace right before a nested block is layout, before an inline tag it is content.
-    if (isBlockTag(localName)) {
+    // Whitespace right before a nested line tag is layout, before an inline tag it is content.
+    if (isLineTag(localName)) {
       mPendingWhitespace.setLength(0);
     } else {
       flushPendingWhitespace();
     }
-    mAfterBlockEnd = false;
+    mAfterLineTagEnd = false;
     if (isTextTag(localName)) mTextTagDepth++;
     handleStartTag(localName, attributes);
   }
@@ -1133,7 +1135,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   public void endElement(String uri, String localName, String qName) {
     // Whitespace right before a closing tag is content of that element.
     flushPendingWhitespace();
-    mAfterBlockEnd = isBlockTag(localName);
+    mAfterLineTagEnd = isLineTag(localName);
     if (isTextTag(localName) && mTextTagDepth > 0) mTextTagDepth--;
     handleEndTag(localName);
   }
@@ -1142,12 +1144,12 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     // Text keeps its spaces as written.
     if (mTextTagDepth > 0) {
       if (isWhitespaceOnly(ch, start, length)) {
-        // Whitespace right after a nested block is layout.
-        if (!mAfterBlockEnd) mPendingWhitespace.append(ch, start, length);
+        // Whitespace right after a nested line tag is layout.
+        if (!mAfterLineTagEnd) mPendingWhitespace.append(ch, start, length);
         return;
       }
       flushPendingWhitespace();
-      mAfterBlockEnd = false;
+      mAfterLineTagEnd = false;
       appendPreservedCharacters(new String(ch, start, length));
       return;
     }
