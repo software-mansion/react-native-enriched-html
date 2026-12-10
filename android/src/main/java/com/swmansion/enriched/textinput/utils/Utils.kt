@@ -4,9 +4,9 @@ import android.annotation.SuppressLint
 import android.text.Selection
 import android.text.Spannable
 import android.text.Spanned
-import android.util.Log
 import android.view.MotionEvent
 import android.widget.TextView
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.textinput.spans.EnrichedInputCheckboxListSpan
 import org.json.JSONObject
@@ -22,7 +22,7 @@ fun jsonStringToStringMap(json: String): Map<String, String> {
       }
     }
   } catch (e: Exception) {
-    Log.w("ReactNativeEnrichedView", "Failed to parse JSON string to Map: $json", e)
+    EnrichedLog.warn("ReactNativeEnrichedView", "Failed to parse mention attributes as JSON.", e)
   }
 
   return result
