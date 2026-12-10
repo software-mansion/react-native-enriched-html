@@ -859,6 +859,8 @@
                              if (result.numberOfRanges == 4) {
                                NSString *key = [params
                                    substringWithRange:[result rangeAtIndex:1]];
+                               key = [NSString
+                                   stringByUnescapingHtmlAttribute:key];
                                NSString *rawValue = [params
                                    substringWithRange:[result rangeAtIndex:3]];
                                paramsDict[key] = [NSString
