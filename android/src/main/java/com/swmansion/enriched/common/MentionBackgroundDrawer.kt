@@ -11,7 +11,6 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
-import com.swmansion.enriched.common.spans.EnrichedImageSpan
 import com.swmansion.enriched.common.spans.EnrichedMentionSpan
 
 // Mention backgrounds are drawn by the view instead of the span, because spans only get whole-line
@@ -117,15 +116,10 @@ object MentionBackgroundDrawer {
           layout.getLineRight(line)
         }
 
-      var top = layout.getLineTop(line).toFloat()
-      var bottom = layout.getLineBottom(line).toFloat()
-
-      // A tall inline image stretches the whole line, so wrap only the text in that case.
-      if (hasImageTallerThanText(layout, text, line, textMetrics)) {
-        val baseline = layout.getLineBaseline(line)
-        top = baseline + textMetrics.ascent
-        bottom = baseline + textMetrics.descent
-      }
+      // Limit the background to the mention's font height, as tall content stretches the whole line.
+      val baseline = layout.getLineBaseline(line)
+      val top = maxOf(baseline + textMetrics.ascent, layout.getLineTop(line).toFloat())
+      val bottom = minOf(baseline + textMetrics.descent, layout.getLineBottom(line).toFloat())
 
       rect.set(segmentStart, top, segmentEnd, bottom)
 
@@ -162,14 +156,4 @@ object MentionBackgroundDrawer {
     text.getSpans(start, end, MetricAffectingSpan::class.java).forEach { it.updateMeasureState(textPaint) }
     return textPaint.fontMetrics
   }
-
-  private fun hasImageTallerThanText(
-    layout: Layout,
-    text: Spanned,
-    line: Int,
-    textMetrics: Paint.FontMetrics,
-  ): Boolean =
-    text
-      .getSpans(layout.getLineStart(line), layout.getLineEnd(line), EnrichedImageSpan::class.java)
-      .any { it.drawable.bounds.height() > -textMetrics.ascent }
 }
