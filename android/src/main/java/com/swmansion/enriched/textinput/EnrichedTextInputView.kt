@@ -164,10 +164,7 @@ class EnrichedTextInputView :
   private val spannableFactory: EnrichedTextInputSpannableFactory
     get() =
       cachedSpannableFactory
-        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling).also {
-          it.textColor = currentTextColor
-          cachedSpannableFactory = it
-        }
+        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   private var contextMenuItems: List<Pair<Int, String>> = emptyList()
 
@@ -648,7 +645,8 @@ class EnrichedTextInputView :
     val resolvedColor = colorInt ?: Color.BLACK
 
     setTextColor(resolvedColor)
-    spannableFactory.textColor = resolvedColor
+    // Invalidate the spannable factory so that it is recreated with the new text color
+    cachedSpannableFactory = null
     refreshImagePlaceholderTints(resolvedColor)
   }
 

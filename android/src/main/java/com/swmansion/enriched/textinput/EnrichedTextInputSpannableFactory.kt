@@ -1,7 +1,6 @@
 package com.swmansion.enriched.textinput
 
 import android.content.res.AssetManager
-import android.graphics.Color
 import com.swmansion.enriched.common.parser.EnrichedSpanFactory
 import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.common.spans.EnrichedImageSpan
@@ -31,9 +30,8 @@ import com.swmansion.enriched.textinput.styles.HtmlStyle
 class EnrichedTextInputSpannableFactory(
   private val assets: AssetManager,
   private val allowFontScaling: Boolean,
+  private val textColor: Int,
 ) : EnrichedSpanFactory<HtmlStyle> {
-  override var textColor: Int = Color.BLACK
-
   override fun createAlignmentSpan(cssValue: String) = EnrichedInputAlignmentSpan(cssValue)
 
   override fun createBoldSpan(style: HtmlStyle) = EnrichedInputBoldSpan(style)

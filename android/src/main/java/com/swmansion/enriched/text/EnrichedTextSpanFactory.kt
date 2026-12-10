@@ -1,7 +1,6 @@
 package com.swmansion.enriched.text
 
 import android.content.res.AssetManager
-import android.graphics.Color
 import com.swmansion.enriched.common.parser.EnrichedSpanFactory
 import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.text.spans.EnrichedTextAlignmentSpan
@@ -29,9 +28,8 @@ import com.swmansion.enriched.text.spans.EnrichedTextUnorderedListSpan
 class EnrichedTextSpanFactory(
   private val assets: AssetManager,
   private val allowFontScaling: Boolean,
+  private val textColor: Int,
 ) : EnrichedSpanFactory<EnrichedTextStyle> {
-  override var textColor: Int = Color.BLACK
-
   override fun createAlignmentSpan(cssValue: String) = EnrichedTextAlignmentSpan(cssValue)
 
   override fun createBoldSpan(style: EnrichedTextStyle) = EnrichedTextBoldSpan(style)
