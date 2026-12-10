@@ -40,13 +40,23 @@ PLIST="$SIM_PREFS_DIR/com.apple.keyboard.preferences.plist"
 /usr/libexec/PlistBuddy -c "Add :KeyboardAutocapitalization bool false" "$PLIST" 2>/dev/null || \
 /usr/libexec/PlistBuddy -c "Set :KeyboardAutocapitalization bool false" "$PLIST"
 
-STATE=$(xcrun simctl list devices | grep "$UDID" | grep -oE '\(Booted\)|\(Shutdown\)' || true)
-if [ "$STATE" != "(Booted)" ]; then
-  echo "Booting '$DEVICE_NAME' ($UDID)..."
-  xcrun simctl boot "$UDID"
-fi
+SAMPLE_IMAGE="$(cd "$(dirname "$0")/../assets" && pwd)/sample_image.jpg"
+SIM_MEDIA_DIR="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Media"
 
-open -a Simulator
+STATE=$(xcrun simctl list devices | grep "$UDID" | grep -oE '\(Booted\)|\(Shutdown\)' || true)
+if [ "$STATE" = "(Booted)" ]; then
+  echo "Shutting down '$DEVICE_NAME' ($UDID) to reset its photo library..."
+  xcrun simctl shutdown "$UDID"
+fi
+rm -rf "$SIM_MEDIA_DIR/DCIM" "$SIM_MEDIA_DIR/PhotoData"
+
+echo "Booting '$DEVICE_NAME' ($UDID)..."
+xcrun simctl bootstatus "$UDID" -b > /dev/null
+xcrun simctl addmedia "$UDID" "$SAMPLE_IMAGE"
+
+# Newer Xcode versions replace Simulator.app with DeviceHub.app. 
+open -a Simulator 2>/dev/null || open -a DeviceHub 2>/dev/null
+
 
 echo "Simulator ready: $DEVICE_NAME ($UDID)"
 echo "DEVICE_ID=$UDID"

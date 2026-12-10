@@ -1,7 +1,7 @@
 #pragma once
-#include <ReactNativeEnrichedHtml/EnrichedTextInputViewState.h>
-#include <ReactNativeEnrichedHtml/EventEmitters.h>
-#include <ReactNativeEnrichedHtml/Props.h>
+#include "EnrichedTextInputViewState.h"
+#include "generated/ReactCodegen/ReactNativeEnrichedSpec/EventEmitters.h"
+#include "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
 #include <jsi/jsi.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
 #include <react/renderer/core/LayoutConstraints.h>
@@ -37,8 +37,8 @@ public:
   }
 
 private:
-  int localForceHeightRecalculationCounter_;
-  id setupMockTextInputView_() const;
+  int localForceHeightRecalculationCounter_{0};
+  static id setupMockTextInputView_(const Props::Shared &props);
 };
 
 } // namespace facebook::react

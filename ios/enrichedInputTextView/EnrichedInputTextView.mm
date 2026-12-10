@@ -1,19 +1,28 @@
 #import "EnrichedInputTextView.h"
-#import "AlignmentUtils.h"
 #import "EnrichedTextInputView.h"
-#import "HtmlParser.h"
-#import "StringExtension.h"
-#import "TextInsertionUtils.h"
-#import "TextListsUtils.h"
+#import "extensions/StringExtension.h"
+#import "htmlParser/HtmlParser.h"
+#import "utils/AlignmentUtils.h"
+#import "utils/TextInsertionUtils.h"
+#import "utils/TextListsUtils.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-@implementation EnrichedInputTextView
+@implementation EnrichedInputTextView {
+  CGSize _lastLayoutSize;
+}
 
 - (void)layoutSubviews {
   [super layoutSubviews];
   // UITextView resets contentSize during its own layout pass (triggered when
   // the frame is set on first mount). Re-schedule a relayout so our explicit
   // contentSize is applied after UITextView finishes its internal layout.
+  // layoutSubviews also runs on every scroll (only bounds.origin changes), so
+  // relayout only when the size changed to avoid a relayout <-> scroll loop.
+  if (CGSizeEqualToSize(self.bounds.size, _lastLayoutSize)) {
+    return;
+  }
+  _lastLayoutSize = self.bounds.size;
+
   EnrichedTextInputView *input = (EnrichedTextInputView *)_input;
   if (input != nil) {
     [input scheduleRelayoutIfNeeded];
@@ -56,6 +65,15 @@
     rect.origin.x = (containerWidth - rect.size.width) / 2.0;
   } else if (alignment == NSTextAlignmentRight) {
     rect.origin.x = containerWidth - rect.size.width;
+  } else {
+    // when we change selection to the last empty line in the editor,
+    // where we literally have no character there, UIKit seems to need to know
+    // the line's expected geometry (indent) and it derives typing attributes
+    // from the previous character (previous line). Happens even though we
+    // explicitly didn't want that in
+    // manageTypingAttributesWithOnlySelection:YES, so we can't trust typing
+    // attributes' pStyle here, manually setting the caret's position
+    rect.origin.x = 0;
   }
 
   return rect;

@@ -1,4 +1,4 @@
-#import <EnrichedConfig.h>
+#import "config/EnrichedConfig.h"
 #import <React/RCTFont.h>
 
 @implementation EnrichedConfig {
@@ -81,6 +81,10 @@
   copy->_primaryFontFamily = [_primaryFontFamily copy];
   copy->_primaryFont = [_primaryFont copy];
   copy->_monospacedFont = [_monospacedFont copy];
+  copy->_orderedListMarkerFont = [_orderedListMarkerFont copy];
+  copy->_primaryFontNeedsRecreation = _primaryFontNeedsRecreation;
+  copy->_monospacedFontNeedsRecreation = _monospacedFontNeedsRecreation;
+  copy->_olMarkerFontNeedsRecreation = _olMarkerFontNeedsRecreation;
   copy->_allowFontScaling = _allowFontScaling;
   copy->_mentionIndicators = [_mentionIndicators copy];
   copy->_h1FontSize = _h1FontSize;
@@ -105,7 +109,6 @@
   copy->_orderedListMarginLeft = _orderedListMarginLeft;
   copy->_orderedListMarkerFontWeight = [_orderedListMarkerFontWeight copy];
   copy->_orderedListMarkerColor = [_orderedListMarkerColor copy];
-  copy->_orderedListMarkerFont = [_orderedListMarkerFont copy];
   copy->_unorderedListBulletColor = [_unorderedListBulletColor copy];
   copy->_unorderedListBulletSize = _unorderedListBulletSize;
   copy->_unorderedListGapWidth = _unorderedListGapWidth;
@@ -162,11 +165,7 @@
 }
 
 - (CGFloat)scaledPrimaryLineHeight {
-  if (!_allowFontScaling) {
-    return [self primaryLineHeight];
-  }
-  return [[UIFontMetrics defaultMetrics]
-      scaledValueForValue:[self primaryLineHeight]];
+  return [self scaledFontSizeForValue:[self primaryLineHeight]];
 }
 
 - (NSString *)primaryFontWeight {
@@ -179,6 +178,7 @@
   _primaryFontWeight = newValue;
   _primaryFontNeedsRecreation = YES;
   _monospacedFontNeedsRecreation = YES;
+  _olMarkerFontNeedsRecreation = YES;
 }
 
 - (NSString *)primaryFontFamily {
@@ -188,6 +188,8 @@
 - (void)setPrimaryFontFamily:(NSString *)newValue {
   _primaryFontFamily = newValue;
   _primaryFontNeedsRecreation = YES;
+  // the monospaced font takes its weight from the resolved primary font
+  _monospacedFontNeedsRecreation = YES;
   _olMarkerFontNeedsRecreation = YES;
 }
 
@@ -220,7 +222,7 @@
     _monospacedFontNeedsRecreation = NO;
     _monospacedFont = [UIFont
         monospacedSystemFontOfSize:[[self scaledPrimaryFontSize] floatValue]
-                            weight:[[self primaryFontWeight] floatValue]];
+                            weight:RCTGetFontWeight([self primaryFont])];
   }
   return _monospacedFont;
 }
@@ -235,10 +237,7 @@
 }
 
 - (CGFloat)h1FontSize {
-  if (!_allowFontScaling) {
-    return _h1FontSize;
-  }
-  return [[UIFontMetrics defaultMetrics] scaledValueForValue:_h1FontSize];
+  return [self scaledFontSizeForValue:_h1FontSize];
 }
 
 - (void)setH1FontSize:(CGFloat)newValue {
@@ -254,10 +253,7 @@
 }
 
 - (CGFloat)h2FontSize {
-  if (!_allowFontScaling) {
-    return _h2FontSize;
-  }
-  return [[UIFontMetrics defaultMetrics] scaledValueForValue:_h2FontSize];
+  return [self scaledFontSizeForValue:_h2FontSize];
 }
 
 - (void)setH2FontSize:(CGFloat)newValue {
@@ -273,10 +269,7 @@
 }
 
 - (CGFloat)h3FontSize {
-  if (!_allowFontScaling) {
-    return _h3FontSize;
-  }
-  return [[UIFontMetrics defaultMetrics] scaledValueForValue:_h3FontSize];
+  return [self scaledFontSizeForValue:_h3FontSize];
 }
 
 - (void)setH3FontSize:(CGFloat)newValue {
@@ -292,10 +285,7 @@
 }
 
 - (CGFloat)h4FontSize {
-  if (!_allowFontScaling) {
-    return _h4FontSize;
-  }
-  return [[UIFontMetrics defaultMetrics] scaledValueForValue:_h4FontSize];
+  return [self scaledFontSizeForValue:_h4FontSize];
 }
 
 - (void)setH4FontSize:(CGFloat)newValue {
@@ -311,10 +301,7 @@
 }
 
 - (CGFloat)h5FontSize {
-  if (!_allowFontScaling) {
-    return _h5FontSize;
-  }
-  return [[UIFontMetrics defaultMetrics] scaledValueForValue:_h5FontSize];
+  return [self scaledFontSizeForValue:_h5FontSize];
 }
 
 - (void)setH5FontSize:(CGFloat)newValue {
@@ -330,10 +317,7 @@
 }
 
 - (CGFloat)h6FontSize {
-  if (!_allowFontScaling) {
-    return _h6FontSize;
-  }
-  return [[UIFontMetrics defaultMetrics] scaledValueForValue:_h6FontSize];
+  return [self scaledFontSizeForValue:_h6FontSize];
 }
 
 - (void)setH6FontSize:(CGFloat)newValue {
@@ -373,7 +357,7 @@
 }
 
 - (UIColor *)blockquoteColor {
-  return _blockquoteColor;
+  return _blockquoteColor != nullptr ? _blockquoteColor : [self primaryColor];
 }
 
 - (void)setBlockquoteColor:(UIColor *)newValue {
@@ -413,7 +397,8 @@
 }
 
 - (NSString *)orderedListMarkerFontWeight {
-  return _orderedListMarkerFontWeight;
+  return _orderedListMarkerFontWeight != nullptr ? _orderedListMarkerFontWeight
+                                                 : [self primaryFontWeight];
 }
 
 - (void)setOrderedListMarkerFontWeight:(NSString *)newValue {
@@ -422,7 +407,8 @@
 }
 
 - (UIColor *)orderedListMarkerColor {
-  return _orderedListMarkerColor;
+  return _orderedListMarkerColor != nullptr ? _orderedListMarkerColor
+                                            : [self primaryColor];
 }
 
 - (void)setOrderedListMarkerColor:(UIColor *)newValue {
@@ -560,13 +546,15 @@
   }
 }
 
-- (NSNumber *)scaledPrimaryFontSize {
+- (CGFloat)scaledFontSizeForValue:(CGFloat)fontSize {
   if (!_allowFontScaling) {
-    return [self primaryFontSize];
+    return fontSize;
   }
-  CGFloat scaledSize = [[UIFontMetrics defaultMetrics]
-      scaledValueForValue:[[self primaryFontSize] floatValue]];
-  return @(scaledSize);
+  return [[UIFontMetrics defaultMetrics] scaledValueForValue:fontSize];
+}
+
+- (NSNumber *)scaledPrimaryFontSize {
+  return @([self scaledFontSizeForValue:[[self primaryFontSize] floatValue]]);
 }
 
 - (CGFloat)checkboxListBoxSize {
@@ -687,6 +675,7 @@
 
   // try initializing the native regular expression if it applies
   if (_linkRegexConfig.isDefault || _linkRegexConfig.isDisabled) {
+    _parsedLinkRegex = nullptr;
     return;
   }
 

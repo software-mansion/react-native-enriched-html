@@ -122,6 +122,12 @@ export interface OnChangeStateEvent {
     isBlocking: boolean;
   };
   alignment: string;
+  customStyle: {
+    foregroundColor: string;
+    backgroundColor: string;
+    fontSize: CodegenTypes.Float;
+    fontFamily: string;
+  };
 }
 
 export interface OnLinkDetected {
@@ -278,6 +284,12 @@ export interface OnContextMenuItemPressEvent {
       isBlocking: boolean;
     };
     alignment: string;
+    customStyle: {
+      foregroundColor: string;
+      backgroundColor: string;
+      fontSize: CodegenTypes.Float;
+      fontFamily: string;
+    };
   };
 }
 
@@ -305,6 +317,13 @@ type Heading = {
   fontSize?: CodegenTypes.Float;
   bold?: boolean;
 };
+
+export interface OnScrollEvent {
+  contentOffset: {
+    x: CodegenTypes.Float;
+    y: CodegenTypes.Float;
+  };
+}
 
 export interface HtmlStyleInternal {
   h1?: Heading;
@@ -366,6 +385,8 @@ export interface NativeProps extends ViewProps {
   cursorColor?: ColorValue;
   selectionColor?: ColorValue;
   autoCapitalize?: string;
+  autoCorrect?: boolean;
+  spellCheck?: boolean;
   htmlStyle?: HtmlStyleInternal;
   scrollEnabled?: boolean;
   linkRegex?: LinkNativeRegex;
@@ -388,6 +409,7 @@ export interface NativeProps extends ViewProps {
   onChangeSelection?: CodegenTypes.DirectEventHandler<OnChangeSelectionEvent>;
   onRequestHtmlResult?: CodegenTypes.DirectEventHandler<OnRequestHtmlResultEvent>;
   onInputKeyPress?: CodegenTypes.DirectEventHandler<OnKeyPressEvent>;
+  onInputScroll?: CodegenTypes.DirectEventHandler<OnScrollEvent>;
   onPasteImages?: CodegenTypes.DirectEventHandler<OnPasteImagesEvent>;
   onContextMenuItemPress?: CodegenTypes.DirectEventHandler<OnContextMenuItemPressEvent>;
   onSubmitEditing?: CodegenTypes.BubblingEventHandler<OnSubmitEditing>;
@@ -405,6 +427,8 @@ export interface NativeProps extends ViewProps {
   isOnChangeHtmlSet: boolean;
   // Used for onChangeText event performance optimization
   isOnChangeTextSet: boolean;
+  // Used for onScroll event performance optimization
+  isOnScrollSet: boolean;
 
   // Experimental
   androidExperimentalSynchronousEvents: boolean;
@@ -480,6 +504,10 @@ interface NativeCommands {
     viewRef: React.ElementRef<ComponentType>,
     alignment: string
   ) => void;
+  setStyle: (
+    viewRef: React.ElementRef<ComponentType>,
+    styleJSON: string
+  ) => void;
 }
 
 export const Commands: NativeCommands = codegenNativeCommands<NativeCommands>({
@@ -514,6 +542,7 @@ export const Commands: NativeCommands = codegenNativeCommands<NativeCommands>({
     'addMention',
     'requestHTML',
     'setTextAlignment',
+    'setStyle',
   ],
 });
 

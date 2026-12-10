@@ -33,6 +33,12 @@ export const DEFAULT_STYLES: StylesState = {
   mention: DEFAULT_STYLE_STATE,
   checkboxList: DEFAULT_STYLE_STATE,
   alignment: 'auto',
+  customStyle: {
+    foregroundColor: '',
+    backgroundColor: '',
+    fontSize: 0,
+    fontFamily: '',
+  },
 };
 
 export const DEFAULT_LINK_STATE = {
@@ -107,6 +113,7 @@ export const htmlStyle = {
       color: 'green',
       backgroundColor: 'lightgreen',
       textDecorationLine: 'none',
+      borderRadius: 0,
     },
   },
   ol: {

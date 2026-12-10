@@ -43,6 +43,7 @@ export const WEB_DEFAULT_HTML_STYLE: HtmlStyle = {
   a: {
     color: 'green',
     textDecorationLine: 'underline',
+    pressColor: 'darkblue',
   },
   ol: {
     gapWidth: 16,
@@ -67,6 +68,7 @@ export const WEB_DEFAULT_HTML_STYLE: HtmlStyle = {
       backgroundColor: 'lightgreen',
       color: 'green',
       textDecorationLine: 'none',
+      borderRadius: 0,
     },
     '#': {
       backgroundColor: 'lightblue',

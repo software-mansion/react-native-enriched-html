@@ -1,21 +1,21 @@
 #import "EnrichedTextView.h"
-#import "AttachmentLayoutUtils.h"
-#import "EnrichedTextStyleHeaders.h"
-#import "EnrichedTextTextView.h"
-#import "EnrichedTextTouchHandler.h"
-#import "LayoutManagerExtension.h"
-#import "LinkData.h"
-#import "MentionParams.h"
-#import "MentionStyleProps.h"
-#import "RCTFabricComponentsPlugins.h"
-#import "StringExtension.h"
-#import "StyleUtils.h"
-#import "TextDecorationLineEnum.h"
-#import "TextHtmlParser.h"
+#import "enrichedTextTextView/EnrichedTextTextView.h"
+#import "extensions/LayoutManagerExtension.h"
+#import "extensions/StringExtension.h"
+#import "generated/ReactCodegen/ReactNativeEnrichedSpec/EventEmitters.h"
+#import "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
+#import "interfaces/EnrichedTextStyleHeaders.h"
+#import "interfaces/LinkData.h"
+#import "interfaces/MentionParams.h"
+#import "interfaces/MentionStyleProps.h"
+#import "interfaces/TextDecorationLineEnum.h"
+#import "internals/EnrichedTextComponentDescriptor.h"
+#import "textHtmlParser/TextHtmlParser.h"
+#import "utils/AttachmentLayoutUtils.h"
+#import "utils/EnrichedTextTouchHandler.h"
+#import "utils/StyleUtils.h"
 #import <React/RCTConversions.h>
-#import <ReactNativeEnrichedHtml/EnrichedTextComponentDescriptor.h>
-#import <ReactNativeEnrichedHtml/EventEmitters.h>
-#import <ReactNativeEnrichedHtml/Props.h>
+#import <React/RCTFabricComponentsPlugins.h>
 #import <folly/dynamic.h>
 #import <react/utils/ManagedObjectWrapper.h>
 
@@ -121,12 +121,12 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
       *std::static_pointer_cast<EnrichedTextViewProps const>(_props);
   const auto &newViewProps =
       *std::static_pointer_cast<EnrichedTextViewProps const>(props);
-  BOOL isFirstMount = NO;
   BOOL stylePropChanged = NO;
   BOOL textChanged = NO;
 
   if (config == nullptr) {
-    isFirstMount = YES;
+    // always run the initial style setup on the first mount
+    stylePropChanged = YES;
     config = [[EnrichedConfig alloc] init];
   }
 
@@ -340,14 +340,13 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     stylePropChanged = YES;
   }
   if (newViewProps.htmlStyle.blockquote.color !=
-          oldViewProps.htmlStyle.blockquote.color ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.blockquote.color) {
     if (isColorMeaningful(newViewProps.htmlStyle.blockquote.color)) {
       [newConfig
           setBlockquoteColor:RCTUIColorFromSharedColor(
                                  newViewProps.htmlStyle.blockquote.color)];
     } else {
-      [newConfig setBlockquoteColor:[newConfig primaryColor]];
+      [newConfig setBlockquoteColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -408,27 +407,25 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     stylePropChanged = YES;
   }
   if (newViewProps.htmlStyle.ol.markerFontWeight !=
-          oldViewProps.htmlStyle.ol.markerFontWeight ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerFontWeight) {
     if (!newViewProps.htmlStyle.ol.markerFontWeight.empty()) {
       [newConfig
           setOrderedListMarkerFontWeight:
               [NSString
                   fromCppString:newViewProps.htmlStyle.ol.markerFontWeight]];
     } else {
-      [newConfig setOrderedListMarkerFontWeight:[newConfig primaryFontWeight]];
+      [newConfig setOrderedListMarkerFontWeight:nullptr];
     }
     stylePropChanged = YES;
   }
   if (newViewProps.htmlStyle.ol.markerColor !=
-          oldViewProps.htmlStyle.ol.markerColor ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerColor) {
     if (isColorMeaningful(newViewProps.htmlStyle.ol.markerColor)) {
       [newConfig
           setOrderedListMarkerColor:RCTUIColorFromSharedColor(
                                         newViewProps.htmlStyle.ol.markerColor)];
     } else {
-      [newConfig setOrderedListMarkerColor:[newConfig primaryColor]];
+      [newConfig setOrderedListMarkerColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -523,7 +520,7 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     bool newSingleProps = NO;
 
     for (const auto &obj : newMentionStyle.items()) {
-      if (obj.second.isInt() || obj.second.isString()) {
+      if (obj.second.isNumber() || obj.second.isString()) {
         newSingleProps = YES;
         break;
       } else if (obj.second.isObject()) {
@@ -546,34 +543,36 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   }
 
   // text prop
-  if (newViewProps.text != oldViewProps.text || isFirstMount) {
+  if (newViewProps.text != oldViewProps.text) {
     textChanged = YES;
     _content = [NSString fromCppString:newViewProps.text];
   }
 
+  // the native props below are compared against the text view's actual state
+
   // ellipsizeMode
-  if (newViewProps.ellipsizeMode != oldViewProps.ellipsizeMode ||
-      isFirstMount) {
-    NSString *mode = [NSString fromCppString:newViewProps.ellipsizeMode];
-    if ([mode isEqualToString:@"head"]) {
-      textView.textContainer.lineBreakMode = NSLineBreakByTruncatingHead;
-    } else if ([mode isEqualToString:@"middle"]) {
-      textView.textContainer.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    } else if ([mode isEqualToString:@"clip"]) {
-      textView.textContainer.lineBreakMode = NSLineBreakByClipping;
-    } else {
-      textView.textContainer.lineBreakMode = NSLineBreakByTruncatingTail;
-    }
+  NSString *mode = [NSString fromCppString:newViewProps.ellipsizeMode];
+  NSLineBreakMode lineBreakMode = NSLineBreakByTruncatingTail;
+  if ([mode isEqualToString:@"head"]) {
+    lineBreakMode = NSLineBreakByTruncatingHead;
+  } else if ([mode isEqualToString:@"middle"]) {
+    lineBreakMode = NSLineBreakByTruncatingMiddle;
+  } else if ([mode isEqualToString:@"clip"]) {
+    lineBreakMode = NSLineBreakByClipping;
+  }
+  if (textView.textContainer.lineBreakMode != lineBreakMode) {
+    textView.textContainer.lineBreakMode = lineBreakMode;
   }
 
   // numberOfLines
-  if (newViewProps.numberOfLines != oldViewProps.numberOfLines ||
-      isFirstMount) {
-    textView.textContainer.maximumNumberOfLines = newViewProps.numberOfLines;
+  NSUInteger maximumNumberOfLines =
+      (NSUInteger)MAX(newViewProps.numberOfLines, 0);
+  if (textView.textContainer.maximumNumberOfLines != maximumNumberOfLines) {
+    textView.textContainer.maximumNumberOfLines = maximumNumberOfLines;
   }
 
   // selectable
-  if (newViewProps.selectable != oldViewProps.selectable || isFirstMount) {
+  if (textView.selectable != newViewProps.selectable) {
     textView.selectable = newViewProps.selectable;
   }
 
@@ -630,6 +629,8 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   if (_content.length == 0) {
     [textView.textStorage
         setAttributedString:[[NSAttributedString alloc] initWithString:@""]];
+    // drop image overlays left over from the previous content
+    [self layoutAttachments];
     return;
   }
   [_textParser replaceWholeFromHtml:_content];
@@ -638,9 +639,11 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
 
 // MARK: - Measuring and state
 
-- (CGSize)measureSize:(CGFloat)maxWidth {
+// Returns an immutable copy of the content prepared for measuring, see
+// +measureSnapshot:maxWidth:maximumNumberOfLines:lineBreakMode:.
+- (NSAttributedString *)measurementSnapshot {
   if (textView.textStorage.length == 0) {
-    return CGSizeMake(maxWidth, 0);
+    return [[NSAttributedString alloc] init];
   }
 
   NSMutableAttributedString *currentStr = [[NSMutableAttributedString alloc]
@@ -670,18 +673,28 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     }
   }
 
+  return [currentStr copy];
+}
+
++ (CGSize)measureSnapshot:(NSAttributedString *)snapshot
+                 maxWidth:(CGFloat)maxWidth
+     maximumNumberOfLines:(NSUInteger)maximumNumberOfLines
+            lineBreakMode:(NSLineBreakMode)lineBreakMode {
+  if (snapshot.length == 0) {
+    return CGSizeMake(maxWidth, 0);
+  }
+
   // Use TextKit measurement so height respects:
   // - maximumNumberOfLines / lineBreakMode
   // - varying line heights (e.g. headings)
   NSTextStorage *measurementStorage =
-      [[NSTextStorage alloc] initWithAttributedString:currentStr];
+      [[NSTextStorage alloc] initWithAttributedString:snapshot];
   NSLayoutManager *measurementLayoutManager = [[NSLayoutManager alloc] init];
   NSTextContainer *measurementContainer =
       [[NSTextContainer alloc] initWithSize:CGSizeMake(maxWidth, CGFLOAT_MAX)];
   measurementContainer.lineFragmentPadding = 0;
-  measurementContainer.maximumNumberOfLines =
-      textView.textContainer.maximumNumberOfLines;
-  measurementContainer.lineBreakMode = textView.textContainer.lineBreakMode;
+  measurementContainer.maximumNumberOfLines = maximumNumberOfLines;
+  measurementContainer.lineBreakMode = lineBreakMode;
   [measurementLayoutManager addTextContainer:measurementContainer];
   [measurementStorage addLayoutManager:measurementLayoutManager];
   [measurementLayoutManager ensureLayoutForTextContainer:measurementContainer];
@@ -691,6 +704,14 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   CGFloat measuredHeight = ceil(usedRect.size.height);
 
   return CGSizeMake(maxWidth, measuredHeight);
+}
+
+- (CGSize)measureSize:(CGFloat)maxWidth {
+  return [EnrichedTextView
+           measureSnapshot:[self measurementSnapshot]
+                  maxWidth:maxWidth
+      maximumNumberOfLines:textView.textContainer.maximumNumberOfLines
+             lineBreakMode:textView.textContainer.lineBreakMode];
 }
 
 - (void)updateState:(State::Shared const &)state
@@ -708,8 +729,12 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   if (_state == nullptr) {
     return;
   }
-  auto selfRef = wrapManagedObjectWeakly(self);
-  _state->updateState(EnrichedTextViewState(selfRef));
+  // Hand the shadow node an immutable snapshot of the content, so that
+  // measureContent never has to touch this view or the main thread.
+  _state->updateState(
+      EnrichedTextViewState(wrapManagedObject([self measurementSnapshot]),
+                            (int)textView.textContainer.maximumNumberOfLines,
+                            (int)textView.textContainer.lineBreakMode));
 }
 
 /**
@@ -788,6 +813,21 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
             mention.indicator ? [mention.indicator toCppString] : std::string{},
         .attributes = attrsObj,
     });
+  }
+}
+
+- (void)emitOnImagePressEvent:(MediaAttachment *)attachment {
+  if (!attachment)
+    return;
+  auto emitter = [self getEventEmitter];
+  if (emitter != nullptr) {
+    emitter->onImagePress(
+        {.image = {
+             .uri =
+                 attachment.uri ? [attachment.uri toCppString] : std::string{},
+             .width = attachment.width,
+             .height = attachment.height,
+         }});
   }
 }
 

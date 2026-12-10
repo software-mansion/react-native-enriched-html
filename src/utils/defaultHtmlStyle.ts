@@ -43,11 +43,13 @@ export const DEFAULT_HTML_STYLE: Required<HtmlStyle> = {
   a: {
     color: 'blue',
     textDecorationLine: 'underline',
+    pressColor: 'darkblue',
   },
   mention: {
     color: 'blue',
     backgroundColor: 'yellow',
     textDecorationLine: 'underline',
+    borderRadius: 0,
   },
   ol: {
     gapWidth: 16,
@@ -71,10 +73,6 @@ export const DEFAULT_HTML_STYLE: Required<HtmlStyle> = {
 
 export const DEFAULT_ENRICHED_TEXT_STYLE: Required<EnrichedTextHtmlStyle> = {
   ...DEFAULT_HTML_STYLE,
-  a: {
-    ...DEFAULT_HTML_STYLE.a,
-    pressColor: 'darkblue',
-  },
   mention: {
     ...DEFAULT_HTML_STYLE.mention,
     pressColor: 'darkblue',
