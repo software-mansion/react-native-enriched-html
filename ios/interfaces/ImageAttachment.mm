@@ -1,14 +1,10 @@
 #import "ImageAttachment.h"
 #import "extensions/ImageExtension.h"
 
-// NSTextStorage frequently recreates NSTextAttachment objects during attribute
-// invalidation (e.g. on every keystroke). Without this cache each recreation
-// would trigger a fresh async network/disk load, causing images to flicker or
-// disappear temporarily. Caching by URI ensures that once an image is loaded it
-// is reused instantly for all subsequent attachment instances with the same
-// URI
-static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
-  static NSCache<NSString *, UIImage *> *cache = nil;
+// Local files are keyed by URI. Remote images are keyed by the response bytes
+// so NSURLSession still decides when to fetch or revalidate each URL.
+static NSCache<id, UIImage *> *ImageAttachmentCache(void) {
+  static NSCache<id, UIImage *> *cache = nil;
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
     cache = [[NSCache alloc] init];
@@ -25,21 +21,12 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
     return nil;
 
   _imageData = data;
-  UIImage *cachedImage = nil;
-  if (self.uri.length > 0) {
-    cachedImage = [ImageAttachmentCache() objectForKey:self.uri];
-  }
-
   // Assign an empty image to reserve layout space within the text system.
   // The actual image is not drawn here; it is rendered and overlaid by a
   // separate ImageView.
   self.image = [UIImage new];
 
-  if (cachedImage != nil) {
-    self.storedAnimatedImage = cachedImage;
-  } else {
-    [self loadAsync];
-  }
+  [self loadAsync];
   return self;
 }
 
@@ -72,36 +59,96 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
                     baseBounds.size.height - descender);
 }
 
-- (void)loadAsync {
-  NSURL *url = [NSURL URLWithString:self.uri];
+typedef void (^ImageCompletion)(UIImage *image);
+
+// Called on the main thread, which owns the waiting lists and delivers results.
++ (void)loadImageWithURI:(NSString *)uri
+              completion:(ImageCompletion)completion {
+  NSURL *url = uri.length ? [NSURL URLWithString:uri] : nil;
   if (!url) {
-    self.storedAnimatedImage = [UIImage systemImageNamed:@"photo"];
+    completion(nil);
     return;
   }
 
-  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-    NSData *bytes = [NSData dataWithContentsOfURL:url];
+  NSString *scheme = url.scheme.lowercaseString;
+  BOOL isRemote =
+      [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
+  if (!isRemote) {
+    UIImage *cached = [ImageAttachmentCache() objectForKey:uri];
+    if (cached) {
+      completion(cached);
+      return;
+    }
+  }
 
-    // We pass all image data (including static formats like PNG or JPEG)
-    // through the animated image parser. It safely acts as a universal parser,
-    // returning a single-frame UIImage for static formats and an animated
-    // UIImage for GIFs and WebPs.
-    UIImage *img = bytes ? [UIImage animatedImageWithData:bytes]
-                         : [UIImage systemImageNamed:@"photo"];
+  static NSMutableDictionary<NSString *, NSMutableArray<ImageCompletion> *>
+      *pending = [NSMutableDictionary dictionary];
+  if (pending[uri]) {
+    [pending[uri] addObject:completion];
+    return;
+  }
+  pending[uri] = [NSMutableArray arrayWithObject:completion];
 
-    dispatch_async(dispatch_get_main_queue(), ^{
-      if (bytes != nil && img != nil && self.uri.length > 0) {
-        CGFloat scale = img.scale;
-        // Calculate true byte cost based on pixels
-        // Width (in pixels) * Height (in pixels) * 4 bytes (for RGBA channels)
-        NSUInteger cost = (NSUInteger)(img.size.width * scale *
-                                       img.size.height * scale * 4.0);
-        [ImageAttachmentCache() setObject:img forKey:self.uri cost:cost];
+  void (^decodeAndNotify)(NSData *, id) = ^(NSData *bytes, id cacheKey) {
+    UIImage *image =
+        cacheKey ? [ImageAttachmentCache() objectForKey:cacheKey] : nil;
+    if (!image && bytes) {
+      image = [UIImage animatedImageWithData:bytes];
+      if (image && cacheKey) {
+        CGFloat scale = image.scale;
+        NSUInteger frameBytes = (NSUInteger)(image.size.width * scale *
+                                             image.size.height * scale * 4.0);
+        NSUInteger cost = frameBytes * MAX(image.images.count, 1UL);
+        [ImageAttachmentCache() setObject:image
+                                   forKey:cacheKey
+                                     cost:cost + (isRemote ? bytes.length : 0)];
       }
-      self.storedAnimatedImage = img;
-      [self notifyUpdate];
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NSArray<ImageCompletion> *callbacks = pending[uri];
+      [pending removeObjectForKey:uri];
+      for (ImageCompletion callback in callbacks) {
+        callback(image);
+      }
     });
-  });
+  };
+
+  if (isRemote) {
+    [[[NSURLSession sharedSession]
+          dataTaskWithURL:url
+        completionHandler:^(NSData *data, NSURLResponse *response,
+                            NSError *error) {
+          NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+          if (error || http.statusCode < 200 || http.statusCode >= 300) {
+            decodeAndNotify(nil, nil);
+            return;
+          }
+          NSString *cacheControl =
+              [http valueForHTTPHeaderField:@"Cache-Control"];
+          BOOL noStore =
+              [cacheControl.lowercaseString containsString:@"no-store"];
+          decodeAndNotify(data, noStore ? nil : data);
+        }] resume];
+  } else {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      decodeAndNotify([NSData dataWithContentsOfURL:url], uri);
+    });
+  }
+}
+
+- (void)loadAsync {
+  if (![NSThread isMainThread]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self loadAsync];
+    });
+    return;
+  }
+  [ImageAttachment loadImageWithURI:self.uri
+                         completion:^(UIImage *image) {
+                           self.storedAnimatedImage =
+                               image ?: [UIImage systemImageNamed:@"photo"];
+                           [self notifyUpdate];
+                         }];
 }
 
 @end
