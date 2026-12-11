@@ -1,22 +1,48 @@
-import { normalizeHtml } from './htmlNormalizer';
+import type { SanitizationConfig } from '../../types';
+import { isInternalHtml, prepareIncomingHtml } from './incomingHtml';
 import { withBaseFontFamilyFallback } from '../styleConversion/enrichedStyleToCSSVariables';
 
 export function prepareHtmlForWeb(
   html: string,
-  useHtmlNormalizer: boolean | undefined
+  useHtmlNormalizer: boolean | undefined,
+  sanitizationConfig?: SanitizationConfig
 ): string {
-  if (useHtmlNormalizer) {
-    html = normalizeHtml(html);
-  }
+  const isInternal = isInternalHtml(html);
+  html = prepareIncomingHtml(html, useHtmlNormalizer, sanitizationConfig);
 
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
 
+  if (isInternal) {
+    removeLayoutWhitespace(doc.body);
+  }
   wrapBareLiContentInParagraph(doc);
   checkboxHtmlToWeb(doc);
   addFontFamilyFallback(doc);
 
   return doc.body.innerHTML;
+}
+
+/*
+ * The editor's HTML can be pretty-printed. That whitespace would render as empty
+ * lines, so drop whitespace-only text outside of text tags.
+ */
+function removeLayoutWhitespace(body: HTMLElement) {
+  const containers = [
+    body,
+    ...body.querySelectorAll('ul, ol, blockquote, codeblock'),
+  ];
+  for (const container of containers) {
+    for (const node of Array.from(container.childNodes)) {
+      // ASCII whitespace only.
+      if (
+        node.nodeType === Node.TEXT_NODE &&
+        /^[ \t\n\r\f]*$/.test(node.textContent ?? '')
+      ) {
+        node.remove();
+      }
+    }
+  }
 }
 
 /*
@@ -75,9 +101,10 @@ function wrapBareLiContentInParagraph(doc: Document) {
  *     <li>bar</li>
  *   </ul>
  *
- * Web-native, display-only format:
+ * Web-native, display-only format (the <li> keeps `checked`, so copying part
+ * of an item, without its <input>, still knows the item's state):
  *   <ul data-type="checkbox">
- *     <li>
+ *     <li checked>
  *       <input type="checkbox" checked>
  *       <label>foo</label>
  *     </li>
@@ -93,7 +120,6 @@ function checkboxHtmlToWeb(doc: Document) {
       const checked = li.hasAttribute('checked');
       const labelContent = li.innerHTML;
 
-      li.removeAttribute('checked');
       li.innerHTML =
         `<input type="checkbox"${checked ? ' checked' : ''}>` +
         `<label>${labelContent}</label>`;
