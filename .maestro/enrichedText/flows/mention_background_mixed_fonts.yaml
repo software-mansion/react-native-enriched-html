@@ -1,0 +1,26 @@
+appId: swmansion.enriched.example
+---
+# Validates that a mention whose parts use different fonts gets one uniform
+# background, spanning the highest top and the lowest bottom of all its fonts.
+- launchApp
+
+- tapOn:
+    id: 'toggle-screen-button'
+
+- tapOn:
+    id: 'toggle-enriched-text-screen-button'
+
+- runFlow:
+    file: '../subflows/set_enriched_text_value.yaml'
+    env:
+      VALUE: >
+        <html>
+          <p>small first <mention text="@John" indicator="@" id="1"><span style="font-size: 8px;">@</span><span style="font-size: 30px;">John</span></mention> x</p>
+          <p>big first <mention text="@John" indicator="@" id="2"><span style="font-size: 30px;">@</span><span style="font-size: 8px;">John</span></mention> x</p>
+          <p>family <mention text="@John" indicator="@" id="3">@Jo<span style="font-family: CascadiaCode-Bold;">hn</span></mention> <mention text="@John" indicator="@" id="4"><span style="font-family: CascadiaCode-Bold;">@J</span>ohn</mention> x</p>
+        </html>
+
+- runFlow:
+    file: '../subflows/capture_or_assert_screenshot.yaml'
+    env:
+      SCREENSHOT_NAME: 'mention_background_mixed_fonts'
