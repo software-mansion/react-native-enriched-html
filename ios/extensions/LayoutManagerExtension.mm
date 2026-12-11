@@ -102,9 +102,24 @@ static void const *kInputKey = &kInputKey;
                                     effectiveRange:nullptr];
     MentionStyleProps *props =
         [host.config mentionStylePropsForIndicator:params.indicator];
-    UIFont *font = [textStorage attribute:NSFontAttributeName
-                                  atIndex:range.location
-                           effectiveRange:nullptr];
+    // parts of a mention can use different fonts (e.g. a custom font size on
+    // part of it), so take the highest top and the lowest bottom among them,
+    // so that the background properly covers every part of the mention
+    __block CGFloat ascender = 0;
+    __block CGFloat belowAscender = 0;
+    [textStorage enumerateAttribute:NSFontAttributeName
+                            inRange:range
+                            options:0
+                         usingBlock:^(UIFont *_Nullable font, NSRange fontRange,
+                                      BOOL *_Nonnull stop) {
+                           if (font == nullptr) {
+                             return;
+                           }
+                           ascender = MAX(ascender, font.ascender);
+                           belowAscender = MAX(belowAscender,
+                                               font.lineHeight - font.ascender);
+                         }];
+    CGFloat textHeight = ascender + belowAscender;
     [bgColor setFill];
 
     NSMutableArray<NSValue *> *lineRects = [[NSMutableArray alloc] init];
@@ -149,7 +164,7 @@ static void const *kInputKey = &kInputKey;
     // still has 4 rounded corners in total
     for (NSUInteger i = 0; i < lineRects.count; i++) {
       CGRect bgRect = [self getTextAlignedUsedRect:[lineRects[i] CGRectValue]
-                                              font:font];
+                                            height:textHeight];
       bgRect.origin.x += origin.x;
       bgRect.origin.y += origin.y;
 
@@ -523,10 +538,15 @@ static void const *kInputKey = &kInputKey;
 // and text stays at the bottom. This strips that padding so markers align with
 // the text, not the full line box.
 - (CGRect)getTextAlignedUsedRect:(CGRect)usedRect font:(UIFont *)font {
-  if (font && usedRect.size.height > font.lineHeight) {
-    CGFloat extraSpace = usedRect.size.height - font.lineHeight;
+  return [self getTextAlignedUsedRect:usedRect
+                               height:font ? font.lineHeight : 0];
+}
+
+- (CGRect)getTextAlignedUsedRect:(CGRect)usedRect height:(CGFloat)height {
+  if (height > 0 && usedRect.size.height > height) {
+    CGFloat extraSpace = usedRect.size.height - height;
     usedRect.origin.y += extraSpace;
-    usedRect.size.height = font.lineHeight;
+    usedRect.size.height = height;
   }
   return usedRect;
 }
