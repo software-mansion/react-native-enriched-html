@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { warnOnUnsupportedImage } from '../utils/warnOnUnsupportedImage';
 
 /*
  * Flag images that fail to load so CSS can swap in a broken-image placeholder.
@@ -11,10 +12,15 @@ export const useImageErrorFallback = (
     const container = containerRef.current;
     if (!container) return;
 
+    const markFailed = (img: HTMLImageElement) => {
+      img.classList.add('error');
+      warnOnUnsupportedImage(img);
+    };
+
     const handleImageError = (e: Event) => {
       const target = e.target as HTMLElement;
       if (target && target.tagName && target.tagName.toLowerCase() === 'img') {
-        target.classList.add('error');
+        markFailed(target as HTMLImageElement);
       }
     };
 
@@ -26,7 +32,7 @@ export const useImageErrorFallback = (
 
     images.forEach((img) => {
       if (img.complete && img.naturalHeight === 0) {
-        img.classList.add('error');
+        markFailed(img);
       }
     });
 

@@ -2,8 +2,12 @@ import React from 'react';
 
 import styles from './styles.module.css';
 
+export function Supported({ label }: { label: string }) {
+  return <div className={styles.supported}>{label}</div>;
+}
+
 export function Yes() {
-  return <div className={styles.supported}>yes</div>;
+  return <Supported label="yes" />;
 }
 
 export function No() {
