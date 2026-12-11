@@ -164,7 +164,7 @@ class EnrichedTextInputView :
   private val spannableFactory: EnrichedTextInputSpannableFactory
     get() =
       cachedSpannableFactory
-        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling).also { cachedSpannableFactory = it }
+        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   private var contextMenuItems: List<Pair<Int, String>> = emptyList()
 
@@ -642,12 +642,21 @@ class EnrichedTextInputView :
   }
 
   fun setColor(colorInt: Int?) {
-    if (colorInt == null) {
-      setTextColor(Color.BLACK)
-      return
-    }
+    val resolvedColor = colorInt ?: Color.BLACK
 
-    setTextColor(colorInt)
+    setTextColor(resolvedColor)
+    // Invalidate the spannable factory so that it is recreated with the new text color
+    cachedSpannableFactory = null
+    refreshImagePlaceholderTints(resolvedColor)
+  }
+
+  private fun refreshImagePlaceholderTints(color: Int) {
+    val liveText = text ?: return
+    val spans = liveText.getSpans(0, liveText.length, EnrichedInputImageSpan::class.java)
+
+    for (span in spans) {
+      span.refreshPlaceholderTint(color)
+    }
   }
 
   fun setFontSize(size: Float) {

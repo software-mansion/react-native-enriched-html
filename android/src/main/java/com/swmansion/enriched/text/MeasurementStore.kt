@@ -1,6 +1,7 @@
 package com.swmansion.enriched.text
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.text.LineBreaker
 import android.os.Build
@@ -122,7 +123,8 @@ object MeasurementStore {
       val allowFontScaling = allowFontScalingFromProps(props)
       val enrichedStyle = EnrichedTextStyle.fromReadableMap(context as ReactContext, fontSize, style, allowFontScaling)
 
-      val factory = EnrichedTextSpanFactory(context.assets, allowFontScaling)
+      // Text color doesn't affect measurement
+      val factory = EnrichedTextSpanFactory(context.assets, allowFontScaling, Color.BLACK)
       val parsed = EnrichedParser.fromHtml(textToParse, enrichedStyle, factory)
       return parsed.trimEnd('\n')
     } catch (e: Exception) {

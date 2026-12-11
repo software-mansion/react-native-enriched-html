@@ -28,6 +28,7 @@ import com.swmansion.enriched.text.spans.EnrichedTextUnorderedListSpan
 class EnrichedTextSpanFactory(
   private val assets: AssetManager,
   private val allowFontScaling: Boolean,
+  private val textColor: Int,
 ) : EnrichedSpanFactory<EnrichedTextStyle> {
   override fun createAlignmentSpan(cssValue: String) = EnrichedTextAlignmentSpan(cssValue)
 
@@ -58,7 +59,7 @@ class EnrichedTextSpanFactory(
     source: String,
     width: Int,
     height: Int,
-  ) = EnrichedTextImageSpan.createEnrichedImageSpan(source, width, height)
+  ) = EnrichedTextImageSpan.createEnrichedImageSpan(source, width, height, textColor)
 
   override fun createH1Span(style: EnrichedTextStyle) = EnrichedTextH1Span(style)
 

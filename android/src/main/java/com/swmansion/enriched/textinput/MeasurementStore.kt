@@ -1,6 +1,7 @@
 package com.swmansion.enriched.textinput
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.text.LineBreaker
@@ -133,10 +134,12 @@ object MeasurementStore {
 
     try {
       val htmlStyle = HtmlStyle(defaultView, props.getMap("htmlStyle"))
+      // Text color doesn't affect measurement
       val factory =
         EnrichedTextInputSpannableFactory(
           defaultView.context.assets,
           allowFontScalingFromProps(props),
+          Color.BLACK,
         )
       val parsed = EnrichedParser.fromHtml(defaultValue, htmlStyle, factory)
       return parsed.trimEnd('\n')
