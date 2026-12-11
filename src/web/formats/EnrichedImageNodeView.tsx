@@ -29,7 +29,11 @@ function dim(value: unknown): number | undefined {
   return Number.isNaN(n) ? undefined : n;
 }
 
-export function EnrichedImageNodeView({ node }: ReactNodeViewProps) {
+export function EnrichedImageNodeView({
+  node,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
   const src = ((node.attrs.src as string | null | undefined) ?? '').trim();
   const rawW = dim(node.attrs.width);
   const rawH = dim(node.attrs.height);
@@ -81,6 +85,29 @@ export function EnrichedImageNodeView({ node }: ReactNodeViewProps) {
         style={imgStyle}
         contentEditable={false}
         draggable={false}
+        onLoad={
+          rawW == null && rawH == null
+            ? (e) => {
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  const pos = getPos();
+                  if (pos == null) return;
+                  const { view } = editor;
+                  if (!view.state.doc.nodeAt(pos)) return;
+                  // Attribute-only steps keep a NodeSelection on the image,
+                  // unlike setNodeMarkup which replaces the node.
+                  // Not undoable: otherwise Ctrl+Z reverts the image to the
+                  // fallback size instead of undoing the user's last action.
+                  view.dispatch(
+                    view.state.tr
+                      .setNodeAttribute(pos, 'width', naturalWidth)
+                      .setNodeAttribute(pos, 'height', naturalHeight)
+                      .setMeta('addToHistory', false)
+                  );
+                }
+              }
+            : undefined
+        }
         onError={({ currentTarget }) => {
           setErrored(true);
           warnOnUnsupportedImage(currentTarget);
