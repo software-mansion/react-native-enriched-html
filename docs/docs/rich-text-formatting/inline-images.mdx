@@ -2,6 +2,7 @@
 sidebar_position: 6
 ---
 
+import { Supported } from '@site/src/components/Compatibility';
 import InteractiveExample from '@site/src/components/InteractiveExample';
 import ImagesEditor from '@site/src/examples/ImagesEditor';
 import ImagesEditorSrc from '!!raw-loader!@site/src/examples/ImagesEditor';
@@ -66,3 +67,35 @@ When rendering content with [`EnrichedText`](/core-functionalities/rendering-ric
 use [**`onImagePress`**](/api-reference/enriched-text#onimagepress) to react when
 the user taps an inline image. The callback receives the image's URI and
 dimensions. No visual feedback is applied on press.
+
+## Image format support
+
+For inline images shared across web, iOS, and Android, we recommend **JPEG, PNG, GIF, or still WebP**.
+
+:::note
+
+The iOS and Android columns cover iOS 17 or later and Android 12 or later.
+Older supported versions, starting at iOS 15.1 and Android 7.0, may display fewer formats.
+
+:::
+
+<div className="compatibility compatibility--wrap">
+
+| Format                                    | Chrome and Firefox (desktop)                    | Safari                                     | iOS 17.0+                                            | Android 12.0+                          |
+| ----------------------------------------- | ----------------------------------------------- | ------------------------------------------ | ---------------------------------------------------- | -------------------------------------- |
+| <Version version="JPEG" />                | <Yes />                                         | <Yes />                                    | <Yes />                                              | <Yes />                                |
+| <Version version="PNG" />                 | <Yes />                                         | <Yes />                                    | <Yes />                                              | <Yes />                                |
+| <Version version="GIF" />                 | <Yes />                                         | <Yes />                                    | <Supported label="Animated" />                       | <Supported label="Animated" />         |
+| <Version version="WebP (still)" />        | <Yes />                                         | <Yes />                                    | <Yes />                                              | <Yes />                                |
+| <Version version="AVIF (8-bit, still)" /> | <Yes />                                         | <Supported label="16.0+ (OS-dependent)" /> | <Yes />                                              | <Yes />                                |
+| <Version version="APNG" />                | <Supported label="Animated" />                  | <Supported label="Animated" />             | <Supported label="Animated, uses fallback timing" /> | <Supported label="Static image" />     |
+| <Version version="HEIC (8-bit, still)" /> | <No />                                          | <Supported label="17.0+" />                | <Yes />                                              | <Supported label="Device-dependent" /> |
+| <Version version="SVG" />                 | <Yes />                                         | <Yes />                                    | <No />                                               | <No />                                 |
+| <Version version="JPEG XL (still)" />     | <Supported label="Chrome 155+, Firefox 158+" /> | <Supported label="17.0+" />                | <Yes />                                              | <No />                                 |
+| <Version version="TIFF (single page)" />  | <No />                                          | <Yes />                                    | <Yes />                                              | <No />                                 |
+| <Version version="BMP (24-bit)" />        | <Yes />                                         | <Yes />                                    | <Yes />                                              | <Yes />                                |
+| <Version version="ICO (PNG entries)" />   | <Yes />                                         | <Yes />                                    | <Yes />                                              | <Yes />                                |
+
+</div>
+
+On iOS, use the Safari column for browsers that use WebKit.
