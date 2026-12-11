@@ -18,6 +18,7 @@ import com.facebook.datasource.DataSource
 import com.facebook.drawee.backends.pipeline.Fresco
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -25,6 +26,7 @@ import kotlin.math.roundToInt
 /** Fresco shares downloads by URI. Spans of the same size also share the initial decode. */
 object EnrichedImageLoader {
   private const val TAG = "EnrichedImageLoader"
+  private const val FETCH_TIMEOUT_MS = 30_000L
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val pipeline by lazy { InlineImagePipeline(Fresco.getImagePipeline()) }
@@ -49,16 +51,17 @@ object EnrichedImageLoader {
   ) {
     val key = "$uri|${targetWidthPx}x$targetHeightPx"
 
-    synchronized(pending) {
-      val waiters = pending[key]
-      if (waiters != null) {
-        waiters.add(callback)
-        return
+    val requestWaiters =
+      synchronized(pending) {
+        val waiters = pending[key]
+        if (waiters != null) {
+          waiters.add(callback)
+          return
+        }
+        mutableListOf(callback).also { pending[key] = it }
       }
-      pending[key] = mutableListOf(callback)
-    }
 
-    fetch(uri) { bytes -> onFetched(key, targetWidthPx, targetHeightPx, bytes) }
+    fetch(uri) { bytes -> onFetched(key, requestWaiters, targetWidthPx, targetHeightPx, bytes) }
   }
 
   private fun fetch(
@@ -71,14 +74,30 @@ object EnrichedImageLoader {
       return
     }
 
-    pipeline
-      .fetch(uri)
-      .subscribe(
-        object : BaseDataSubscriber<CloseableReference<PooledByteBuffer>>() {
-          override fun onNewResultImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
-            if (!dataSource.isFinished) return
+    val source = pipeline.fetch(uri)
+    val completed = AtomicBoolean()
+    val timeout =
+      Runnable {
+        if (!source.isFinished && completed.compareAndSet(false, true)) {
+          source.close()
+          onBytes(null)
+        }
+      }
 
-            val reference = dataSource.result
+    fun claimCompletion(): Boolean {
+      if (!completed.compareAndSet(false, true)) return false
+      mainHandler.removeCallbacks(timeout)
+      return true
+    }
+
+    mainHandler.postDelayed(timeout, FETCH_TIMEOUT_MS)
+    source.subscribe(
+      object : BaseDataSubscriber<CloseableReference<PooledByteBuffer>>() {
+        override fun onNewResultImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
+          if (!dataSource.isFinished || !claimCompletion()) return
+
+          val reference = dataSource.result
+          decodeExecutor.execute {
             val bytes =
               try {
                 reference?.get()?.let { buffer ->
@@ -89,28 +108,35 @@ object EnrichedImageLoader {
               }
             onBytes(bytes)
           }
+        }
 
-          override fun onFailureImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
-            Log.e(TAG, "Failed to load: $uri", dataSource.failureCause)
-            onBytes(null)
-          }
+        override fun onFailureImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
+          if (!claimCompletion()) return
+          Log.e(TAG, "Failed to load: $uri", dataSource.failureCause)
+          onBytes(null)
+        }
 
-          override fun onCancellation(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
-            onBytes(null)
-          }
-        },
-        decodeExecutor,
-      )
+        override fun onCancellation(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
+          if (claimCompletion()) onBytes(null)
+        }
+      },
+      Runnable::run,
+    )
   }
 
   private fun onFetched(
     key: String,
+    requestWaiters: List<(Drawable?) -> Unit>,
     targetWidthPx: Int,
     targetHeightPx: Int,
     bytes: ByteArray?,
   ) {
     val decoded = bytes?.let { decode(it, targetWidthPx, targetHeightPx) }
-    val waiters = synchronized(pending) { pending.remove(key) } ?: return
+    val waiters =
+      synchronized(pending) {
+        if (pending[key] !== requestWaiters) return
+        pending.remove(key)
+      } ?: return
 
     if (bytes == null || decoded == null) {
       runOnMain { waiters.forEach { it(null) } }
