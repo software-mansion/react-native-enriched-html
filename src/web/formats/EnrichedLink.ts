@@ -7,11 +7,82 @@ import {
   nativePosToTiptapPos,
 } from '../nativeMappers/positionMapping';
 import { isLinkBlocked } from './formatRules';
-import { findAutolinkRangesInWord } from '../pmPlugins/AutolinkPlugin/autolinkRegex';
+import { fullyMatchesLinkRegex } from '../pmPlugins/AutolinkPlugin/autolinkRegex';
 
-function isFullLinkMatch(text: string, linkRegex: RegExp | undefined): boolean {
-  const ranges = findAutolinkRangesInWord(text, linkRegex);
-  return ranges.some((r) => r.start === 0 && r.endExclusive === text.length);
+// Inline wrappers whose content counts as part of the link's word.
+const INLINE_TAGS = new Set([
+  'A',
+  'B',
+  'STRONG',
+  'I',
+  'EM',
+  'U',
+  'S',
+  'STRIKE',
+  'DEL',
+  'SPAN',
+  'CODE',
+]);
+
+// Elements that end a paragraph or line.
+const BOUNDARY_TAGS = new Set([
+  'BR',
+  'P',
+  'DIV',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'UL',
+  'OL',
+  'LI',
+  'BLOCKQUOTE',
+  'PRE',
+  'CODEBLOCK',
+]);
+
+type Side = 'before' | 'after';
+
+// The neighbour of `node` on the given side of the link.
+const step = (node: Node, side: Side) =>
+  side === 'before' ? node.previousSibling : node.nextSibling;
+
+// Whether the edge of `node` facing the link touches it: true or false once
+// decided, null when `node` is empty.
+function edgeTouches(node: Node, side: Side): boolean | null {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = node.textContent ?? '';
+    if (!text) return null;
+    return !/\s/.test(side === 'before' ? text.slice(-1) : text[0]!);
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return null;
+  if (BOUNDARY_TAGS.has(node.nodeName)) return false;
+  if (!INLINE_TAGS.has(node.nodeName)) return true;
+
+  let child = side === 'before' ? node.lastChild : node.firstChild;
+  for (; child; child = step(child, side)) {
+    const touches = edgeTouches(child, side);
+    if (touches !== null) return touches;
+  }
+  return null;
+}
+
+// Whether the link touches something other than whitespace, a line break or
+// the paragraph edge on the given side. Images, mentions and unknown elements
+// count as touching.
+function touchesContent(el: Element, side: Side): boolean {
+  let node: Node = el;
+  while (true) {
+    for (let sib = step(node, side); sib; sib = step(sib, side)) {
+      const touches = edgeTouches(sib, side);
+      if (touches !== null) return touches;
+    }
+    const parent = node.parentElement;
+    if (!parent || !INLINE_TAGS.has(parent.nodeName)) return false;
+    node = parent;
+  }
 }
 
 export const EnrichedLink = Link.extend<
@@ -38,6 +109,9 @@ export const EnrichedLink = Link.extend<
       ...this.parent?.(),
       auto: {
         default: false,
+        // HTML doesn't say whether a link was manual or automatic, so we guess
+        // strictly (in sync with iOS and Android): only a whole-word link whose
+        // text equals its fully matching href is automatic.
         parseHTML: (el) => {
           const href = el.getAttribute('href');
           const textContent = el.textContent;
@@ -46,7 +120,11 @@ export const EnrichedLink = Link.extend<
           const linkRegex = this.options.getLinkRegex();
           if (linkRegex === null) return false;
 
-          return isFullLinkMatch(href, linkRegex);
+          return (
+            fullyMatchesLinkRegex(href, linkRegex) &&
+            !touchesContent(el, 'before') &&
+            !touchesContent(el, 'after')
+          );
         },
         renderHTML: () => {
           return {};

@@ -1,43 +1,32 @@
-const FULL_URL_REGEX =
-  /https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b([-a-zA-Z0-9@:%_+.~#?&/=]*)/;
-const WWW_REGEX =
-  /www\.[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b([-a-zA-Z0-9@:%_+.~#?&/=]*)/;
-const BARE_REGEX =
-  /[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b([-a-zA-Z0-9@:%_+.~#?&/=]*)/;
+import defaultLinkRegex from '../../../utils/defaultLinkRegex.json';
 
-const DEFAULT_AUTOLINK_SUBSTRING_PATTERN = `(?:${FULL_URL_REGEX.source})|(?:${WWW_REGEX.source})|(?:${BARE_REGEX.source})`;
+// Shared with iOS and Android, which get generated copies of it
+// (`yarn generate:link-regex`).
+const DEFAULT_LINK_REGEX = new RegExp(
+  defaultLinkRegex.pattern,
+  defaultLinkRegex.caseInsensitive ? 'i' : ''
+);
 
-export type AutolinkRangeInWord = {
-  start: number;
-  endExclusive: number;
-  text: string;
-};
+// Anchored copies of the link regexes, so a match has to cover the whole text.
+const anchoredRegexes = new WeakMap<RegExp, RegExp>();
 
-function asGlobalRegex(re: RegExp): RegExp {
-  return re.global
-    ? re
-    : new RegExp(re.source, `${re.flags.replace(/g/g, '')}g`);
+function anchored(re: RegExp): RegExp {
+  let result = anchoredRegexes.get(re);
+  if (!result) {
+    // `g`/`y` would make `test` stateful and `m` would let `$` stop at a line
+    // break, so drop them.
+    result = new RegExp(`^(?:${re.source})$`, re.flags.replace(/[gmy]/g, ''));
+    anchoredRegexes.set(re, result);
+  }
+  return result;
 }
 
-// URL-like substrings inside a single whitespace-delimited token (`\S+`),
-export function findAutolinkRangesInWord(
-  word: string,
+// Whether the regex can match the whole text. Automatic links are always whole
+// words that fully match the link regex, on every platform.
+export function fullyMatchesLinkRegex(
+  text: string,
   linkRegex: RegExp | undefined
-): readonly AutolinkRangeInWord[] {
-  const re = linkRegex
-    ? asGlobalRegex(linkRegex)
-    : new RegExp(DEFAULT_AUTOLINK_SUBSTRING_PATTERN, 'gi');
-
-  const out: AutolinkRangeInWord[] = [];
-  for (const m of word.matchAll(re)) {
-    const text = m[0] ?? '';
-    if (text.length === 0 || m.index === undefined) continue;
-    const start = m.index;
-    out.push({
-      start,
-      endExclusive: start + text.length,
-      text,
-    });
-  }
-  return out;
+): boolean {
+  if (!text) return false;
+  return anchored(linkRegex ?? DEFAULT_LINK_REGEX).test(text);
 }

@@ -13,6 +13,11 @@
 
 #include "GumboParser.hpp"
 
+// Private attribute carrying a link's type (manual or automatic) through the
+// internal HTML round-trip on prop changes. It is only written and read when
+// preserveLinkTypes is set, so it never appears in HTML we share.
+static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
+
 @implementation HtmlParser
 
 + (BOOL)isBlockTag:(NSString *)tagName {
@@ -477,9 +482,48 @@
   return fixedHtml;
 }
 
+// A link is a whole word when whitespace, a line break or the edge of the
+// text is on both sides.
++ (BOOL)isWholeWordLinkAt:(NSRange)plainTextRange
+                   inText:(NSString *)plainText
+             storageRange:(NSRange)storageRange
+           imageLocations:(NSSet<NSNumber *> *)imageLocations {
+  if ([imageLocations containsObject:@((NSInteger)storageRange.location - 1)] ||
+      [imageLocations containsObject:@((NSInteger)NSMaxRange(storageRange))]) {
+    return NO;
+  }
+
+  NSMutableCharacterSet *boundaries =
+      [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+  // a zero-width space marks the start of an empty paragraph
+  [boundaries addCharactersInString:@"\u200B"];
+
+  if (plainTextRange.location > 0 &&
+      ![boundaries
+          characterIsMember:[plainText
+                                characterAtIndex:plainTextRange.location -
+                                                 1]]) {
+    return NO;
+  }
+  NSUInteger after = NSMaxRange(plainTextRange);
+  if (after < plainText.length &&
+      ![boundaries characterIsMember:[plainText characterAtIndex:after]]) {
+    return NO;
+  }
+  return YES;
+}
+
 + (NSArray *_Nonnull)getTextAndStylesFromHtml:(NSString *_Nonnull)fixedHtml
                                        config:
                                            (EnrichedConfig *_Nullable)config {
+  return [self getTextAndStylesFromHtml:fixedHtml
+                                 config:config
+                      preserveLinkTypes:NO];
+}
+
++ (NSArray *_Nonnull)getTextAndStylesFromHtml:(NSString *_Nonnull)fixedHtml
+                                       config:(EnrichedConfig *_Nullable)config
+                            preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSMutableString *plainText = [[NSMutableString alloc] initWithString:@""];
   NSMutableDictionary *ongoingTags = [[NSMutableDictionary alloc] init];
   NSMutableArray *initiallyProcessedTags = [[NSMutableArray alloc] init];
@@ -723,6 +767,16 @@
   // (which does not contain those placeholders).
   NSInteger secondPassImageCount = 0;
 
+  // Locations of image placeholders in the final text, used to tell whether
+  // an image touches a link.
+  NSMutableSet<NSNumber *> *imageLocations = [[NSMutableSet alloc] init];
+  for (NSArray *arr in initiallyProcessedTags) {
+    if ([(NSString *)arr[0] isEqualToString:@"img"]) {
+      NSRange imageRange = ((NSValue *)arr[1]).rangeValue;
+      [imageLocations addObject:@((NSInteger)imageRange.location)];
+    }
+  }
+
   for (NSArray *arr in initiallyProcessedTags) {
     NSString *tagName = (NSString *)arr[0];
     NSValue *tagRangeValue = (NSValue *)arr[1];
@@ -833,9 +887,27 @@
       LinkData *linkData = [[LinkData alloc] init];
       linkData.url = url;
       linkData.text = text;
-      linkData.isManual = ![text isEqualToString:url] ||
-                          ![LinkStyle matchesLinkRegexWithConfig:url
-                                                          config:config];
+
+      NSString *manualMarker = [NSString
+          stringWithFormat:@"%@=\"manual\"", PreservedLinkTypeAttribute];
+      NSString *autoMarker = [NSString
+          stringWithFormat:@"%@=\"auto\"", PreservedLinkTypeAttribute];
+      if (preserveLinkTypes && [params containsString:manualMarker]) {
+        linkData.isManual = YES;
+      } else if (preserveLinkTypes && [params containsString:autoMarker]) {
+        linkData.isManual = NO;
+      } else {
+        // HTML doesn't say whether a link was manual or automatic, so we
+        // guess.
+        BOOL isAutomatic = [text isEqualToString:url] &&
+                           [LinkStyle fullyMatchesLinkRegexWithConfig:url
+                                                               config:config] &&
+                           [self isWholeWordLinkAt:plainTextRange
+                                            inText:plainText
+                                      storageRange:adjustedRange
+                                    imageLocations:imageLocations];
+        linkData.isManual = !isAutomatic;
+      }
 
       stylePair.styleValue = linkData;
     } else if ([tagName isEqualToString:@"mention"]) {
@@ -932,6 +1004,12 @@
 
 + (NSString *)parseToHtmlFromRange:(NSRange)range
                               host:(id<EnrichedViewHost>)host {
+  return [self parseToHtmlFromRange:range host:host preserveLinkTypes:NO];
+}
+
++ (NSString *)parseToHtmlFromRange:(NSRange)range
+                              host:(id<EnrichedViewHost>)host
+                 preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSInteger offset = range.location;
   NSString *text = [host.textView.textStorage.string substringWithRange:range];
 
@@ -1321,7 +1399,8 @@
         NSString *tagContent = [self tagContentForStyle:style
                                              openingTag:YES
                                                location:currentRange.location
-                                                   host:host];
+                                                   host:host
+                                      preserveLinkTypes:preserveLinkTypes];
         if ([style isEqualToNumber:@([ImageStyle getType])]) {
           [result
               appendString:[NSString stringWithFormat:@"<%@/>", tagContent]];
@@ -1445,6 +1524,18 @@
                       openingTag:(BOOL)openingTag
                         location:(NSInteger)location
                             host:(id<EnrichedViewHost>)host {
+  return [self tagContentForStyle:style
+                       openingTag:openingTag
+                         location:location
+                             host:host
+                preserveLinkTypes:NO];
+}
+
++ (NSString *)tagContentForStyle:(NSNumber *)style
+                      openingTag:(BOOL)openingTag
+                        location:(NSInteger)location
+                            host:(id<EnrichedViewHost>)host
+               preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSString *cssStyleString = [self prepareCssStyleString:location
                                             isOpeningTag:openingTag
                                                     host:host];
@@ -1486,6 +1577,13 @@
         if (data != nullptr && data.url != nullptr) {
           NSString *escapedUrl =
               [NSString stringByEscapingHtmlAttribute:data.url];
+          if (preserveLinkTypes) {
+            return
+                [NSString stringWithFormat:@"a %@=\"%@\" href=\"%@\"",
+                                           PreservedLinkTypeAttribute,
+                                           data.isManual ? @"manual" : @"auto",
+                                           escapedUrl];
+          }
           return [NSString stringWithFormat:@"a href=\"%@\"", escapedUrl];
         }
       }

@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import type { MarkType, Node, Schema } from '@tiptap/pm/model';
+import type { MarkType, Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
 import type { OnLinkDetected } from '../../../types';
@@ -8,12 +8,7 @@ import {
   type LinkEmitterState,
 } from '../../tiptapWatchers/emitLinkDetected';
 import { tiptapPosToNativePos } from '../../nativeMappers/positionMapping';
-import { findAutolinkRangesInWord } from './autolinkRegex';
-
-interface Run {
-  text: string;
-  startPos: number;
-}
+import { fullyMatchesLinkRegex } from './autolinkRegex';
 
 interface DirtyBlock {
   node: Node;
@@ -25,6 +20,8 @@ interface AutolinkPluginOptions {
 }
 
 const WHITESPACE_RE = /\S+/g;
+// Stands in for images and other non-text nodes in a block's text.
+const NON_TEXT_PLACEHOLDER = '\uFFFC';
 
 function removeAutoLinksInRange(
   doc: Node,
@@ -97,37 +94,16 @@ function rangeHasExactAutoLink(
   return hasText && hasExact;
 }
 
-function extractRuns(
-  block: Node,
-  blockStartPos: number,
-  schema: Schema
-): Run[] {
-  const runs: Run[] = [];
-  let current: Run | null = null;
-
-  block.forEach((child, offset) => {
-    const eligibleText =
-      child.isText &&
-      child.text &&
-      !schema.marks.code?.isInSet(child.marks) &&
-      !schema.marks.mention?.isInSet(child.marks);
-
-    if (eligibleText) {
-      if (!current) {
-        current = { text: '', startPos: blockStartPos + 1 + offset };
-      }
-      current.text += child.text;
-      return;
-    }
-
-    if (current) {
-      runs.push(current);
-      current = null;
-    }
+// The block's text, with one character per document position, so an index
+// in it maps to `blockStart + index`.
+function blockText(block: Node): string {
+  let text = '';
+  block.forEach((child) => {
+    text += child.isText
+      ? child.text!
+      : NON_TEXT_PLACEHOLDER.repeat(child.nodeSize);
   });
-
-  if (current) runs.push(current);
-  return runs;
+  return text;
 }
 
 function getDirtyBlocks(
@@ -186,6 +162,10 @@ export const AutolinkPlugin = Extension.create<AutolinkPluginOptions>({
           const { schema, doc, tr } = newState;
           const linkType = schema.marks.link;
           if (!linkType) return null;
+          const blockingMarks = [
+            schema.marks.code,
+            schema.marks.mention,
+          ].filter((mark): mark is MarkType => mark !== undefined);
 
           const dirtyBlocks = getDirtyBlocks(doc, transactions);
           if (dirtyBlocks.length === 0) return null;
@@ -203,27 +183,28 @@ export const AutolinkPlugin = Extension.create<AutolinkPluginOptions>({
               href: string;
             }> = [];
 
-            for (const run of extractRuns(node, pos, schema)) {
-              for (const match of run.text.matchAll(WHITESPACE_RE)) {
-                const word = match[0];
-                const wordStart = run.startPos + match.index!;
-                const wordEnd = wordStart + word.length;
+            for (const match of blockText(node).matchAll(WHITESPACE_RE)) {
+              const word = match[0];
+              if (word.includes(NON_TEXT_PLACEHOLDER)) continue;
+              const wordStart = blockFrom + match.index!;
+              const wordEnd = wordStart + word.length;
 
-                const ranges = findAutolinkRangesInWord(word, state.linkRegex);
-                const fullMatch = ranges.some(
-                  (r) => r.start === 0 && r.endExclusive === word.length
-                );
+              if (!fullyMatchesLinkRegex(word, state.linkRegex)) continue;
+              // words with inline code or a mention in them are never linked
+              if (
+                blockingMarks.some((mark) =>
+                  doc.rangeHasMark(wordStart, wordEnd, mark)
+                )
+              )
+                continue;
+              if (rangeHasManualLink(doc, linkType, wordStart, wordEnd))
+                continue;
 
-                if (!fullMatch) continue;
-                if (rangeHasManualLink(doc, linkType, wordStart, wordEnd))
-                  continue;
-
-                desiredLinks.push({
-                  start: wordStart,
-                  end: wordEnd,
-                  href: word,
-                });
-              }
+              desiredLinks.push({
+                start: wordStart,
+                end: wordEnd,
+                href: word,
+              });
             }
 
             let lastPos = blockFrom;

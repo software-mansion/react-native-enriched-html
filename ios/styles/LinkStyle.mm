@@ -327,9 +327,9 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     return;
   }
 
-  // all conditions are met; try matching the word to a proper regex
+  // all conditions are met; the whole word has to match the link regex
   NSString *regexPassedUrl =
-      [LinkStyle matchesLinkRegexWithConfig:word config:self.host.config]
+      [LinkStyle fullyMatchesLinkRegexWithConfig:word config:self.host.config]
           ? word
           : nullptr;
 
@@ -362,25 +362,16 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
   }
 }
 
-+ (BOOL)matchesLinkRegexWithConfig:(NSString *)url
-                            config:(EnrichedConfig *)config {
-  LinkRegexConfig *linkRegexConfig = [config linkRegexConfig];
-  if (linkRegexConfig == nullptr || linkRegexConfig.isDisabled) {
+// Whether the link regex can match the whole string
++ (BOOL)fullyMatchesLinkRegexWithConfig:(NSString *)url
+                                 config:(EnrichedConfig *)config {
+  NSRegularExpression *regex = [config linkRegex];
+  if (regex == nullptr || url.length == 0) {
     return NO;
   }
-  NSRange range = NSMakeRange(0, url.length);
-  NSRegularExpression *userRegex = [config parsedLinkRegex];
-  if (linkRegexConfig.isDefault || userRegex == nullptr) {
-    return [[self fullRegex] numberOfMatchesInString:url
-                                             options:0
-                                               range:range] > 0 ||
-           [[self wwwRegex] numberOfMatchesInString:url options:0
-                                              range:range] > 0 ||
-           [[self bareRegex] numberOfMatchesInString:url
-                                             options:0
-                                               range:range] > 0;
-  }
-  return [userRegex numberOfMatchesInString:url options:0 range:range] > 0;
+  return [regex firstMatchInString:url
+                           options:0
+                             range:NSMakeRange(0, url.length)] != nullptr;
 }
 
 // handles refreshing manual links
@@ -472,49 +463,6 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
   if (onlyLinks && ![self isSingleLinkIn:wordRange]) {
     [self remove:wordRange withDirtyRange:YES];
   }
-}
-
-+ (NSRegularExpression *)fullRegex {
-  static NSRegularExpression *regex;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    regex =
-        [NSRegularExpression regularExpressionWithPattern:
-                                 @"http(s)?:\\/\\/"
-                                 @"www\\.[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-"
-                                 @"z]{2,6}\\b([-a-zA-Z0-9@:%_\\+.~#?&//=]*)"
-                                                  options:0
-                                                    error:nullptr];
-  });
-  return regex;
-}
-
-+ (NSRegularExpression *)wwwRegex {
-  static NSRegularExpression *regex;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    regex =
-        [NSRegularExpression regularExpressionWithPattern:
-                                 @"www\\.[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-"
-                                 @"z]{2,6}\\b([-a-zA-Z0-9@:%_\\+.~#?&//=]*)"
-                                                  options:0
-                                                    error:nullptr];
-  });
-  return regex;
-}
-
-+ (NSRegularExpression *)bareRegex {
-  static NSRegularExpression *regex;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    regex =
-        [NSRegularExpression regularExpressionWithPattern:
-                                 @"[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-z]{2,"
-                                 @"6}\\b([-a-zA-Z0-9@:%_\\+.~#?&//=]*)"
-                                                  options:0
-                                                    error:nullptr];
-  });
-  return regex;
 }
 
 @end

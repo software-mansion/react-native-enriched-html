@@ -1,4 +1,5 @@
 #import "config/EnrichedConfig.h"
+#import "config/DefaultLinkRegex.generated.h"
 #import <React/RCTFont.h>
 
 @implementation EnrichedConfig {
@@ -57,7 +58,7 @@
 
   // input only
   LinkRegexConfig *_linkRegexConfig;
-  NSRegularExpression *_parsedLinkRegex;
+  NSRegularExpression *_linkRegex;
 
   // text only
   UIColor *_linkPressColor;
@@ -128,7 +129,7 @@
 
   // input only
   copy->_linkRegexConfig = [_linkRegexConfig copy];
-  copy->_parsedLinkRegex = [_parsedLinkRegex copy];
+  copy->_linkRegex = [_linkRegex copy];
 
   // text only
   copy->_linkPressColor = [_linkPressColor copy];
@@ -670,37 +671,61 @@
   return _linkRegexConfig;
 }
 
+// Link regexes are only used to check whether a whole word is a link, so they
+// are anchored to match the whole string.
+static NSRegularExpression *
+anchoredLinkRegex(NSString *pattern, NSRegularExpressionOptions options,
+                  NSError **error) {
+  return [NSRegularExpression
+      regularExpressionWithPattern:[NSString stringWithFormat:@"\\A(?:%@)\\z",
+                                                              pattern]
+                           options:options
+                             error:error];
+}
+
+static NSRegularExpression *defaultLinkRegex(void) {
+  static NSRegularExpression *regex;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    regex = anchoredLinkRegex(DefaultLinkRegexPattern,
+                              DefaultLinkRegexCaseInsensitive
+                                  ? NSRegularExpressionCaseInsensitive
+                                  : 0,
+                              nullptr);
+  });
+  return regex;
+}
+
 - (void)setLinkRegexConfig:(LinkRegexConfig *)newValue {
   _linkRegexConfig = newValue;
 
-  // try initializing the native regular expression if it applies
-  if (_linkRegexConfig.isDefault || _linkRegexConfig.isDisabled) {
-    _parsedLinkRegex = nullptr;
+  if (newValue == nullptr || newValue.isDisabled) {
+    _linkRegex = nullptr;
+    return;
+  }
+  if (newValue.isDefault) {
+    _linkRegex = defaultLinkRegex();
     return;
   }
 
   NSError *regexInitError;
   NSRegularExpressionOptions options =
-      (_linkRegexConfig.caseInsensitive ? NSRegularExpressionCaseInsensitive
-                                        : 0) |
-      (_linkRegexConfig.dotAll ? NSRegularExpressionDotMatchesLineSeparators
-                               : 0);
+      (newValue.caseInsensitive ? NSRegularExpressionCaseInsensitive : 0) |
+      (newValue.dotAll ? NSRegularExpressionDotMatchesLineSeparators : 0);
   NSRegularExpression *userRegex =
-      [NSRegularExpression regularExpressionWithPattern:_linkRegexConfig.pattern
-                                                options:options
-                                                  error:&regexInitError];
+      anchoredLinkRegex(newValue.pattern, options, &regexInitError);
 
   if (regexInitError) {
     RCTLogWarn(@"[EnrichedTextInput]: Couldn't parse the user-defined link "
                @"regex, falling back to a default regex.");
-    _parsedLinkRegex = nullptr;
+    _linkRegex = defaultLinkRegex();
   } else {
-    _parsedLinkRegex = userRegex;
+    _linkRegex = userRegex;
   }
 }
 
-- (NSRegularExpression *)parsedLinkRegex {
-  return _parsedLinkRegex;
+- (NSRegularExpression *)linkRegex {
+  return _linkRegex;
 }
 
 // MARK: - Text only props
