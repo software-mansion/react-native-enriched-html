@@ -51,7 +51,7 @@
     "typecheck": "yarn typecheck:lib && yarn typecheck:example && yarn typecheck:example-web && yarn typecheck:playwright",
     "typecheck:lib": "tsc -p tsconfig.build.json",
     "typecheck:example": "tsc -p apps/example/tsconfig.json",
-    "typecheck:example-web": "tsc -p apps/example-web/tsconfig.app.json",
+    "typecheck:example-web": "tsc -b apps/example-web",
     "typecheck:docs": "cd docs && yarn typecheck",
     "typecheck:playwright": "tsc -p .playwright/tsconfig.json",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
