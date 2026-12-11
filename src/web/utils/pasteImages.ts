@@ -9,6 +9,7 @@ import type { OnPasteImagesEvent } from '../../types';
 import { adaptWebToNativeEvent } from '../nativeMappers/adaptWebToNativeEvent';
 import { isImageBlocked } from '../formats/formatRules';
 import { readImageDimensionsFromBlob } from './pastedImageDimensions';
+import { warnOnUnsupportedImageFile } from './warnOnUnsupportedImage';
 
 const isImageLikeClipboardFile = (file: File, reportedMime: string) =>
   reportedMime.startsWith('image/') || file.type.startsWith('image/');
@@ -50,6 +51,9 @@ export async function buildPasteImagesPayload(
     files.map(async (file) => {
       const uri = URL.createObjectURL(file);
       const { width, height } = await readImageDimensionsFromBlob(file, uri);
+      if (width === 0 || height === 0) {
+        warnOnUnsupportedImageFile(file, uri);
+      }
       return {
         uri,
         type: file.type || 'image/png',
