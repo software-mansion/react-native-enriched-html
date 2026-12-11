@@ -25,7 +25,6 @@
     "@react-native/jest-preset": "0.88.0",
     "@react-native/metro-config": "0.88.0",
     "@react-native/typescript-config": "0.88.0",
-    "@types/react": "^19.3.0",
     "react-native-builder-bob": "^0.40.18",
     "react-native-monorepo-config": "0.3.3"
   },

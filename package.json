@@ -129,7 +129,7 @@
     "@release-it/conventional-changelog": "^9.0.2",
     "@types/jest": "^29.5.5",
     "@types/node": "^22.20.2",
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.0",
     "@types/react-dom": "^19.2.0",
     "clang-format-node": "^4.0.3",
     "commitlint": "^19.6.1",

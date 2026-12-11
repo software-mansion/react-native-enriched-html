@@ -3834,15 +3834,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:^19.2.0":
-  version: 19.2.17
-  resolution: "@types/react@npm:19.2.17"
-  dependencies:
-    csstype: "npm:^3.2.2"
-  checksum: 10c0/bc2c4af96b3e480604424de70d5ebda90c5f4b485df471858c0bc2d7d70364b606ec3c4d8579f94f01aa0c6c0591f56bcf14cba5689f5eea4b74250ccdc3a232
-  languageName: node
-  linkType: hard
-
 "@types/react@npm:^19.3.0":
   version: 19.3.0
   resolution: "@types/react@npm:19.3.0"
@@ -11451,7 +11442,6 @@ __metadata:
     "@react-native/jest-preset": "npm:0.88.0"
     "@react-native/metro-config": "npm:0.88.0"
     "@react-native/typescript-config": "npm:0.88.0"
-    "@types/react": "npm:^19.3.0"
     react: "npm:19.3.0"
     react-native: "npm:0.88.0"
     react-native-builder-bob: "npm:^0.40.18"
@@ -11495,7 +11485,7 @@ __metadata:
     "@tiptap/react": "npm:3.31.3"
     "@types/jest": "npm:^29.5.5"
     "@types/node": "npm:^22.20.2"
-    "@types/react": "npm:^19.2.0"
+    "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.2.0"
     clang-format-node: "npm:^4.0.3"
     commitlint: "npm:^19.6.1"
@@ -11526,8 +11516,6 @@ __metadata:
   resolution: "react-native-enriched-web-example@workspace:apps/example-web"
   dependencies:
     "@types/node": "npm:^24.10.1"
-    "@types/react": "npm:^19.2.0"
-    "@types/react-dom": "npm:^19.2.0"
     "@vitejs/plugin-react": "npm:^5.1.1"
     globals: "npm:^16.5.0"
     react: "npm:19.3.0"

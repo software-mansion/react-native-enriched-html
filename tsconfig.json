@@ -5,9 +5,7 @@
     "rootDir": ".",
     "types": ["jest"],
     "paths": {
-      "react-native-enriched-html": ["./src/index.native"],
-      "react": ["./node_modules/@types/react"],
-      "react/*": ["./node_modules/@types/react/*"],
-    },
-  },
+      "react-native-enriched-html": ["./src/index.native"]
+    }
+  }
 }
