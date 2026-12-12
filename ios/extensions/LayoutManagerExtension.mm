@@ -119,7 +119,6 @@ static void const *kInputKey = &kInputKey;
                            belowAscender = MAX(belowAscender,
                                                font.lineHeight - font.ascender);
                          }];
-    CGFloat textHeight = ascender + belowAscender;
     [bgColor setFill];
 
     NSMutableArray<NSValue *> *lineRects = [[NSMutableArray alloc] init];
@@ -154,6 +153,23 @@ static void const *kInputKey = &kInputKey;
                                      CGRect lineRect = [self
                                          boundingRectForGlyphRange:lineRange
                                                    inTextContainer:container];
+                                     // place the background around the
+                                     // line's baseline, as taller content on
+                                     // the line can add space both above and
+                                     // below the mention; limit it to the
+                                     // line so that it doesn't overlap others
+                                     CGFloat baseline =
+                                         rect.origin.y +
+                                         [self locationForGlyphAtIndex:
+                                                   lineRange.location]
+                                             .y;
+                                     CGFloat top = MAX(baseline - ascender,
+                                                       CGRectGetMinY(lineRect));
+                                     CGFloat bottom =
+                                         MIN(baseline + belowAscender,
+                                             CGRectGetMaxY(lineRect));
+                                     lineRect.origin.y = top;
+                                     lineRect.size.height = bottom - top;
                                      [lineRects
                                          addObject:[NSValue valueWithCGRect:
                                                                 lineRect]];
@@ -163,8 +179,7 @@ static void const *kInputKey = &kInputKey;
     // only the mention's start and end get rounded, so a wrapped mention
     // still has 4 rounded corners in total
     for (NSUInteger i = 0; i < lineRects.count; i++) {
-      CGRect bgRect = [self getTextAlignedUsedRect:[lineRects[i] CGRectValue]
-                                            height:textHeight];
+      CGRect bgRect = [lineRects[i] CGRectValue];
       bgRect.origin.x += origin.x;
       bgRect.origin.y += origin.y;
 
@@ -538,15 +553,10 @@ static void const *kInputKey = &kInputKey;
 // and text stays at the bottom. This strips that padding so markers align with
 // the text, not the full line box.
 - (CGRect)getTextAlignedUsedRect:(CGRect)usedRect font:(UIFont *)font {
-  return [self getTextAlignedUsedRect:usedRect
-                               height:font ? font.lineHeight : 0];
-}
-
-- (CGRect)getTextAlignedUsedRect:(CGRect)usedRect height:(CGFloat)height {
-  if (height > 0 && usedRect.size.height > height) {
-    CGFloat extraSpace = usedRect.size.height - height;
+  if (font && usedRect.size.height > font.lineHeight) {
+    CGFloat extraSpace = usedRect.size.height - font.lineHeight;
     usedRect.origin.y += extraSpace;
-    usedRect.size.height = height;
+    usedRect.size.height = font.lineHeight;
   }
   return usedRect;
 }
