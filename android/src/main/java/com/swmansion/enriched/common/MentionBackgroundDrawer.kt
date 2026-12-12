@@ -151,9 +151,20 @@ object MentionBackgroundDrawer {
     start: Int,
     end: Int,
   ): Paint.FontMetrics {
-    // Apply the spans covering the mention, so that e.g. heading font sizes are respected.
-    val textPaint = TextPaint(layout.paint)
-    text.getSpans(start, end, MetricAffectingSpan::class.java).forEach { it.updateMeasureState(textPaint) }
-    return textPaint.fontMetrics
+    // Parts of a mention can use different fonts (e.g. a custom font size on part of it).
+    // We measure each run separately and keep the lowest ascent and the highest descent.
+    // This way the drawn mention background properly covers different fonts within it.
+    val metrics = Paint.FontMetrics()
+    val textPaint = TextPaint()
+    var runStart = start
+    while (runStart < end) {
+      val runEnd = text.nextSpanTransition(runStart, end, MetricAffectingSpan::class.java)
+      textPaint.set(layout.paint)
+      text.getSpans(runStart, runEnd, MetricAffectingSpan::class.java).forEach { it.updateMeasureState(textPaint) }
+      metrics.ascent = minOf(metrics.ascent, textPaint.ascent())
+      metrics.descent = maxOf(metrics.descent, textPaint.descent())
+      runStart = runEnd
+    }
+    return metrics
   }
 }
