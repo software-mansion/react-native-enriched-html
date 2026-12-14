@@ -1,0 +1,20 @@
+appId: swmansion.enriched.example
+---
+# Regression test: a plain-text word that matches the link regex becomes an
+# automatic link when the value is set from HTML, without editing it first.
+- launchApp
+
+- tapOn:
+    id: 'toggle-screen-button'
+
+- runFlow:
+    file: '../subflows/set_editor_value.yaml'
+    env:
+      VALUE: '<html><p>some text swmansion.com some text</p></html>'
+
+- tapOn:
+    id: 'toggle-html-button'
+
+- assertVisible:
+    id: 'html-output'
+    text: '.*some text <a href="swmansion.com">swmansion.com</a> some text.*'

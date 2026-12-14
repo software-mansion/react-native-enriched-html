@@ -548,6 +548,13 @@ class EnrichedTextInputView :
       setText(newText)
       applyLineSpacing()
 
+      // The text watcher skips link detection during a transaction, so detect
+      // automatic links in the new value here.
+      val spannable = text as? Spannable
+      if (shouldParseHtml && spannable != null) {
+        parametrizedStyles?.detectLinksInRange(spannable, 0, spannable.length)
+      }
+
       observeAsyncImages()
 
       // Scroll to the last line of text
