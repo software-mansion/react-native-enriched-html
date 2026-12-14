@@ -19,7 +19,9 @@ import androidx.core.graphics.withSave
 import com.swmansion.enriched.common.AsyncDrawable
 import com.swmansion.enriched.common.ForceRedrawSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
+import com.swmansion.enriched.common.warnOnUnsupportedImage
 import java.io.File
+import java.io.IOException
 
 open class EnrichedImageSpan :
   ImageSpan,
@@ -166,9 +168,14 @@ open class EnrichedImageSpan :
         cleanPath = cleanPath.substring(7)
       }
 
+      val file = File(cleanPath)
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
         return try {
-          val bitmap = BitmapFactory.decodeFile(cleanPath) ?: return null
+          val bitmap = BitmapFactory.decodeFile(cleanPath)
+          if (bitmap == null) {
+            warnOnUnsupportedImage(file)
+            return null
+          }
           val drawable = bitmap.toDrawable(Resources.getSystem())
           drawable.setBounds(0, 0, bitmap.width, bitmap.height)
           return drawable
@@ -179,7 +186,6 @@ open class EnrichedImageSpan :
       }
 
       return try {
-        val file = File(cleanPath)
         val source = ImageDecoder.createSource(file)
 
         val density = Resources.getSystem().displayMetrics.density
@@ -199,6 +205,9 @@ open class EnrichedImageSpan :
         drawable
       } catch (e: Exception) {
         Log.e("EnrichedImageSpan", "Failed to load image: $cleanPath", e)
+        if (e is IOException) {
+          warnOnUnsupportedImage(file)
+        }
         null
       }
     }

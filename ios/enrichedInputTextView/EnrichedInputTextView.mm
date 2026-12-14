@@ -1,10 +1,12 @@
 #import "EnrichedInputTextView.h"
 #import "EnrichedTextInputView.h"
+#import "extensions/ImageExtension.h"
 #import "extensions/StringExtension.h"
 #import "htmlParser/HtmlParser.h"
 #import "utils/AlignmentUtils.h"
 #import "utils/TextInsertionUtils.h"
 #import "utils/TextListsUtils.h"
+#import <React/RCTLog.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 @implementation EnrichedInputTextView {
@@ -135,8 +137,8 @@
   NSMutableArray<NSDictionary *> *foundImages = [NSMutableArray new];
 
   for (NSDictionary<NSString *, id> *item in pasteboard.items) {
-    NSData *imageData = nil;
     BOOL added = NO;
+    NSString *unsupportedFormat = nil;
     NSString *ext = nil;
     NSString *mimeType = nil;
 
@@ -146,6 +148,7 @@
       }
 
       NSString *type = item.allKeys[j];
+      NSData *imageData = nil;
       if ([type isEqual:UTTypeJPEG.identifier] ||
           [type isEqual:UTTypePNG.identifier] ||
           [type isEqual:UTTypeHEIC.identifier] ||
@@ -163,6 +166,18 @@
         imageData = [pasteboard dataForPasteboardType:type];
       }
       if (!imageData) {
+        id value = item[type];
+        if (unsupportedFormat == nil && [value isKindOfClass:[NSData class]] &&
+            [self detectImageFormat:type] == nil) {
+          UTType *clipboardType = [UTType typeWithIdentifier:type];
+          if ([clipboardType conformsToType:UTTypeImage]) {
+            NSString *format = EnrichedImageFormatFromData((NSData *)value);
+            if ([format isEqualToString:clipboardType.preferredMIMEType]) {
+              // File paste accepts fewer formats than the image renderer.
+              unsupportedFormat = format;
+            }
+          }
+        }
         continue;
       }
 
@@ -187,7 +202,14 @@
             @"height" : @(imageInfo.size.height)
           }];
         }
+      } else if (unsupportedFormat == nil) {
+        unsupportedFormat = EnrichedUnsupportedImageFormat(imageData);
       }
+    }
+    if (!added && unsupportedFormat != nil) {
+      RCTLogWarn(
+          @"[EnrichedHTML] Unsupported inline image format (%@) on iOS paste.",
+          unsupportedFormat);
     }
   }
 
