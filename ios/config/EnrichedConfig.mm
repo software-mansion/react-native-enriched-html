@@ -81,6 +81,10 @@
   copy->_primaryFontFamily = [_primaryFontFamily copy];
   copy->_primaryFont = [_primaryFont copy];
   copy->_monospacedFont = [_monospacedFont copy];
+  copy->_orderedListMarkerFont = [_orderedListMarkerFont copy];
+  copy->_primaryFontNeedsRecreation = _primaryFontNeedsRecreation;
+  copy->_monospacedFontNeedsRecreation = _monospacedFontNeedsRecreation;
+  copy->_olMarkerFontNeedsRecreation = _olMarkerFontNeedsRecreation;
   copy->_allowFontScaling = _allowFontScaling;
   copy->_mentionIndicators = [_mentionIndicators copy];
   copy->_h1FontSize = _h1FontSize;
@@ -105,7 +109,6 @@
   copy->_orderedListMarginLeft = _orderedListMarginLeft;
   copy->_orderedListMarkerFontWeight = [_orderedListMarkerFontWeight copy];
   copy->_orderedListMarkerColor = [_orderedListMarkerColor copy];
-  copy->_orderedListMarkerFont = [_orderedListMarkerFont copy];
   copy->_unorderedListBulletColor = [_unorderedListBulletColor copy];
   copy->_unorderedListBulletSize = _unorderedListBulletSize;
   copy->_unorderedListGapWidth = _unorderedListGapWidth;
@@ -175,6 +178,7 @@
   _primaryFontWeight = newValue;
   _primaryFontNeedsRecreation = YES;
   _monospacedFontNeedsRecreation = YES;
+  _olMarkerFontNeedsRecreation = YES;
 }
 
 - (NSString *)primaryFontFamily {
@@ -184,6 +188,8 @@
 - (void)setPrimaryFontFamily:(NSString *)newValue {
   _primaryFontFamily = newValue;
   _primaryFontNeedsRecreation = YES;
+  // the monospaced font takes its weight from the resolved primary font
+  _monospacedFontNeedsRecreation = YES;
   _olMarkerFontNeedsRecreation = YES;
 }
 
@@ -216,7 +222,7 @@
     _monospacedFontNeedsRecreation = NO;
     _monospacedFont = [UIFont
         monospacedSystemFontOfSize:[[self scaledPrimaryFontSize] floatValue]
-                            weight:[[self primaryFontWeight] floatValue]];
+                            weight:RCTGetFontWeight([self primaryFont])];
   }
   return _monospacedFont;
 }
@@ -351,7 +357,7 @@
 }
 
 - (UIColor *)blockquoteColor {
-  return _blockquoteColor;
+  return _blockquoteColor != nullptr ? _blockquoteColor : [self primaryColor];
 }
 
 - (void)setBlockquoteColor:(UIColor *)newValue {
@@ -391,7 +397,8 @@
 }
 
 - (NSString *)orderedListMarkerFontWeight {
-  return _orderedListMarkerFontWeight;
+  return _orderedListMarkerFontWeight != nullptr ? _orderedListMarkerFontWeight
+                                                 : [self primaryFontWeight];
 }
 
 - (void)setOrderedListMarkerFontWeight:(NSString *)newValue {
@@ -400,7 +407,8 @@
 }
 
 - (UIColor *)orderedListMarkerColor {
-  return _orderedListMarkerColor;
+  return _orderedListMarkerColor != nullptr ? _orderedListMarkerColor
+                                            : [self primaryColor];
 }
 
 - (void)setOrderedListMarkerColor:(UIColor *)newValue {
@@ -667,6 +675,7 @@
 
   // try initializing the native regular expression if it applies
   if (_linkRegexConfig.isDefault || _linkRegexConfig.isDisabled) {
+    _parsedLinkRegex = nullptr;
     return;
   }
 

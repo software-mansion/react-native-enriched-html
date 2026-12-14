@@ -70,7 +70,9 @@ wait_for_boot() {
 }
 
 disable_keyboard_features() {
-  adb -s "$SERIAL" shell pm disable-user --user 0 com.google.android.inputmethod.latin > /dev/null
+  for pkg in $(adb -s "$SERIAL" shell ime list -a -s | tr -d '\r' | cut -d/ -f1 | sort -u); do
+    adb -s "$SERIAL" shell pm disable-user --user 0 "$pkg" > /dev/null
+  done
   adb -s "$SERIAL" shell settings put secure spell_checker_enabled 0
 }
 

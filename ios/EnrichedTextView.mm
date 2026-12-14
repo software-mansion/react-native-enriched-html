@@ -121,12 +121,12 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
       *std::static_pointer_cast<EnrichedTextViewProps const>(_props);
   const auto &newViewProps =
       *std::static_pointer_cast<EnrichedTextViewProps const>(props);
-  BOOL isFirstMount = NO;
   BOOL stylePropChanged = NO;
   BOOL textChanged = NO;
 
   if (config == nullptr) {
-    isFirstMount = YES;
+    // always run the initial style setup on the first mount
+    stylePropChanged = YES;
     config = [[EnrichedConfig alloc] init];
   }
 
@@ -340,14 +340,13 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     stylePropChanged = YES;
   }
   if (newViewProps.htmlStyle.blockquote.color !=
-          oldViewProps.htmlStyle.blockquote.color ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.blockquote.color) {
     if (isColorMeaningful(newViewProps.htmlStyle.blockquote.color)) {
       [newConfig
           setBlockquoteColor:RCTUIColorFromSharedColor(
                                  newViewProps.htmlStyle.blockquote.color)];
     } else {
-      [newConfig setBlockquoteColor:[newConfig primaryColor]];
+      [newConfig setBlockquoteColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -408,27 +407,25 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     stylePropChanged = YES;
   }
   if (newViewProps.htmlStyle.ol.markerFontWeight !=
-          oldViewProps.htmlStyle.ol.markerFontWeight ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerFontWeight) {
     if (!newViewProps.htmlStyle.ol.markerFontWeight.empty()) {
       [newConfig
           setOrderedListMarkerFontWeight:
               [NSString
                   fromCppString:newViewProps.htmlStyle.ol.markerFontWeight]];
     } else {
-      [newConfig setOrderedListMarkerFontWeight:[newConfig primaryFontWeight]];
+      [newConfig setOrderedListMarkerFontWeight:nullptr];
     }
     stylePropChanged = YES;
   }
   if (newViewProps.htmlStyle.ol.markerColor !=
-          oldViewProps.htmlStyle.ol.markerColor ||
-      isFirstMount) {
+      oldViewProps.htmlStyle.ol.markerColor) {
     if (isColorMeaningful(newViewProps.htmlStyle.ol.markerColor)) {
       [newConfig
           setOrderedListMarkerColor:RCTUIColorFromSharedColor(
                                         newViewProps.htmlStyle.ol.markerColor)];
     } else {
-      [newConfig setOrderedListMarkerColor:[newConfig primaryColor]];
+      [newConfig setOrderedListMarkerColor:nullptr];
     }
     stylePropChanged = YES;
   }
@@ -546,34 +543,36 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   }
 
   // text prop
-  if (newViewProps.text != oldViewProps.text || isFirstMount) {
+  if (newViewProps.text != oldViewProps.text) {
     textChanged = YES;
     _content = [NSString fromCppString:newViewProps.text];
   }
 
+  // the native props below are compared against the text view's actual state
+
   // ellipsizeMode
-  if (newViewProps.ellipsizeMode != oldViewProps.ellipsizeMode ||
-      isFirstMount) {
-    NSString *mode = [NSString fromCppString:newViewProps.ellipsizeMode];
-    if ([mode isEqualToString:@"head"]) {
-      textView.textContainer.lineBreakMode = NSLineBreakByTruncatingHead;
-    } else if ([mode isEqualToString:@"middle"]) {
-      textView.textContainer.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    } else if ([mode isEqualToString:@"clip"]) {
-      textView.textContainer.lineBreakMode = NSLineBreakByClipping;
-    } else {
-      textView.textContainer.lineBreakMode = NSLineBreakByTruncatingTail;
-    }
+  NSString *mode = [NSString fromCppString:newViewProps.ellipsizeMode];
+  NSLineBreakMode lineBreakMode = NSLineBreakByTruncatingTail;
+  if ([mode isEqualToString:@"head"]) {
+    lineBreakMode = NSLineBreakByTruncatingHead;
+  } else if ([mode isEqualToString:@"middle"]) {
+    lineBreakMode = NSLineBreakByTruncatingMiddle;
+  } else if ([mode isEqualToString:@"clip"]) {
+    lineBreakMode = NSLineBreakByClipping;
+  }
+  if (textView.textContainer.lineBreakMode != lineBreakMode) {
+    textView.textContainer.lineBreakMode = lineBreakMode;
   }
 
   // numberOfLines
-  if (newViewProps.numberOfLines != oldViewProps.numberOfLines ||
-      isFirstMount) {
-    textView.textContainer.maximumNumberOfLines = newViewProps.numberOfLines;
+  NSUInteger maximumNumberOfLines =
+      (NSUInteger)MAX(newViewProps.numberOfLines, 0);
+  if (textView.textContainer.maximumNumberOfLines != maximumNumberOfLines) {
+    textView.textContainer.maximumNumberOfLines = maximumNumberOfLines;
   }
 
   // selectable
-  if (newViewProps.selectable != oldViewProps.selectable || isFirstMount) {
+  if (textView.selectable != newViewProps.selectable) {
     textView.selectable = newViewProps.selectable;
   }
 
