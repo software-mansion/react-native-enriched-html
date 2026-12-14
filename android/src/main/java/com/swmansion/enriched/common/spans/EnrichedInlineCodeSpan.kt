@@ -13,7 +13,6 @@ open class EnrichedInlineCodeSpan(
   override fun updateDrawState(textPaint: TextPaint) {
     applyMonospace(textPaint)
     textPaint.color = enrichedStyle.inlineCodeColor
-    textPaint.bgColor = enrichedStyle.inlineCodeBackgroundColor
   }
 
   override fun updateMeasureState(textPaint: TextPaint) {
