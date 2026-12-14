@@ -975,6 +975,7 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
   BOOL inCheckboxList = NO;
   unichar lastCharacter = 0;
   CustomStyleData *lastCustomStyleData = nil;
+  LinkData *lastLinkData = nil;
 
   for (int i = 0; i < text.length; i++) {
     NSRange currentRange = NSMakeRange(offset + i, 1);
@@ -1124,6 +1125,7 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
       // clear the previous styles
       previousActiveStyles = [[NSSet<NSNumber *> alloc] init];
       lastCustomStyleData = nil;
+      lastLinkData = nil;
 
       // next character opens new paragraph
       newLine = YES;
@@ -1285,33 +1287,49 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
         }
       }
 
-      // Force close+reopen if CustomStyle is continuously active but its data
-      // changed, so adjacent runs with different styles produce separate <span>
-      // tags instead of being merged into one.
+      // Force close+reopen of a style that stays active but whose data
+      // changed, so adjacent runs produce separate tags instead of being merged
+      // into one.
+      BOOL (^isContinuouslyActive)(NSNumber *) = ^BOOL(NSNumber *type) {
+        return ![endedStyles member:type] &&
+               [currentActiveStyles member:type] &&
+               [previousActiveStyles member:type];
+      };
+      void (^reopenStyle)(NSNumber *) = ^(NSNumber *type) {
+        [fixedEndedStyles addObject:type];
+        [stylesToBeReAdded addObject:type];
+
+        // Inner styles (e.g. bold) must also close before the tag ends and
+        // reopen inside the new one, otherwise tags cross boundaries.
+        for (NSNumber *activeStyle in currentActiveStyles) {
+          if ([activeStyle isEqualToNumber:type] ||
+              [activeStyle isEqualToNumber:@([ImageStyle getType])]) {
+            continue;
+          }
+          if ([activeStyle integerValue] > [type integerValue]) {
+            [fixedEndedStyles addObject:activeStyle];
+            [stylesToBeReAdded addObject:activeStyle];
+          }
+        }
+      };
+
       NSNumber *customType = @([CustomStyle getType]);
-      if (![endedStyles member:customType] &&
-          [currentActiveStyles member:customType] &&
-          [previousActiveStyles member:customType]) {
+      if (isContinuouslyActive(customType)) {
         CustomStyle *customStyleObj =
             (CustomStyle *)host.stylesDict[customType];
         CustomStyleData *currentData =
             [customStyleObj getStoredCustomStyleDataAt:currentRange.location];
         if (![currentData isEqual:lastCustomStyleData]) {
-          [fixedEndedStyles addObject:customType];
-          [stylesToBeReAdded addObject:customType];
+          reopenStyle(customType);
+        }
+      }
 
-          // Inner styles (e.g. bold) must also close before the span ends and
-          // reopen inside the new span, otherwise tags cross span boundaries.
-          for (NSNumber *activeStyle in currentActiveStyles) {
-            if ([activeStyle isEqualToNumber:customType] ||
-                [activeStyle isEqualToNumber:@([ImageStyle getType])]) {
-              continue;
-            }
-            if ([activeStyle integerValue] > [customType integerValue]) {
-              [fixedEndedStyles addObject:activeStyle];
-              [stylesToBeReAdded addObject:activeStyle];
-            }
-          }
+      NSNumber *linkType = @([LinkStyle getType]);
+      if (isContinuouslyActive(linkType)) {
+        LinkData *currentLinkData = [(LinkStyle *)host.stylesDict[linkType]
+            getLinkDataAt:currentRange.location];
+        if (![currentLinkData isEqual:lastLinkData]) {
+          reopenStyle(linkType);
         }
       }
 
@@ -1365,6 +1383,11 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
       lastCustomStyleData =
           [(CustomStyle *)host.stylesDict[@([CustomStyle getType])]
               getStoredCustomStyleDataAt:currentRange.location];
+      // and LinkData for the same check on links
+      lastLinkData = [currentActiveStyles containsObject:@([LinkStyle getType])]
+                         ? [(LinkStyle *)host.stylesDict[@([LinkStyle getType])]
+                               getLinkDataAt:currentRange.location]
+                         : nil;
 
       // save current styles for next character's checks
       previousActiveStyles = currentActiveStyles;
