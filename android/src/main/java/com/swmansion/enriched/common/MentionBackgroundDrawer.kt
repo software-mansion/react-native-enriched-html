@@ -12,6 +12,7 @@ import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
 import com.swmansion.enriched.common.spans.EnrichedMentionSpan
+import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 
 // Inline backgrounds are drawn by the view instead of the spans, because spans only get whole-line
 // bounds: they cannot limit the background to the text's font height when tall content (e.g. an
@@ -60,9 +61,6 @@ object MentionBackgroundDrawer {
     layout: Layout,
     text: Spanned,
     style: EnrichedStyle,
-    backgroundColorFor: (EnrichedMentionSpan, MentionStyle) -> Int = { _, mentionStyle ->
-      mentionStyle.backgroundColor
-    }, // lambda to handle press state bg color for enrichedText
   ) {
     if (!canvas.getClipBounds(clipBounds)) return
 
@@ -83,11 +81,24 @@ object MentionBackgroundDrawer {
         text,
         start,
         end,
-        backgroundColorFor(span, mentionStyle),
+        mentionBackgroundColor(span, mentionStyle),
         mentionStyle.borderRadius,
         firstVisibleLine,
         lastVisibleLine,
       )
+    }
+  }
+
+  // Only EnrichedText's mentions can be pressed, the input's mention spans are not clickable.
+  private fun mentionBackgroundColor(
+    span: EnrichedMentionSpan,
+    mentionStyle: MentionStyle,
+  ): Int {
+    val isPressed = (span as? EnrichedTextClickableSpan)?.isPressed == true
+    return if (isPressed && mentionStyle.pressBackgroundColor != null) {
+      mentionStyle.pressBackgroundColor
+    } else {
+      mentionStyle.backgroundColor
     }
   }
 
