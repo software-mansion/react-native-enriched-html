@@ -103,14 +103,7 @@ class EnrichedTextView : AppCompatTextView {
       canvas.save()
       MentionBackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
       canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-      MentionBackgroundDrawer.draw(canvas, currentLayout, spanned, style) { span, mentionStyle ->
-        val isPressed = (span as? EnrichedTextClickableSpan)?.isPressed == true
-        if (isPressed && mentionStyle.pressBackgroundColor != null) {
-          mentionStyle.pressBackgroundColor
-        } else {
-          mentionStyle.backgroundColor
-        }
-      }
+      MentionBackgroundDrawer.draw(canvas, currentLayout, spanned, style)
       canvas.restore()
     }
 
