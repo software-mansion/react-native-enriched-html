@@ -26,7 +26,7 @@ import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
-import com.swmansion.enriched.common.MentionBackgroundDrawer
+import com.swmansion.enriched.common.InlineBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
@@ -96,21 +96,14 @@ class EnrichedTextView : AppCompatTextView {
   }
 
   override fun onDraw(canvas: Canvas) {
-    val currentLayout = MentionBackgroundDrawer.ensureLayout(this)
+    val currentLayout = InlineBackgroundDrawer.ensureLayout(this)
     val spanned = text as? Spanned
     val style = enrichedStyle
     if (currentLayout != null && spanned != null && style != null) {
       canvas.save()
-      MentionBackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
+      InlineBackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
       canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-      MentionBackgroundDrawer.draw(canvas, currentLayout, spanned, style) { span, mentionStyle ->
-        val isPressed = (span as? EnrichedTextClickableSpan)?.isPressed == true
-        if (isPressed && mentionStyle.pressBackgroundColor != null) {
-          mentionStyle.pressBackgroundColor
-        } else {
-          mentionStyle.backgroundColor
-        }
-      }
+      InlineBackgroundDrawer.draw(canvas, currentLayout, spanned, style)
       canvas.restore()
     }
 

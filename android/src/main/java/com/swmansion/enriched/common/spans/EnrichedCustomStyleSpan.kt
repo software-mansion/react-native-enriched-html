@@ -11,7 +11,6 @@ import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.swmansion.enriched.common.CustomStyle
 import com.swmansion.enriched.common.pixelFromSpOrDp
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
-import com.swmansion.enriched.common.withOpacity
 
 open class EnrichedCustomStyleSpan(
   private val foregroundColor: Int?,
@@ -56,7 +55,6 @@ open class EnrichedCustomStyleSpan(
 
   override fun updateDrawState(textPaint: TextPaint) {
     foregroundColor?.let { textPaint.color = it }
-    backgroundColor?.let { textPaint.bgColor = withOpacity(it) }
     applyFontState(textPaint)
   }
 
