@@ -1300,10 +1300,12 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
         [stylesToBeReAdded addObject:type];
 
         // Inner styles (e.g. bold) must also close before the tag ends and
-        // reopen inside the new one, otherwise tags cross boundaries.
+        // reopen inside the new one, otherwise tags cross boundaries. Only
+        // styles open on both sides need it: ones starting here open anyway.
         for (NSNumber *activeStyle in currentActiveStyles) {
           if ([activeStyle isEqualToNumber:type] ||
-              [activeStyle isEqualToNumber:@([ImageStyle getType])]) {
+              [activeStyle isEqualToNumber:@([ImageStyle getType])] ||
+              !isContinuouslyActive(activeStyle)) {
             continue;
           }
           if ([activeStyle integerValue] > [type integerValue]) {
