@@ -17,7 +17,7 @@ import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 // Inline backgrounds are drawn by the view instead of the spans, because spans only get whole-line
 // bounds: they cannot limit the background to the text's font height when tall content (e.g. an
 // inline image) stretches the line, nor round the corners of a single span.
-object MentionBackgroundDrawer {
+object InlineBackgroundDrawer {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val path = Path()
   private val rect = RectF()
