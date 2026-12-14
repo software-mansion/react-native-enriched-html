@@ -30,6 +30,7 @@ import com.swmansion.enriched.textinput.styles.HtmlStyle
 class EnrichedTextInputSpannableFactory(
   private val assets: AssetManager,
   private val allowFontScaling: Boolean,
+  private val textColor: Int,
 ) : EnrichedSpanFactory<HtmlStyle> {
   override fun createAlignmentSpan(cssValue: String) = EnrichedInputAlignmentSpan(cssValue)
 
@@ -60,7 +61,7 @@ class EnrichedTextInputSpannableFactory(
     source: String,
     width: Int,
     height: Int,
-  ): EnrichedImageSpan = EnrichedInputImageSpan.createEnrichedImageSpan(source, width, height)
+  ): EnrichedImageSpan = EnrichedInputImageSpan.createEnrichedImageSpan(source, width, height, textColor)
 
   override fun createH1Span(style: HtmlStyle) = EnrichedInputH1Span(style)
 

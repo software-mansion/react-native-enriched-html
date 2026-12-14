@@ -21,6 +21,9 @@ object ResourceManager {
     val image = ResourcesCompat.getDrawable(context.resources, id, null)
     val finalImage = image ?: Resources.getSystem().getDrawable(android.R.drawable.ic_menu_report_image)
 
-    return DrawableCompat.wrap(finalImage)
+    // We call mutate() to make this drawable mutable. We allow mutating the tint color
+    // of the placeholders, and without that call, the tint color would not be updated
+    // properly on older Android versions
+    return DrawableCompat.wrap(finalImage.mutate())
   }
 }
