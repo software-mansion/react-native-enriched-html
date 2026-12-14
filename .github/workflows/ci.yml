@@ -10,9 +10,15 @@ on:
     types:
       - checks_requested
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       android: ${{ steps.filter.outputs.android }}
       ios: ${{ steps.filter.outputs.ios }}
@@ -72,8 +78,19 @@ jobs:
       - name: Run clang-format (C/C++ check)
         run: yarn lint-clang
 
+      - name: Install JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
       - name: Run android lint (Kotlin/Java/Groovy check)
         run: yarn lint:android
+
+      - name: Check generated CSS color maps are up to date
+        run: |
+          yarn generate:colors
+          git diff --exit-code -- ios/extensions/CSSNamedColors.generated.h android/src/main/java/com/swmansion/enriched/common/parser/CSSNamedColors.kt
 
   test:
     runs-on: ubuntu-latest
@@ -90,7 +107,7 @@ jobs:
   test-e2e-web:
     needs: [changes]
     if: needs.changes.outputs.web == 'true'
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -98,16 +115,23 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
-      - name: Cache Playwright browsers
+      - name: Cache Playwright Docker image
+        id: playwright-image-cache
         uses: actions/cache@v4
         with:
-          path: ~/Library/Caches/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
+          path: ${{ runner.temp }}/playwright-image.tar
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-image-${{ hashFiles('.playwright/docker-image') }}
 
-      - name: Install Playwright browsers
-        run: yarn playwright install chromium
+      - name: Load Playwright Docker image
+        if: steps.playwright-image-cache.outputs.cache-hit == 'true'
+        run: docker load -i "${{ runner.temp }}/playwright-image.tar"
+
+      - name: Pull Playwright Docker image
+        if: steps.playwright-image-cache.outputs.cache-hit != 'true'
+        run: |
+          IMAGE="$(cat .playwright/docker-image)"
+          docker pull "$IMAGE"
+          docker save "$IMAGE" -o "${{ runner.temp }}/playwright-image.tar"
 
       - name: Run web e2e tests
         run: yarn test:e2e:web
@@ -117,7 +141,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: .playwright/playwright-report/
+          path: |
+            .playwright/playwright-report/
+            .playwright/test-results/
           retention-days: 7
 
   build-library:
@@ -174,6 +200,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Setup
         uses: ./.github/actions/setup

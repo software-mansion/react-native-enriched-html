@@ -6,12 +6,14 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ParagraphStyle;
+import com.swmansion.enriched.common.CustomStyle;
 import com.swmansion.enriched.common.EnrichedConstants;
 import com.swmansion.enriched.common.EnrichedSpanFlags;
 import com.swmansion.enriched.common.spans.EnrichedAlignmentSpan;
 import com.swmansion.enriched.common.spans.EnrichedBoldSpan;
 import com.swmansion.enriched.common.spans.EnrichedCheckboxListSpan;
 import com.swmansion.enriched.common.spans.EnrichedCodeBlockSpan;
+import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan;
 import com.swmansion.enriched.common.spans.EnrichedH1Span;
 import com.swmansion.enriched.common.spans.EnrichedH2Span;
 import com.swmansion.enriched.common.spans.EnrichedH3Span;
@@ -63,7 +65,14 @@ public class EnrichedParser {
    * b) not loaded until absolutely necessary.
    */
   private static class HtmlParser {
-    private static final HTMLSchema schema = new HTMLSchema();
+    // HTMLSchema isn't thread-safe and fromHtml runs on both the UI and layout threads.
+    private static final ThreadLocal<HTMLSchema> schema =
+        new ThreadLocal<HTMLSchema>() {
+          @Override
+          protected HTMLSchema initialValue() {
+            return new HTMLSchema();
+          }
+        };
   }
 
   public static <T> Spanned fromHtml(String source, T style, EnrichedSpanFactory<T> spanFactory) {
@@ -74,7 +83,7 @@ public class EnrichedParser {
       String source, T style, EnrichedSpanFactory<T> spanFactory, Pattern linkRegex) {
     Parser parser = new Parser();
     try {
-      parser.setProperty(Parser.schemaProperty, HtmlParser.schema);
+      parser.setProperty(Parser.schemaProperty, HtmlParser.schema.get());
     } catch (SAXNotRecognizedException | SAXNotSupportedException e) {
       // Should not happen.
       throw new RuntimeException(e);
@@ -306,16 +315,16 @@ public class EnrichedParser {
         }
         if (style[j] instanceof EnrichedLinkSpan) {
           out.append("<a href=\"");
-          out.append(((EnrichedLinkSpan) style[j]).getUrl());
+          out.append(escapeAttribute(((EnrichedLinkSpan) style[j]).getUrl()));
           out.append("\">");
         }
         if (style[j] instanceof EnrichedMentionSpan) {
           out.append("<mention text=\"");
-          out.append(((EnrichedMentionSpan) style[j]).getText());
+          out.append(escapeAttribute(((EnrichedMentionSpan) style[j]).getText()));
           out.append("\"");
 
           out.append(" indicator=\"");
-          out.append(((EnrichedMentionSpan) style[j]).getIndicator());
+          out.append(escapeAttribute(((EnrichedMentionSpan) style[j]).getIndicator()));
           out.append("\"");
 
           Map<String, String> attributes = ((EnrichedMentionSpan) style[j]).getAttributes();
@@ -323,7 +332,7 @@ public class EnrichedParser {
             out.append(" ");
             out.append(entry.getKey());
             out.append("=\"");
-            out.append(entry.getValue());
+            out.append(escapeAttribute(entry.getValue()));
             out.append("\"");
           }
 
@@ -331,7 +340,7 @@ public class EnrichedParser {
         }
         if (style[j] instanceof EnrichedImageSpan) {
           out.append("<img src=\"");
-          out.append(((EnrichedImageSpan) style[j]).getSource());
+          out.append(escapeAttribute(((EnrichedImageSpan) style[j]).getSource()));
           out.append("\"");
 
           out.append(" width=\"");
@@ -344,6 +353,44 @@ public class EnrichedParser {
           out.append("\"/>");
           // Don't output the placeholder character underlying the image.
           i = next;
+        }
+        if (style[j] instanceof EnrichedCustomStyleSpan) {
+          EnrichedCustomStyleSpan cs = (EnrichedCustomStyleSpan) style[j];
+          Integer fgColor = cs.getForegroundColor();
+          Integer bgColor = cs.getBackgroundColor();
+          Float fontSize = cs.getFontSize();
+          String fontFamily = cs.getFontFamily();
+          if (!cs.toCustomStyle().isEmpty()) {
+            StringBuilder cssProps = new StringBuilder();
+            if (fgColor != null) {
+              cssProps
+                  .append("color: ")
+                  .append(EnrichedColorParser.colorToHex(fgColor))
+                  .append(";");
+            }
+            if (bgColor != null) {
+              if (cssProps.length() > 0) cssProps.append(" ");
+              cssProps
+                  .append("background-color: ")
+                  .append(EnrichedColorParser.colorToHex(bgColor))
+                  .append(";");
+            }
+            if (fontSize != null) {
+              if (cssProps.length() > 0) cssProps.append(" ");
+              cssProps.append("font-size: ").append(formatCssFontSizeValue(fontSize)).append("px;");
+            }
+            if (fontFamily != null && !fontFamily.isEmpty()) {
+              if (cssProps.length() > 0) cssProps.append(" ");
+              if (fontFamily.indexOf(' ') >= 0 || fontFamily.indexOf(',') >= 0) {
+                cssProps.append("font-family: '").append(fontFamily).append("';");
+              } else {
+                cssProps.append("font-family: ").append(fontFamily).append(";");
+              }
+            }
+            out.append("<span style=\"").append(escapeAttribute(cssProps.toString())).append("\">");
+          } else {
+            out.append("<span>");
+          }
         }
       }
       withinStyle(out, text, i, next);
@@ -368,6 +415,9 @@ public class EnrichedParser {
         }
         if (style[j] instanceof EnrichedItalicSpan) {
           out.append("</i>");
+        }
+        if (style[j] instanceof EnrichedCustomStyleSpan) {
+          out.append("</span>");
         }
       }
     }
@@ -396,16 +446,27 @@ public class EnrichedParser {
         }
       } else if (c > 0x7E || c < ' ') {
         out.append("&#").append((int) c).append(";");
-      } else if (c == ' ') {
-        while (i + 1 < end && text.charAt(i + 1) == ' ') {
-          out.append("&nbsp;");
-          i++;
-        }
-        out.append(' ');
       } else {
         out.append(c);
       }
     }
+  }
+
+  /** Escapes a value so it can be safely placed inside a double-quoted HTML attribute. */
+  private static String escapeAttribute(String value) {
+    if (value == null) return null;
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;");
+  }
+
+  private static String formatCssFontSizeValue(float fontSize) {
+    if (fontSize == Math.rint(fontSize) && !Float.isInfinite(fontSize)) {
+      return String.valueOf((int) fontSize);
+    }
+    return String.valueOf(fontSize);
   }
 }
 
@@ -416,14 +477,33 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   private final XMLReader mReader;
   private final SpannableStringBuilder mSpannableStringBuilder;
   private final Pattern mLinkRegex;
-  private static Integer currentOrderedListItemIndex = 0;
-  private static Boolean isInOrderedList = false;
-  private static Boolean isInCheckboxList = false;
-  private static Boolean isEmptyTag = false;
-  private static String currentListAlignmentCssValue = null;
+  // Depth of tags that hold text. Whitespace outside of them is layout only.
+  private int mTextTagDepth = 0;
+  // Whitespace-only text inside a text tag waits here until the next tag shows whether it is
+  // text content or layout around a nested line tag.
+  private final StringBuilder mPendingWhitespace = new StringBuilder();
+  private boolean mAfterLineTagEnd = false;
+  private int currentOrderedListItemIndex = 0;
+  private boolean isInOrderedList = false;
+  private boolean isInCheckboxList = false;
+  private boolean isEmptyTag = false;
+  private String currentListAlignmentCssValue = null;
 
   private static final Pattern CSS_ALIGNMENT_PATTERN =
       Pattern.compile("text-align\\s*:\\s*(left|center|right)", Pattern.CASE_INSENSITIVE);
+
+  private static final Pattern CSS_FG_PATTERN =
+      Pattern.compile("(?:^|;)\\s*(?<!background-)color\\s*:\\s*([^;]+)", Pattern.CASE_INSENSITIVE);
+
+  private static final Pattern CSS_BG_PATTERN =
+      Pattern.compile("background-color\\s*:\\s*([^;]+)", Pattern.CASE_INSENSITIVE);
+
+  private static final Pattern CSS_FONT_SIZE_PATTERN =
+      Pattern.compile(
+          "font-size\\s*:\\s*([0-9.]+)(?:\\s*px)?(?=\\s*;|\\s*$)", Pattern.CASE_INSENSITIVE);
+
+  private static final Pattern CSS_FONT_FAMILY_PATTERN =
+      Pattern.compile("font-family\\s*:\\s*([^;]+)", Pattern.CASE_INSENSITIVE);
 
   private static String parseCssAlignmentValue(Attributes attributes) {
     String style = attributes.getValue("", "style");
@@ -451,6 +531,35 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     mReader = parser;
     mSpanFactory = spanFactory;
     mLinkRegex = linkRegex;
+  }
+
+  private static boolean isTextTag(String tag) {
+    return tag.equalsIgnoreCase("p")
+        || tag.equalsIgnoreCase("li")
+        || tag.equalsIgnoreCase("h1")
+        || tag.equalsIgnoreCase("h2")
+        || tag.equalsIgnoreCase("h3")
+        || tag.equalsIgnoreCase("h4")
+        || tag.equalsIgnoreCase("h5")
+        || tag.equalsIgnoreCase("h6");
+  }
+
+  // Tags that start a new line: the paragraph text tags and the block tags that contain them.
+  // Whitespace around them inside a text tag is layout only.
+  private static boolean isLineTag(String tag) {
+    return isTextTag(tag)
+        || tag.equalsIgnoreCase("ul")
+        || tag.equalsIgnoreCase("ol")
+        || tag.equalsIgnoreCase("blockquote")
+        || tag.equalsIgnoreCase("codeblock");
+  }
+
+  private static boolean isWhitespaceOnly(char[] ch, int start, int length) {
+    for (int i = start; i < start + length; i++) {
+      char c = ch[i];
+      if (c != ' ' && c != '\n' && c != '\t' && c != '\r') return false;
+    }
+    return true;
   }
 
   public Spanned convert() {
@@ -509,7 +618,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
           if (mSpannableStringBuilder.getSpanStart(span) != start + 1) continue;
           int spanEnd = mSpannableStringBuilder.getSpanEnd(span);
           mSpannableStringBuilder.removeSpan(span);
-          mSpannableStringBuilder.setSpan(span, start, spanEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+          mSpannableStringBuilder.setSpan(span, start, spanEnd, EnrichedSpanFlags.forSpan(span));
         }
       }
 
@@ -587,6 +696,8 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
       start(mSpannableStringBuilder, new Code());
     } else if (tag.equalsIgnoreCase("mention")) {
       startMention(mSpannableStringBuilder, attributes);
+    } else if (tag.equalsIgnoreCase("span")) {
+      startSpan(mSpannableStringBuilder, attributes);
     }
   }
 
@@ -643,6 +754,8 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
       end(mSpannableStringBuilder, Code.class, mSpanFactory.createInlineCodeSpan(mStyle));
     } else if (tag.equalsIgnoreCase("mention")) {
       endMention(mSpannableStringBuilder, mStyle, mSpanFactory);
+    } else if (tag.equalsIgnoreCase("span")) {
+      endSpan(mSpannableStringBuilder, mStyle, mSpanFactory);
     }
   }
 
@@ -665,7 +778,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new Newline(1));
   }
 
-  private static <T> void endBlockElement(Editable text, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endBlockElement(Editable text, EnrichedSpanFactory<T> spanFactory) {
     Newline n = getLast(text, Newline.class);
     if (n != null) {
       appendNewlines(text, n.mNumNewlines);
@@ -699,7 +812,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     }
   }
 
-  private static <T> void endLi(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endLi(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
     endBlockElement(text, spanFactory);
 
     List l = getLast(text, List.class);
@@ -721,8 +834,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new Blockquote());
   }
 
-  private static <T> void endBlockquote(
-      Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endBlockquote(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
     endBlockElement(text, spanFactory);
     Blockquote last = getLast(text, Blockquote.class);
     setParagraphSpanFromMark(text, last, spanFactory.createBlockQuoteSpan(style));
@@ -733,7 +845,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new CodeBlock());
   }
 
-  private static <T> void endCodeBlock(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endCodeBlock(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
     endBlockElement(text, spanFactory);
     CodeBlock last = getLast(text, CodeBlock.class);
     setParagraphSpanFromMark(text, last, spanFactory.createCodeBlockSpan(style));
@@ -766,7 +878,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     }
   }
 
-  private static <T> void endHeading(
+  private <T> void endHeading(
       Editable text, T style, EnrichedSpanFactory<T> spanFactory, int level) {
     endBlockElement(text, spanFactory);
 
@@ -824,7 +936,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     }
   }
 
-  private static void setParagraphSpanFromMark(Editable text, Object mark, Object... spans) {
+  private void setParagraphSpanFromMark(Editable text, Object mark, Object... spans) {
     int where = text.getSpanStart(mark);
     text.removeSpan(mark);
     int len = text.length();
@@ -849,7 +961,8 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
 
   private static void start(Editable text, Object mark) {
     int len = text.length();
-    text.setSpan(mark, len, len, Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
+    text.setSpan(
+        mark, len, len, EnrichedSpanFlags.forSpan(mark, Spannable.SPAN_INCLUSIVE_EXCLUSIVE));
   }
 
   private static void end(Editable text, Class kind, Object repl) {
@@ -928,6 +1041,75 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
         text, m, spanFactory.createMentionSpan(m.mText, m.mIndicator, m.mAttributes, style));
   }
 
+  private static void startSpan(Editable text, Attributes attributes) {
+    String styleAttr = attributes.getValue("", "style");
+    Integer fg = null;
+    Integer bg = null;
+    Float fontSize = null;
+    String fontFamily = null;
+
+    if (styleAttr != null) {
+      Matcher fgMatcher = CSS_FG_PATTERN.matcher(styleAttr);
+      if (fgMatcher.find()) {
+        fg = EnrichedColorParser.parseCssColor(fgMatcher.group(1));
+      }
+      Matcher bgMatcher = CSS_BG_PATTERN.matcher(styleAttr);
+      if (bgMatcher.find()) {
+        bg = EnrichedColorParser.parseCssColor(bgMatcher.group(1));
+      }
+      Matcher fontSizeMatcher = CSS_FONT_SIZE_PATTERN.matcher(styleAttr);
+      if (fontSizeMatcher.find()) {
+        String fontSizeString = fontSizeMatcher.group(1);
+        if (fontSizeString != null) {
+          fontSize = Float.parseFloat(fontSizeString);
+        }
+      }
+      Matcher fontFamilyMatcher = CSS_FONT_FAMILY_PATTERN.matcher(styleAttr);
+      if (fontFamilyMatcher.find()) {
+        fontFamily = parseCssFontFamily(fontFamilyMatcher.group(1));
+      }
+    }
+
+    if (!new CustomStyle(fg, bg, fontSize, fontFamily).isEmpty()) {
+      start(text, new CustomStyleMark(fg, bg, fontSize, fontFamily));
+    }
+  }
+
+  private static String parseCssFontFamily(String raw) {
+    if (raw == null) return null;
+    String value = firstInFontFamilyString(raw).trim();
+    if (value.length() >= 2
+        && ((value.startsWith("'") && value.endsWith("'"))
+            || (value.startsWith("\"") && value.endsWith("\"")))) {
+      value = value.substring(1, value.length() - 1);
+    }
+    return value.isEmpty() ? null : value;
+  }
+
+  private static String firstInFontFamilyString(String value) {
+    char quote = 0;
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (quote != 0) {
+        if (c == quote) quote = 0;
+      } else if (c == '\'' || c == '"') {
+        quote = c;
+      } else if (c == ',') {
+        return value.substring(0, i);
+      }
+    }
+    return value;
+  }
+
+  private static <T> void endSpan(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+    CustomStyleMark mark = getLast(text, CustomStyleMark.class);
+    if (mark == null) return;
+    setSpanFromMark(
+        text,
+        mark,
+        spanFactory.createCustomStyleSpan(mark.mFg, mark.mBg, mark.mFontSize, mark.mFontFamily));
+  }
+
   public void setDocumentLocator(Locator locator) {}
 
   public void startDocument() {}
@@ -939,14 +1121,39 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   public void endPrefixMapping(String prefix) {}
 
   public void startElement(String uri, String localName, String qName, Attributes attributes) {
+    // Whitespace right before a nested line tag is layout, before an inline tag it is content.
+    if (isLineTag(localName)) {
+      mPendingWhitespace.setLength(0);
+    } else {
+      flushPendingWhitespace();
+    }
+    mAfterLineTagEnd = false;
+    if (isTextTag(localName)) mTextTagDepth++;
     handleStartTag(localName, attributes);
   }
 
   public void endElement(String uri, String localName, String qName) {
+    // Whitespace right before a closing tag is content of that element.
+    flushPendingWhitespace();
+    mAfterLineTagEnd = isLineTag(localName);
+    if (isTextTag(localName) && mTextTagDepth > 0) mTextTagDepth--;
     handleEndTag(localName);
   }
 
   public void characters(char[] ch, int start, int length) {
+    // Text keeps its spaces as written.
+    if (mTextTagDepth > 0) {
+      if (isWhitespaceOnly(ch, start, length)) {
+        // Whitespace right after a nested line tag is layout.
+        if (!mAfterLineTagEnd) mPendingWhitespace.append(ch, start, length);
+        return;
+      }
+      flushPendingWhitespace();
+      mAfterLineTagEnd = false;
+      appendPreservedCharacters(new String(ch, start, length));
+      return;
+    }
+
     StringBuilder sb = new StringBuilder();
 
     /*
@@ -981,6 +1188,24 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     // nothing to anchor a span — the ZWS placeholder must still be inserted.
     if (sb.length() > 0) isEmptyTag = false;
     mSpannableStringBuilder.append(sb);
+  }
+
+  // Keeps leading, trailing and consecutive spaces. A newline inside text is not a line break in
+  // HTML, so it becomes a space.
+  private void appendPreservedCharacters(CharSequence text) {
+    StringBuilder sb = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      sb.append(c == '\n' ? ' ' : c);
+    }
+    if (sb.length() > 0) isEmptyTag = false;
+    mSpannableStringBuilder.append(sb);
+  }
+
+  private void flushPendingWhitespace() {
+    if (mPendingWhitespace.length() == 0) return;
+    appendPreservedCharacters(mPendingWhitespace);
+    mPendingWhitespace.setLength(0);
   }
 
   public void ignorableWhitespace(char[] ch, int start, int length) {}
@@ -1052,6 +1277,20 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
 
     public Newline(int numNewlines) {
       mNumNewlines = numNewlines;
+    }
+  }
+
+  private static class CustomStyleMark {
+    public final Integer mFg;
+    public final Integer mBg;
+    public final Float mFontSize;
+    public final String mFontFamily;
+
+    public CustomStyleMark(Integer fg, Integer bg, Float fontSize, String fontFamily) {
+      mFg = fg;
+      mBg = bg;
+      mFontSize = fontSize;
+      mFontFamily = fontFamily;
     }
   }
 
