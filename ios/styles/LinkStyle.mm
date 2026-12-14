@@ -449,8 +449,12 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     [self remove:wordRange withDirtyRange:YES];
   }
 
-  // we are now sure there is only one type of link there - and make sure it
-  // covers the whole word
+  // manual links touching each other are valid: each keeps its own url
+  if (anyManual) {
+    return;
+  }
+
+  // only automatic links are left - make sure a single one covers the word
   BOOL onlyLinks = [OccurenceUtils
       detectMultiple:@[ ManualLinkAttributeName, AutomaticLinkAttributeName ]
             withHost:self.host
