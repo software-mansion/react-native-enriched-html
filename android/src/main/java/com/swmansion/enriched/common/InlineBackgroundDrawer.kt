@@ -11,7 +11,9 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
+import com.swmansion.enriched.common.spans.EnrichedInlineCodeSpan
 import com.swmansion.enriched.common.spans.EnrichedMentionSpan
+import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 
 // Inline backgrounds are drawn by the view instead of the spans, because spans only get whole-line
@@ -23,6 +25,10 @@ object InlineBackgroundDrawer {
   private val rect = RectF()
   private val radii = FloatArray(8)
   private val clipBounds = Rect()
+
+  // Order matters: backgrounds of the later span types are drawn on top.
+  private val spanTypes =
+    arrayOf<Class<out EnrichedInlineSpan>>(EnrichedInlineCodeSpan::class.java, EnrichedMentionSpan::class.java)
 
   // TextView builds its layout lazily in its own onDraw, which runs after us.
   // onPreDraw is the public way to make it build the layout earlier, during the first render.
@@ -69,27 +75,59 @@ object InlineBackgroundDrawer {
     val visibleStart = layout.getLineStart(firstVisibleLine)
     val visibleEnd = layout.getLineEnd(lastVisibleLine)
 
-    val spans = text.getSpans(visibleStart, visibleEnd, EnrichedMentionSpan::class.java)
-    for (span in spans) {
-      val mentionStyle = style.mentionsStyle[span.getIndicator()] ?: continue
+    for (spanType in spanTypes) {
+      drawBackgrounds(canvas, layout, text, style, spanType, visibleStart, visibleEnd, firstVisibleLine, lastVisibleLine)
+    }
+  }
 
-      val start = text.getSpanStart(span)
-      val end = text.getSpanEnd(span)
+  private fun drawBackgrounds(
+    canvas: Canvas,
+    layout: Layout,
+    text: Spanned,
+    style: EnrichedStyle,
+    spanType: Class<out EnrichedInlineSpan>,
+    visibleStart: Int,
+    visibleEnd: Int,
+    firstVisibleLine: Int,
+    lastVisibleLine: Int,
+  ) {
+    val spans = text.getSpans(visibleStart, visibleEnd, spanType)
+    for (span in spans) {
+      val (color, radius) = spanBackground(span, style) ?: continue
       drawSpanBackground(
         canvas,
         layout,
         text,
-        start,
-        end,
-        mentionBackgroundColor(span, mentionStyle),
-        mentionStyle.borderRadius,
+        text.getSpanStart(span),
+        text.getSpanEnd(span),
+        color,
+        radius,
         firstVisibleLine,
         lastVisibleLine,
       )
     }
   }
 
-  // Only EnrichedText's mentions can be pressed, the input's mention spans are not clickable.
+  private fun spanBackground(
+    span: EnrichedInlineSpan,
+    style: EnrichedStyle,
+  ): Pair<Int, Float>? =
+    when (span) {
+      is EnrichedInlineCodeSpan -> {
+        style.inlineCodeBackgroundColor to 0f
+      }
+
+      is EnrichedMentionSpan -> {
+        style.mentionsStyle[span.getIndicator()]?.let { mentionStyle ->
+          mentionBackgroundColor(span, mentionStyle) to mentionStyle.borderRadius
+        }
+      }
+
+      else -> {
+        null
+      }
+    }
+
   private fun mentionBackgroundColor(
     span: EnrichedMentionSpan,
     mentionStyle: MentionStyle,
