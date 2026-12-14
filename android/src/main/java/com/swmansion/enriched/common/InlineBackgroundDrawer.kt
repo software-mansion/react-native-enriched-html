@@ -11,6 +11,7 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
+import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.common.spans.EnrichedInlineCodeSpan
 import com.swmansion.enriched.common.spans.EnrichedMentionSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
@@ -28,7 +29,11 @@ object InlineBackgroundDrawer {
 
   // Order matters: backgrounds of the later span types are drawn on top.
   private val spanTypes =
-    arrayOf<Class<out EnrichedInlineSpan>>(EnrichedInlineCodeSpan::class.java, EnrichedMentionSpan::class.java)
+    arrayOf<Class<out EnrichedInlineSpan>>(
+      EnrichedCustomStyleSpan::class.java,
+      EnrichedInlineCodeSpan::class.java,
+      EnrichedMentionSpan::class.java,
+    )
 
   // TextView builds its layout lazily in its own onDraw, which runs after us.
   // onPreDraw is the public way to make it build the layout earlier, during the first render.
@@ -113,6 +118,10 @@ object InlineBackgroundDrawer {
     style: EnrichedStyle,
   ): Pair<Int, Float>? =
     when (span) {
+      is EnrichedCustomStyleSpan -> {
+        span.getBackgroundColor()?.let { withOpacity(it) to 0f }
+      }
+
       is EnrichedInlineCodeSpan -> {
         style.inlineCodeBackgroundColor to 0f
       }
