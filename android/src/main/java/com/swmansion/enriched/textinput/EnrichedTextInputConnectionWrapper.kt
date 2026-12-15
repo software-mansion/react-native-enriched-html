@@ -9,6 +9,7 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.swmansion.enriched.textinput.events.OnInputKeyPressEvent
 import com.swmansion.enriched.textinput.spans.EnrichedSpans
+import com.swmansion.enriched.textinput.utils.getSafeSpanBoundaries
 
 // This class is based on the implementation from Facebook React Native to provide 'onKeyPress' API on android.
 // Original source:
@@ -61,7 +62,7 @@ class EnrichedTextInputConnectionWrapper(
     val consumed = super.setComposingText(text, newCursorPosition)
 
     if (consumed && composingTextSnapshot != null) {
-      restoreInlineSpans(composingTextSnapshot)
+      restoreInlineSpans(composingTextSnapshot, previousSelectionStart, previousSelectionEnd)
     }
 
     val currentSelectionStart = editText.selectionStart
@@ -121,16 +122,19 @@ class EnrichedTextInputConnectionWrapper(
       }
     }
 
-  private fun restoreInlineSpans(snapshot: ComposingTextSnapshot) {
+  private fun restoreInlineSpans(
+    snapshot: ComposingTextSnapshot,
+    previousSelectionStart: Int,
+    previousSelectionEnd: Int,
+  ) {
     val editable = editText.text ?: return
     val previousComposingLength = snapshot.end - snapshot.start
     val currentComposingLength =
       editable.length - (snapshot.editableLength - previousComposingLength)
-    val currentComposingStart = snapshot.start.coerceAtMost(editable.length)
-    val currentComposingEnd =
-      (currentComposingStart + currentComposingLength)
-        .coerceAtLeast(currentComposingStart)
-        .coerceAtMost(editable.length)
+    if (currentComposingLength <= 0) return
+
+    val (currentComposingStart, currentComposingEnd) =
+      editable.getSafeSpanBoundaries(snapshot.start, snapshot.start + currentComposingLength)
     if (currentComposingStart >= currentComposingEnd) return
 
     val currentComposingText = editable.substring(currentComposingStart, currentComposingEnd)
@@ -160,6 +164,16 @@ class EnrichedTextInputConnectionWrapper(
         newRangeStart = currentSuffixStart,
         composingStart = currentComposingStart,
       )
+    }
+
+    // The selection callback inside the replacement validated the caret styles before the
+    // spans above were restored. Validate again so the toolbar matches the restored text, but
+    // only when the caret moved: otherwise a style toggled at the caret is still pending.
+    val caretMoved =
+      editText.selectionStart != previousSelectionStart ||
+        editText.selectionEnd != previousSelectionEnd
+    if (caretMoved) {
+      editText.selection?.validateStyles()
     }
   }
 
@@ -192,6 +206,10 @@ class EnrichedTextInputConnectionWrapper(
     while (length < maximum && previousText[length] == currentText[length]) {
       length++
     }
+    // Do not end the prefix between the two halves of a surrogate pair.
+    if (length > 0 && previousText[length - 1].isHighSurrogate()) {
+      length--
+    }
     return length
   }
 
@@ -212,6 +230,10 @@ class EnrichedTextInputConnectionWrapper(
     ) {
       length++
     }
+    // Do not start the suffix between the two halves of a surrogate pair.
+    if (length > 0 && previousText[previousText.length - length].isLowSurrogate()) {
+      length--
+    }
     return length
   }
 
@@ -228,10 +250,12 @@ class EnrichedTextInputConnectionWrapper(
       dispatchKeyEventOrEnqueue(inputKey)
     }
 
+    val previousSelectionStart = editText.selectionStart
+    val previousSelectionEnd = editText.selectionEnd
     val composingTextSnapshot = captureComposingText()
     val consumed = super.commitText(text, newCursorPosition)
     if (consumed && composingTextSnapshot != null) {
-      restoreInlineSpans(composingTextSnapshot)
+      restoreInlineSpans(composingTextSnapshot, previousSelectionStart, previousSelectionEnd)
     }
     return consumed
   }
