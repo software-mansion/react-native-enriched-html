@@ -814,9 +814,9 @@ static void flatten_bq_node(GumboNode *node, buffer_t *ib, buffer_t *out,
 typedef struct {
   GumboElement *el;
   css_styles_t styles;
-  GumboNode **nested_lists;
-  int *nested_count;
-  int max_nested;
+  GumboNode **nested_lists; /* lists inside the item, emitted after it */
+  int nested_count;
+  int nested_cap;
   bool has_emitted;
   const custom_style_t *inherited;
 } li_ctx_t;
@@ -889,10 +889,16 @@ static void flatten_li_node(GumboNode *node, buffer_t *ib, buffer_t *out,
   }
 
   if (is_list_node(node)) {
-    if (*ctx->nested_count < ctx->max_nested) {
-      ctx->nested_lists[*ctx->nested_count] = node;
-      (*ctx->nested_count)++;
+    if (ctx->nested_count == ctx->nested_cap) {
+      int cap = ctx->nested_cap ? ctx->nested_cap * 2 : 8;
+      GumboNode **lists = (GumboNode **)realloc(
+          ctx->nested_lists, (size_t)cap * sizeof(GumboNode *));
+      if (!lists)
+        return;
+      ctx->nested_lists = lists;
+      ctx->nested_cap = cap;
     }
+    ctx->nested_lists[ctx->nested_count++] = node;
     return;
   }
   if (is_br_node(node)) {
@@ -1391,11 +1397,8 @@ static void walk_node(GumboNode *node, buffer_t *out,
 
     /* <li>: always flatten */
     if (strcmp(out_name, "li") == 0) {
-      GumboNode *nested_lists[16];
-      int nested_count = 0;
       buffer_t li_ib = buffer_create(64);
-      li_ctx_t ctx = {el, es, nested_lists, &nested_count,
-                      16, false, inherited};
+      li_ctx_t ctx = {el, es, NULL, 0, 0, false, inherited};
       flatten_li_children(node, &li_ib, out, &ctx);
       flush_li_buffer(&li_ib, out, &ctx);
 
@@ -1407,8 +1410,9 @@ static void walk_node(GumboNode *node, buffer_t *out,
       }
 
       free(li_ib.data);
-      for (int k = 0; k < nested_count; k++)
-        walk_children(nested_lists[k], out, inherited);
+      for (int k = 0; k < ctx.nested_count; k++)
+        walk_children(ctx.nested_lists[k], out, inherited);
+      free(ctx.nested_lists);
       break;
     }
 
