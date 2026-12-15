@@ -17,8 +17,9 @@ The five values are:
 > **Note**
 >
 > On Android, `justify` is not supported. Calling `setTextAlignment('justify')` results in natural alignment (the same as `auto`).
-> Unlike the paragraph styles from [Basic styles](/rich-text-formatting/basic-styles),
-> text alignment does not report its state with the `isActive` / `isConflicting` booleans in `onChangeState`. Instead it exposes `alignment` with its relevant string value.
+
+Unlike the paragraph styles from [Basic styles](/rich-text-formatting/basic-styles),
+text alignment does not report its state with the `isActive` / `isConflicting` booleans in `onChangeState`. Instead it exposes `alignment` with its relevant string value.
 
 ```tsx
 const [state, setState] = useState<OnChangeStateEvent | null>(null);

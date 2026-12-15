@@ -14,12 +14,18 @@ Because an autolink is tied to the text that produced it, it stays a link only a
 long as that text still matches. The moment the user edits the words, the pattern
 no longer holds and the link naturally breaks.
 
+An autolink is always a whole word: the editor links a word only when the
+whole word matches the pattern. So `https://example.com,` or
+`(https://example.com)` stay as plain text because comma/brackets touch the word.
+An image, mention or inline code touching a word counts as part of it too.
+
 ### Customizing detection
 
 You control what counts as a link with the
-[`linkRegex`](/api-reference/enriched-text-input#linkregex) prop. Pass your own `RegExp`
-to recognize custom patterns - for example, only `https://` URLs or a custom
-scheme that detects URLs like `enriched://home`:
+[`linkRegex`](/api-reference/enriched-text-input#linkregex) prop. The default
+pattern is the same on every platform. Pass your own `RegExp` to recognize
+custom patterns - for example, only `https://` URLs or a custom scheme that
+detects URLs like `enriched://home`:
 
 ```tsx
 // Detect "enriched://" URLs as links.
@@ -101,6 +107,24 @@ const addLink = () => {
 > for auto-detection might not be enough. On web the built-in sanitization
 > will strip your `href` attributes. To prevent this, you also need
 > to use [`sanitizationConfig`](/api-reference/enriched-text-input#sanitizationconfig) to whitelist your custom scheme.
+
+## Links in HTML
+
+HTML doesn't say whether a link was added automatically or manually, so when
+links are loaded from HTML (`defaultValue`, `setValue` or pasting), the editor
+guesses. A link loads as an automatic link only when all of these are true:
+
+* its text is the same as its `href`,
+* the whole `href` matches the current [`linkRegex`](/api-reference/enriched-text-input#linkregex),
+* it's a whole word: there's whitespace, a line break, or the start or end of
+  the paragraph on both sides of it.
+
+Any other link loads as a manual link, so it's kept as it is. For example, in
+`foo<a href="https://example.com">https://example.com</a>bar` the link touches
+other text, so it loads as a manual link.
+
+Changing the input's props, like `htmlStyle`, never changes the type of links
+that are already in it.
 
 ## Try it out
 
