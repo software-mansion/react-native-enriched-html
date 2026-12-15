@@ -1,5 +1,6 @@
 #import "ImageAttachment.h"
 #import "extensions/ImageExtension.h"
+#import <React/RCTLog.h>
 
 // Local files are keyed by URI. Remote images are keyed by the response bytes
 // so NSURLSession still decides when to fetch or revalidate each URL.
@@ -59,14 +60,14 @@ static NSCache<id, UIImage *> *ImageAttachmentCache(void) {
                     baseBounds.size.height - descender);
 }
 
-typedef void (^ImageCompletion)(UIImage *image);
+typedef void (^ImageCompletion)(UIImage *image, NSString *unsupportedFormat);
 
 // Called on the main thread, which also delivers results.
 + (void)loadImageWithURI:(NSString *)uri
               completion:(ImageCompletion)completion {
   NSURL *url = uri.length ? [NSURL URLWithString:uri] : nil;
   if (!url) {
-    completion(nil);
+    completion(nil, nil);
     return;
   }
 
@@ -76,7 +77,7 @@ typedef void (^ImageCompletion)(UIImage *image);
   if (!isRemote) {
     UIImage *cached = [ImageAttachmentCache() objectForKey:uri];
     if (cached) {
-      completion(cached);
+      completion(cached, nil);
       return;
     }
   }
@@ -116,12 +117,14 @@ typedef void (^ImageCompletion)(UIImage *image);
                                      cost:cost + (isRemote ? bytes.length : 0)];
       }
     }
+    NSString *unsupportedFormat =
+        bytes && !image ? EnrichedUnsupportedImageFormat(bytes) : nil;
     if (!isRemote) {
       callbacks = takeCallbacks();
     }
     dispatch_async(dispatch_get_main_queue(), ^{
       for (ImageCompletion callback in callbacks) {
-        callback(image);
+        callback(image, unsupportedFormat);
       }
     });
   };
@@ -156,12 +159,20 @@ typedef void (^ImageCompletion)(UIImage *image);
     });
     return;
   }
-  [ImageAttachment loadImageWithURI:self.uri
-                         completion:^(UIImage *image) {
-                           self.storedAnimatedImage =
-                               image ?: [UIImage systemImageNamed:@"photo"];
-                           [self notifyUpdate];
-                         }];
+  [ImageAttachment
+      loadImageWithURI:self.uri
+            completion:^(UIImage *image, NSString *unsupportedFormat) {
+              if (unsupportedFormat &&
+                  !self.imageData.didWarnForUnsupportedFormat) {
+                self.imageData.didWarnForUnsupportedFormat = YES;
+                RCTLogWarn(@"[EnrichedHTML] Unsupported inline image format "
+                           @"(%@) on iOS.",
+                           unsupportedFormat);
+              }
+              self.storedAnimatedImage =
+                  image ?: [UIImage systemImageNamed:@"photo"];
+              [self notifyUpdate];
+            }];
 }
 
 @end

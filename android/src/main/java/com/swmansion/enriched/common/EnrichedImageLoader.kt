@@ -123,6 +123,7 @@ internal object EnrichedImageLoader {
       for (group in targets.groupBy { it.width to it.height }.values) {
         val first = group.first()
         val decoded = decode(bytes, first.width, first.height)
+        if (decoded == null) warnOnUnsupportedImage(bytes)
         // Static images can share pixels, but animations need independent playback state.
         group.forEachIndexed { index, target ->
           val drawable =

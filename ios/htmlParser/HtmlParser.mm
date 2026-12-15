@@ -13,6 +13,11 @@
 
 #include "GumboParser.hpp"
 
+// Private attribute carrying a link's type (manual or automatic) through the
+// internal HTML round-trip on prop changes. It is only written and read when
+// preserveLinkTypes is set, so it never appears in HTML we share.
+static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
+
 @implementation HtmlParser
 
 + (BOOL)isBlockTag:(NSString *)tagName {
@@ -477,9 +482,48 @@
   return fixedHtml;
 }
 
+// A link is a whole word when whitespace, a line break or the edge of the
+// text is on both sides.
++ (BOOL)isWholeWordLinkAt:(NSRange)plainTextRange
+                   inText:(NSString *)plainText
+             storageRange:(NSRange)storageRange
+           imageLocations:(NSSet<NSNumber *> *)imageLocations {
+  if ([imageLocations containsObject:@((NSInteger)storageRange.location - 1)] ||
+      [imageLocations containsObject:@((NSInteger)NSMaxRange(storageRange))]) {
+    return NO;
+  }
+
+  NSMutableCharacterSet *boundaries =
+      [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+  // a zero-width space marks the start of an empty paragraph
+  [boundaries addCharactersInString:@"\u200B"];
+
+  if (plainTextRange.location > 0 &&
+      ![boundaries
+          characterIsMember:[plainText
+                                characterAtIndex:plainTextRange.location -
+                                                 1]]) {
+    return NO;
+  }
+  NSUInteger after = NSMaxRange(plainTextRange);
+  if (after < plainText.length &&
+      ![boundaries characterIsMember:[plainText characterAtIndex:after]]) {
+    return NO;
+  }
+  return YES;
+}
+
 + (NSArray *_Nonnull)getTextAndStylesFromHtml:(NSString *_Nonnull)fixedHtml
                                        config:
                                            (EnrichedConfig *_Nullable)config {
+  return [self getTextAndStylesFromHtml:fixedHtml
+                                 config:config
+                      preserveLinkTypes:NO];
+}
+
++ (NSArray *_Nonnull)getTextAndStylesFromHtml:(NSString *_Nonnull)fixedHtml
+                                       config:(EnrichedConfig *_Nullable)config
+                            preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSMutableString *plainText = [[NSMutableString alloc] initWithString:@""];
   NSMutableDictionary *ongoingTags = [[NSMutableDictionary alloc] init];
   NSMutableArray *initiallyProcessedTags = [[NSMutableArray alloc] init];
@@ -723,6 +767,16 @@
   // (which does not contain those placeholders).
   NSInteger secondPassImageCount = 0;
 
+  // Locations of image placeholders in the final text, used to tell whether
+  // an image touches a link.
+  NSMutableSet<NSNumber *> *imageLocations = [[NSMutableSet alloc] init];
+  for (NSArray *arr in initiallyProcessedTags) {
+    if ([(NSString *)arr[0] isEqualToString:@"img"]) {
+      NSRange imageRange = ((NSValue *)arr[1]).rangeValue;
+      [imageLocations addObject:@((NSInteger)imageRange.location)];
+    }
+  }
+
   for (NSArray *arr in initiallyProcessedTags) {
     NSString *tagName = (NSString *)arr[0];
     NSValue *tagRangeValue = (NSValue *)arr[1];
@@ -833,9 +887,27 @@
       LinkData *linkData = [[LinkData alloc] init];
       linkData.url = url;
       linkData.text = text;
-      linkData.isManual = ![text isEqualToString:url] ||
-                          ![LinkStyle matchesLinkRegexWithConfig:url
-                                                          config:config];
+
+      NSString *manualMarker = [NSString
+          stringWithFormat:@"%@=\"manual\"", PreservedLinkTypeAttribute];
+      NSString *autoMarker = [NSString
+          stringWithFormat:@"%@=\"auto\"", PreservedLinkTypeAttribute];
+      if (preserveLinkTypes && [params containsString:manualMarker]) {
+        linkData.isManual = YES;
+      } else if (preserveLinkTypes && [params containsString:autoMarker]) {
+        linkData.isManual = NO;
+      } else {
+        // HTML doesn't say whether a link was manual or automatic, so we
+        // guess.
+        BOOL isAutomatic = [text isEqualToString:url] &&
+                           [LinkStyle fullyMatchesLinkRegexWithConfig:url
+                                                               config:config] &&
+                           [self isWholeWordLinkAt:plainTextRange
+                                            inText:plainText
+                                      storageRange:adjustedRange
+                                    imageLocations:imageLocations];
+        linkData.isManual = !isAutomatic;
+      }
 
       stylePair.styleValue = linkData;
     } else if ([tagName isEqualToString:@"mention"]) {
@@ -932,6 +1004,12 @@
 
 + (NSString *)parseToHtmlFromRange:(NSRange)range
                               host:(id<EnrichedViewHost>)host {
+  return [self parseToHtmlFromRange:range host:host preserveLinkTypes:NO];
+}
+
++ (NSString *)parseToHtmlFromRange:(NSRange)range
+                              host:(id<EnrichedViewHost>)host
+                 preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSInteger offset = range.location;
   NSString *text = [host.textView.textStorage.string substringWithRange:range];
 
@@ -949,6 +1027,7 @@
   BOOL inCheckboxList = NO;
   unichar lastCharacter = 0;
   CustomStyleData *lastCustomStyleData = nil;
+  LinkData *lastLinkData = nil;
 
   for (int i = 0; i < text.length; i++) {
     NSRange currentRange = NSMakeRange(offset + i, 1);
@@ -1098,6 +1177,7 @@
       // clear the previous styles
       previousActiveStyles = [[NSSet<NSNumber *> alloc] init];
       lastCustomStyleData = nil;
+      lastLinkData = nil;
 
       // next character opens new paragraph
       newLine = YES;
@@ -1259,33 +1339,51 @@
         }
       }
 
-      // Force close+reopen if CustomStyle is continuously active but its data
-      // changed, so adjacent runs with different styles produce separate <span>
-      // tags instead of being merged into one.
+      // Force close+reopen of a style that stays active but whose data
+      // changed, so adjacent runs produce separate tags instead of being merged
+      // into one.
+      BOOL (^isContinuouslyActive)(NSNumber *) = ^BOOL(NSNumber *type) {
+        return ![endedStyles member:type] &&
+               [currentActiveStyles member:type] &&
+               [previousActiveStyles member:type];
+      };
+      void (^reopenStyle)(NSNumber *) = ^(NSNumber *type) {
+        [fixedEndedStyles addObject:type];
+        [stylesToBeReAdded addObject:type];
+
+        // Inner styles (e.g. bold) must also close before the tag ends and
+        // reopen inside the new one, otherwise tags cross boundaries. Only
+        // styles open on both sides need it: ones starting here open anyway.
+        for (NSNumber *activeStyle in currentActiveStyles) {
+          if ([activeStyle isEqualToNumber:type] ||
+              [activeStyle isEqualToNumber:@([ImageStyle getType])] ||
+              !isContinuouslyActive(activeStyle)) {
+            continue;
+          }
+          if ([activeStyle integerValue] > [type integerValue]) {
+            [fixedEndedStyles addObject:activeStyle];
+            [stylesToBeReAdded addObject:activeStyle];
+          }
+        }
+      };
+
       NSNumber *customType = @([CustomStyle getType]);
-      if (![endedStyles member:customType] &&
-          [currentActiveStyles member:customType] &&
-          [previousActiveStyles member:customType]) {
+      if (isContinuouslyActive(customType)) {
         CustomStyle *customStyleObj =
             (CustomStyle *)host.stylesDict[customType];
         CustomStyleData *currentData =
             [customStyleObj getStoredCustomStyleDataAt:currentRange.location];
         if (![currentData isEqual:lastCustomStyleData]) {
-          [fixedEndedStyles addObject:customType];
-          [stylesToBeReAdded addObject:customType];
+          reopenStyle(customType);
+        }
+      }
 
-          // Inner styles (e.g. bold) must also close before the span ends and
-          // reopen inside the new span, otherwise tags cross span boundaries.
-          for (NSNumber *activeStyle in currentActiveStyles) {
-            if ([activeStyle isEqualToNumber:customType] ||
-                [activeStyle isEqualToNumber:@([ImageStyle getType])]) {
-              continue;
-            }
-            if ([activeStyle integerValue] > [customType integerValue]) {
-              [fixedEndedStyles addObject:activeStyle];
-              [stylesToBeReAdded addObject:activeStyle];
-            }
-          }
+      NSNumber *linkType = @([LinkStyle getType]);
+      if (isContinuouslyActive(linkType)) {
+        LinkData *currentLinkData = [(LinkStyle *)host.stylesDict[linkType]
+            getLinkDataAt:currentRange.location];
+        if (![currentLinkData isEqual:lastLinkData]) {
+          reopenStyle(linkType);
         }
       }
 
@@ -1321,7 +1419,8 @@
         NSString *tagContent = [self tagContentForStyle:style
                                              openingTag:YES
                                                location:currentRange.location
-                                                   host:host];
+                                                   host:host
+                                      preserveLinkTypes:preserveLinkTypes];
         if ([style isEqualToNumber:@([ImageStyle getType])]) {
           [result
               appendString:[NSString stringWithFormat:@"<%@/>", tagContent]];
@@ -1338,6 +1437,11 @@
       lastCustomStyleData =
           [(CustomStyle *)host.stylesDict[@([CustomStyle getType])]
               getStoredCustomStyleDataAt:currentRange.location];
+      // and LinkData for the same check on links
+      lastLinkData = [currentActiveStyles containsObject:@([LinkStyle getType])]
+                         ? [(LinkStyle *)host.stylesDict[@([LinkStyle getType])]
+                               getLinkDataAt:currentRange.location]
+                         : nil;
 
       // save current styles for next character's checks
       previousActiveStyles = currentActiveStyles;
@@ -1445,6 +1549,18 @@
                       openingTag:(BOOL)openingTag
                         location:(NSInteger)location
                             host:(id<EnrichedViewHost>)host {
+  return [self tagContentForStyle:style
+                       openingTag:openingTag
+                         location:location
+                             host:host
+                preserveLinkTypes:NO];
+}
+
++ (NSString *)tagContentForStyle:(NSNumber *)style
+                      openingTag:(BOOL)openingTag
+                        location:(NSInteger)location
+                            host:(id<EnrichedViewHost>)host
+               preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSString *cssStyleString = [self prepareCssStyleString:location
                                             isOpeningTag:openingTag
                                                     host:host];
@@ -1486,6 +1602,13 @@
         if (data != nullptr && data.url != nullptr) {
           NSString *escapedUrl =
               [NSString stringByEscapingHtmlAttribute:data.url];
+          if (preserveLinkTypes) {
+            return
+                [NSString stringWithFormat:@"a %@=\"%@\" href=\"%@\"",
+                                           PreservedLinkTypeAttribute,
+                                           data.isManual ? @"manual" : @"auto",
+                                           escapedUrl];
+          }
           return [NSString stringWithFormat:@"a href=\"%@\"", escapedUrl];
         }
       }

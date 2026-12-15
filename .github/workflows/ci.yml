@@ -92,6 +92,11 @@ jobs:
           yarn generate:colors
           git diff --exit-code -- ios/extensions/CSSNamedColors.generated.h android/src/main/java/com/swmansion/enriched/common/parser/CSSNamedColors.kt
 
+      - name: Check generated default link regex is up to date
+        run: |
+          yarn generate:link-regex
+          git diff --exit-code -- ios/config/DefaultLinkRegex.generated.h android/src/main/java/com/swmansion/enriched/common/DefaultLinkRegex.kt
+
   test:
     runs-on: ubuntu-latest
     steps:

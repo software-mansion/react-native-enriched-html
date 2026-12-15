@@ -1,0 +1,45 @@
+appId: swmansion.enriched.example
+---
+# Regression test: two links with nothing between them form one word. Loading
+# them from HTML must keep both links, each with its own href. They used to be
+# dropped, or merged into one link when the joined word matched the link regex.
+- launchApp
+
+- tapOn:
+    id: 'toggle-screen-button'
+
+- runFlow:
+    file: '../subflows/set_editor_value.yaml'
+    env:
+      VALUE: '<html><p>Start <a href="https://x.com">First</a><a href="https://y.com">Second</a> end</p></html>'
+
+- tapOn:
+    id: 'toggle-html-button'
+
+- assertVisible:
+    id: 'html-output'
+    text: '.*<a href="https://x.com">First</a><a href="https://y.com">Second</a> end.*'
+
+# Relaunch so the next "Set Value" opens its modal in a fresh session.
+- launchApp
+
+- tapOn:
+    id: 'toggle-screen-button'
+
+# The example app's link regex matches "enriched://aenriched://b" as a whole,
+# so a dropped pair of links would come back as one merged automatic link.
+- runFlow:
+    file: '../subflows/set_editor_value.yaml'
+    env:
+      VALUE: '<html><p><a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end</p></html>'
+
+- tapOn:
+    id: 'toggle-html-button'
+
+- assertVisible:
+    id: 'html-output'
+    text: '.*<a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end.*'
+
+- assertNotVisible:
+    id: 'html-output'
+    text: '.*enriched://aenriched://b.*'

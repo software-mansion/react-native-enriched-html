@@ -16,7 +16,6 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.util.AttributeSet
 import android.util.Log
-import android.util.Patterns
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Gravity
@@ -40,6 +39,7 @@ import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
+import com.swmansion.enriched.common.DEFAULT_LINK_REGEX
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
@@ -131,7 +131,7 @@ class EnrichedTextInputView :
       }
     }
 
-  var linkRegex: Pattern? = Patterns.WEB_URL
+  var linkRegex: Pattern? = DEFAULT_LINK_REGEX
   var spanWatcher: EnrichedSpanWatcher? = null
   var layoutManager: EnrichedTextInputViewLayoutManager = EnrichedTextInputViewLayoutManager(this)
 
@@ -164,7 +164,7 @@ class EnrichedTextInputView :
   private val spannableFactory: EnrichedTextInputSpannableFactory
     get() =
       cachedSpannableFactory
-        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling).also { cachedSpannableFactory = it }
+        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   private var contextMenuItems: List<Pair<Int, String>> = emptyList()
 
@@ -548,6 +548,13 @@ class EnrichedTextInputView :
       setText(newText)
       applyLineSpacing()
 
+      // The text watcher skips link detection during a transaction, so detect
+      // automatic links in the new value here.
+      val spannable = text as? Spannable
+      if (shouldParseHtml && spannable != null) {
+        parametrizedStyles?.detectLinksInRange(spannable, 0, spannable.length)
+      }
+
       observeAsyncImages()
 
       // Scroll to the last line of text
@@ -642,12 +649,21 @@ class EnrichedTextInputView :
   }
 
   fun setColor(colorInt: Int?) {
-    if (colorInt == null) {
-      setTextColor(Color.BLACK)
-      return
-    }
+    val resolvedColor = colorInt ?: Color.BLACK
 
-    setTextColor(colorInt)
+    setTextColor(resolvedColor)
+    // Invalidate the spannable factory so that it is recreated with the new text color
+    cachedSpannableFactory = null
+    refreshImagePlaceholderTints(resolvedColor)
+  }
+
+  private fun refreshImagePlaceholderTints(color: Int) {
+    val liveText = text ?: return
+    val spans = liveText.getSpans(0, liveText.length, EnrichedInputImageSpan::class.java)
+
+    for (span in spans) {
+      span.refreshPlaceholderTint(color)
+    }
   }
 
   fun setFontSize(size: Float) {
@@ -743,13 +759,8 @@ class EnrichedTextInputView :
 
   fun setLinkRegex(config: ReadableMap?) {
     val patternStr = config?.getString("pattern")
-    if (patternStr == null) {
-      linkRegex = Patterns.WEB_URL
-      return
-    }
-
-    if (config.getBoolean("isDefault")) {
-      linkRegex = Patterns.WEB_URL
+    if (config == null || patternStr == null || config.getBoolean("isDefault")) {
+      linkRegex = DEFAULT_LINK_REGEX
       return
     }
 
@@ -762,12 +773,13 @@ class EnrichedTextInputView :
     if (config.getBoolean("caseInsensitive")) flags = flags or Pattern.CASE_INSENSITIVE
     if (config.getBoolean("dotAll")) flags = flags or Pattern.DOTALL
 
-    try {
-      linkRegex = Pattern.compile("(?s).*?($patternStr).*", flags)
-    } catch (_: PatternSyntaxException) {
-      Log.w(TAG, "Invalid link regex pattern: $patternStr")
-      linkRegex = Patterns.WEB_URL
-    }
+    linkRegex =
+      try {
+        Pattern.compile(patternStr, flags)
+      } catch (_: PatternSyntaxException) {
+        Log.w(TAG, "Invalid link regex pattern: $patternStr")
+        DEFAULT_LINK_REGEX
+      }
   }
 
   fun setContextMenuItems(items: ReadableArray?) {
