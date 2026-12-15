@@ -11,147 +11,129 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.graphics.drawable.toDrawable
-import com.facebook.common.memory.PooledByteBuffer
-import com.facebook.common.references.CloseableReference
-import com.facebook.datasource.BaseDataSubscriber
-import com.facebook.datasource.DataSource
-import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.react.modules.network.ForwardingCookieHandler
+import com.facebook.react.modules.network.OkHttpClientProvider
+import com.facebook.react.modules.network.ReactCookieJarContainer
+import okhttp3.Cache
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.JavaNetCookieJar
+import okhttp3.Request
+import okhttp3.Response
+import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Fresco shares downloads by URI. Spans of the same size also share the initial decode. */
-object EnrichedImageLoader {
+internal object EnrichedImageLoader {
   private const val TAG = "EnrichedImageLoader"
-  private const val FETCH_TIMEOUT_MS = 30_000L
+  private const val CACHE_SIZE_BYTES = 10L * 1024 * 1024
+
+  private val client by lazy {
+    val base = OkHttpClientProvider.getOkHttpClient()
+    val builder = base.newBuilder()
+    if (base.cookieJar is ReactCookieJarContainer) {
+      // Keep React Native's cookie validation without mutating its shared client.
+      val cookies = ReactCookieJarContainer()
+      cookies.setCookieJar(JavaNetCookieJar(ForwardingCookieHandler()))
+      builder.cookieJar(cookies)
+    }
+    if (base.callTimeoutMillis == 0) {
+      builder.callTimeout(60, TimeUnit.SECONDS)
+    }
+    if (base.cache == null) {
+      val directory = File(ResourceManager.getCacheDir(), "enriched-inline-images")
+      builder.cache(Cache(directory, CACHE_SIZE_BYTES))
+    }
+    builder.build()
+  }
 
   private val mainHandler = Handler(Looper.getMainLooper())
-  private val pipeline by lazy { InlineImagePipeline(Fresco.getImagePipeline()) }
+  private val decodeExecutor = Executors.newFixedThreadPool(2)
 
-  private val decodeExecutor =
-    Executors.newFixedThreadPool(2) { runnable ->
-      Thread(runnable, TAG).apply { isDaemon = true }
-    }
+  private class Target(
+    val width: Int,
+    val height: Int,
+    val callback: (Drawable?) -> Unit,
+  )
 
-  private val pending = HashMap<String, MutableList<(Drawable?) -> Unit>>()
+  private val pending = mutableMapOf<String, MutableList<Target>>()
 
-  /**
-   * Loads and decodes [uri], downsampling the image so that it is no larger than needed to cover
-   * [targetWidthPx] x [targetHeightPx]. [callback] is always invoked on the main thread and
-   * receives null when the image could not be loaded.
-   */
+  /** Share the download across display sizes. OkHttp handles freshness and revalidation. */
   fun load(
     uri: String,
     targetWidthPx: Int,
     targetHeightPx: Int,
     callback: (Drawable?) -> Unit,
   ) {
-    val key = "$uri|${targetWidthPx}x$targetHeightPx"
+    synchronized(pending) {
+      val targets = pending.getOrPut(uri) { mutableListOf() }
+      targets.add(Target(targetWidthPx, targetHeightPx, callback))
+      if (targets.size > 1) return
+    }
 
-    val requestWaiters =
-      synchronized(pending) {
-        val waiters = pending[key]
-        if (waiters != null) {
-          waiters.add(callback)
-          return
-        }
-        mutableListOf(callback).also { pending[key] = it }
-      }
-
-    fetch(uri) { bytes -> onFetched(key, requestWaiters, targetWidthPx, targetHeightPx, bytes) }
-  }
-
-  private fun fetch(
-    uri: String,
-    onBytes: (ByteArray?) -> Unit,
-  ) {
-    if (!Fresco.hasBeenInitialized()) {
-      Log.e(TAG, "Fresco is not initialised, cannot load: $uri")
-      onBytes(null)
+    val url = uri.toHttpUrlOrNull()
+    if (url == null) {
+      complete(uri, null)
       return
     }
 
-    val source = pipeline.fetch(uri)
-    val completed = AtomicBoolean()
-    val timeout =
-      Runnable {
-        if (!source.isFinished && completed.compareAndSet(false, true)) {
-          source.close()
-          onBytes(null)
-        }
-      }
-
-    fun claimCompletion(): Boolean {
-      if (!completed.compareAndSet(false, true)) return false
-      mainHandler.removeCallbacks(timeout)
-      return true
-    }
-
-    mainHandler.postDelayed(timeout, FETCH_TIMEOUT_MS)
-    source.subscribe(
-      object : BaseDataSubscriber<CloseableReference<PooledByteBuffer>>() {
-        override fun onNewResultImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
-          if (!dataSource.isFinished || !claimCompletion()) return
-
-          val reference = dataSource.result
-          decodeExecutor.execute {
-            val bytes =
-              try {
-                reference?.get()?.let { buffer ->
-                  ByteArray(buffer.size()).also { buffer.read(0, it, 0, it.size) }
-                }
-              } finally {
-                CloseableReference.closeSafely(reference)
-              }
-            onBytes(bytes)
-          }
+    val request = Request.Builder().url(url).build()
+    client.newCall(request).enqueue(
+      object : Callback {
+        override fun onFailure(
+          call: Call,
+          e: IOException,
+        ) {
+          complete(uri, null)
         }
 
-        override fun onFailureImpl(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
-          if (!claimCompletion()) return
-          Log.e(TAG, "Failed to load: $uri", dataSource.failureCause)
-          onBytes(null)
-        }
-
-        override fun onCancellation(dataSource: DataSource<CloseableReference<PooledByteBuffer>>) {
-          if (claimCompletion()) onBytes(null)
+        override fun onResponse(
+          call: Call,
+          response: Response,
+        ) {
+          val bytes =
+            try {
+              response.use { if (it.isSuccessful) it.body?.bytes() else null }
+            } catch (_: IOException) {
+              null
+            }
+          complete(uri, bytes)
         }
       },
-      Runnable::run,
     )
   }
 
-  private fun onFetched(
-    key: String,
-    requestWaiters: List<(Drawable?) -> Unit>,
-    targetWidthPx: Int,
-    targetHeightPx: Int,
+  private fun complete(
+    uri: String,
     bytes: ByteArray?,
   ) {
-    val decoded = bytes?.let { decode(it, targetWidthPx, targetHeightPx) }
-    val waiters =
-      synchronized(pending) {
-        if (pending[key] !== requestWaiters) return
-        pending.remove(key)
-      } ?: return
-
-    if (bytes == null || decoded == null) {
-      runOnMain { waiters.forEach { it(null) } }
+    val targets = synchronized(pending) { pending.remove(uri) } ?: return
+    if (bytes == null) {
+      mainHandler.post { targets.forEach { it.callback(null) } }
       return
     }
 
-    if (decoded is BitmapDrawable) {
-      runOnMain { waiters.forEach { it(decoded.bitmap.toDrawable(Resources.getSystem())) } }
-      return
-    }
-
-    // Each animated drawable needs its own playback state.
-    waiters.forEachIndexed { index, callback ->
-      val drawable = if (index == 0) decoded else decode(bytes, targetWidthPx, targetHeightPx)
-      runOnMain { callback(drawable) }
+    decodeExecutor.execute {
+      for (group in targets.groupBy { it.width to it.height }.values) {
+        val first = group.first()
+        val decoded = decode(bytes, first.width, first.height)
+        // Static images can share pixels, but animations need independent playback state.
+        group.forEachIndexed { index, target ->
+          val drawable =
+            when {
+              decoded is BitmapDrawable -> decoded.bitmap.toDrawable(Resources.getSystem())
+              index == 0 || decoded == null -> decoded
+              else -> decode(bytes, target.width, target.height)
+            }
+          mainHandler.post { target.callback(drawable) }
+        }
+      }
     }
   }
 
@@ -226,13 +208,5 @@ object EnrichedImageLoader {
     }
 
     return min(1f, max(targetWidth / imageWidth.toFloat(), targetHeight / imageHeight.toFloat()))
-  }
-
-  private fun runOnMain(block: () -> Unit) {
-    if (Looper.myLooper() == Looper.getMainLooper()) {
-      block()
-    } else {
-      mainHandler.post(block)
-    }
   }
 }

@@ -61,7 +61,7 @@ static NSCache<id, UIImage *> *ImageAttachmentCache(void) {
 
 typedef void (^ImageCompletion)(UIImage *image);
 
-// Called on the main thread, which owns the waiting lists and delivers results.
+// Called on the main thread, which also delivers results.
 + (void)loadImageWithURI:(NSString *)uri
               completion:(ImageCompletion)completion {
   NSURL *url = uri.length ? [NSURL URLWithString:uri] : nil;
@@ -83,13 +83,25 @@ typedef void (^ImageCompletion)(UIImage *image);
 
   static NSMutableDictionary<NSString *, NSMutableArray<ImageCompletion> *>
       *pending = [NSMutableDictionary dictionary];
-  if (pending[uri]) {
-    [pending[uri] addObject:completion];
-    return;
+  @synchronized(pending) {
+    if (pending[uri]) {
+      [pending[uri] addObject:completion];
+      return;
+    }
+    pending[uri] = [NSMutableArray arrayWithObject:completion];
   }
-  pending[uri] = [NSMutableArray arrayWithObject:completion];
+
+  NSArray<ImageCompletion> * (^takeCallbacks)(void) = ^{
+    @synchronized(pending) {
+      NSArray<ImageCompletion> *callbacks = pending[uri];
+      [pending removeObjectForKey:uri];
+      return callbacks;
+    }
+  };
 
   void (^decodeAndNotify)(NSData *, id) = ^(NSData *bytes, id cacheKey) {
+    // New remote loads must check HTTP freshness even while we decode.
+    NSArray<ImageCompletion> *callbacks = isRemote ? takeCallbacks() : nil;
     UIImage *image =
         cacheKey ? [ImageAttachmentCache() objectForKey:cacheKey] : nil;
     if (!image && bytes) {
@@ -104,9 +116,10 @@ typedef void (^ImageCompletion)(UIImage *image);
                                      cost:cost + (isRemote ? bytes.length : 0)];
       }
     }
+    if (!isRemote) {
+      callbacks = takeCallbacks();
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
-      NSArray<ImageCompletion> *callbacks = pending[uri];
-      [pending removeObjectForKey:uri];
       for (ImageCompletion callback in callbacks) {
         callback(image);
       }
