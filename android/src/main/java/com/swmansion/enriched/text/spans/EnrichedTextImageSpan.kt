@@ -4,6 +4,7 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import androidx.core.graphics.drawable.DrawableCompat
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.swmansion.enriched.R
@@ -20,7 +21,8 @@ class EnrichedTextImageSpan(
   source: String,
   width: Int,
   height: Int,
-) : EnrichedImageSpan(drawable, source, width, height),
+  isStaticPlaceholder: Boolean = false,
+) : EnrichedImageSpan(drawable, source, width, height, isStaticPlaceholder),
   EnrichedTextSpan,
   EnrichedTextClickableSpan {
   override val dependsOnHtmlStyle = false
@@ -66,14 +68,18 @@ class EnrichedTextImageSpan(
       src: String,
       width: Int,
       height: Int,
+      placeholderTintColor: Int,
     ): EnrichedImageSpan {
-      var imgDrawable = prepareDrawableForImage(src, width, height)
+      var imgDrawable = prepareDrawableForImage(src, width, height, placeholderTintColor)
+      var isStaticPlaceholder = false
 
       if (imgDrawable == null) {
         imgDrawable = ResourceManager.getDrawableResource(R.drawable.broken_image)
+        isStaticPlaceholder = true
+        DrawableCompat.setTint(imgDrawable, placeholderTintColor)
       }
 
-      return EnrichedTextImageSpan(imgDrawable, src, width, height)
+      return EnrichedTextImageSpan(imgDrawable, src, width, height, isStaticPlaceholder)
     }
   }
 }
