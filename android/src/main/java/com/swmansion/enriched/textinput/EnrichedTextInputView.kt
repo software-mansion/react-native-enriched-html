@@ -138,7 +138,6 @@ class EnrichedTextInputView :
   var shouldEmitHtml: Boolean = false
   var shouldEmitOnChangeText: Boolean = false
   var shouldEmitOnScroll: Boolean = false
-  var experimentalSynchronousEvents: Boolean = false
   var useHtmlNormalizer: Boolean = false
 
   // Pair: (trigger, style)
@@ -232,7 +231,6 @@ class EnrichedTextInputView :
           inputConnection,
           context as ReactContext,
           this,
-          experimentalSynchronousEvents,
         )
     }
 
@@ -315,7 +313,6 @@ class EnrichedTextInputView :
         surfaceId,
         id,
         text,
-        experimentalSynchronousEvents,
       ),
     )
   }
@@ -389,7 +386,6 @@ class EnrichedTextInputView :
         id,
         dipHorizontal,
         dipVertical,
-        experimentalSynchronousEvents,
       ),
     )
   }
@@ -418,9 +414,9 @@ class EnrichedTextInputView :
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(context, id)
 
     if (focused) {
-      dispatcher?.dispatchEvent(OnInputFocusEvent(surfaceId, id, experimentalSynchronousEvents))
+      dispatcher?.dispatchEvent(OnInputFocusEvent(surfaceId, id))
     } else {
-      dispatcher?.dispatchEvent(OnInputBlurEvent(surfaceId, id, experimentalSynchronousEvents))
+      dispatcher?.dispatchEvent(OnInputBlurEvent(surfaceId, id))
     }
   }
 
@@ -878,7 +874,6 @@ class EnrichedTextInputView :
         visibleStart,
         visibleEnd,
         styleState,
-        experimentalSynchronousEvents,
       ),
     )
   }
@@ -1147,7 +1142,7 @@ class EnrichedTextInputView :
     val reactContext = context as ReactContext
     val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
-    dispatcher?.dispatchEvent(OnRequestHtmlResultEvent(surfaceId, id, requestId, html, experimentalSynchronousEvents))
+    dispatcher?.dispatchEvent(OnRequestHtmlResultEvent(surfaceId, id, requestId, html))
   }
 
   // Sometimes setting up style triggers many changes in sequence

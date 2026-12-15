@@ -58,7 +58,6 @@ class MentionHandler(
         view.id,
         indicator,
         text,
-        view.experimentalSynchronousEvents,
       ),
     )
   }

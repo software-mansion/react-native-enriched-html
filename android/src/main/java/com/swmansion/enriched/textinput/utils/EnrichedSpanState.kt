@@ -301,7 +301,6 @@ class EnrichedSpanState(
         surfaceId,
         view.id,
         payload,
-        view.experimentalSynchronousEvents,
       ),
     )
   }

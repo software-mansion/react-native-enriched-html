@@ -429,9 +429,7 @@ export interface NativeProps extends ViewProps {
   isOnChangeTextSet: boolean;
   // Used for onScroll event performance optimization
   isOnScrollSet: boolean;
-
-  // Experimental
-  androidExperimentalSynchronousEvents: boolean;
+  // External Html normalization
   useHtmlNormalizer: boolean;
 }
 
