@@ -1,6 +1,7 @@
 package com.swmansion.enriched.textinput
 
 import android.text.Editable
+import android.text.Spanned
 import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputConnection
@@ -9,7 +10,6 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.swmansion.enriched.textinput.events.OnInputKeyPressEvent
 import com.swmansion.enriched.textinput.spans.EnrichedSpans
-import com.swmansion.enriched.textinput.utils.getSafeSpanBoundaries
 
 // This class is based on the implementation from Facebook React Native to provide 'onKeyPress' API on android.
 // Original source:
@@ -26,10 +26,13 @@ class EnrichedTextInputConnectionWrapper(
     val end: Int,
   )
 
+  // Marks the composing text in the editable. It is inclusive at both ends, so it grows to cover
+  // the text the IME puts in its place, and it moves with any edit the text watchers make during
+  // the replacement, such as a shortcut removing its delimiters.
+  private class ComposingRangeMarker
+
   private data class ComposingTextSnapshot(
-    val start: Int,
-    val end: Int,
-    val editableLength: Int,
+    val marker: ComposingRangeMarker,
     val text: String,
     val inlineSpans: List<InlineSpanSnapshot>,
   )
@@ -61,8 +64,8 @@ class EnrichedTextInputConnectionWrapper(
 
     val consumed = super.setComposingText(text, newCursorPosition)
 
-    if (consumed && composingTextSnapshot != null) {
-      restoreInlineSpans(composingTextSnapshot, previousSelectionStart, previousSelectionEnd)
+    if (composingTextSnapshot != null) {
+      restoreInlineSpans(composingTextSnapshot, consumed, previousSelectionStart, previousSelectionEnd)
     }
 
     val currentSelectionStart = editText.selectionStart
@@ -95,10 +98,11 @@ class EnrichedTextInputConnectionWrapper(
     val inlineSpans = captureInlineSpans(editable, composingStart, composingEnd)
     if (inlineSpans.isEmpty()) return null
 
+    val marker = ComposingRangeMarker()
+    editable.setSpan(marker, composingStart, composingEnd, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+
     return ComposingTextSnapshot(
-      start = composingStart,
-      end = composingEnd,
-      editableLength = editable.length,
+      marker = marker,
       text = editable.substring(composingStart, composingEnd),
       inlineSpans = inlineSpans,
     )
@@ -124,18 +128,15 @@ class EnrichedTextInputConnectionWrapper(
 
   private fun restoreInlineSpans(
     snapshot: ComposingTextSnapshot,
+    consumed: Boolean,
     previousSelectionStart: Int,
     previousSelectionEnd: Int,
   ) {
     val editable = editText.text ?: return
-    val previousComposingLength = snapshot.end - snapshot.start
-    val currentComposingLength =
-      editable.length - (snapshot.editableLength - previousComposingLength)
-    if (currentComposingLength <= 0) return
-
-    val (currentComposingStart, currentComposingEnd) =
-      editable.getSafeSpanBoundaries(snapshot.start, snapshot.start + currentComposingLength)
-    if (currentComposingStart >= currentComposingEnd) return
+    val currentComposingStart = editable.getSpanStart(snapshot.marker)
+    val currentComposingEnd = editable.getSpanEnd(snapshot.marker)
+    editable.removeSpan(snapshot.marker)
+    if (!consumed || currentComposingStart < 0 || currentComposingStart >= currentComposingEnd) return
 
     val currentComposingText = editable.substring(currentComposingStart, currentComposingEnd)
     val commonPrefixLength = commonPrefixLength(snapshot.text, currentComposingText)
@@ -145,6 +146,9 @@ class EnrichedTextInputConnectionWrapper(
         currentComposingText,
         commonPrefixLength,
       )
+
+    val stylesToRevalidate =
+      stylesToRevalidate(snapshot, previousSelectionStart, previousSelectionEnd)
 
     for (inlineSpan in snapshot.inlineSpans) {
       restoreSnapshotIntersection(
@@ -166,15 +170,32 @@ class EnrichedTextInputConnectionWrapper(
       )
     }
 
-    // The selection callback inside the replacement validated the caret styles before the
-    // spans above were restored. Validate again so the toolbar matches the restored text, but
-    // only when the caret moved: otherwise a style toggled at the caret is still pending.
+    for (style in stylesToRevalidate) {
+      editText.spanState?.setStart(style, editText.selection?.getInlineStyleStart(style))
+    }
+  }
+
+  // The selection callback inside the replacement validated the caret styles before the spans
+  // were restored, so a restored style can be missing from the toolbar. Returns the styles to
+  // validate again once they are restored. Only when the caret moved: otherwise a style toggled
+  // at the caret is still pending. And only the styles whose state still matches the caret:
+  // a different value was set on purpose during the replacement, e.g. by a shortcut.
+  private fun stylesToRevalidate(
+    snapshot: ComposingTextSnapshot,
+    previousSelectionStart: Int,
+    previousSelectionEnd: Int,
+  ): List<String> {
     val caretMoved =
       editText.selectionStart != previousSelectionStart ||
         editText.selectionEnd != previousSelectionEnd
-    if (caretMoved) {
-      editText.selection?.validateStyles()
-    }
+    if (!caretMoved) return emptyList()
+
+    val spanState = editText.spanState ?: return emptyList()
+    val selection = editText.selection ?: return emptyList()
+    return snapshot.inlineSpans
+      .map { it.style }
+      .distinct()
+      .filter { style -> spanState.getStart(style) == selection.getInlineStyleStart(style) }
   }
 
   private fun restoreSnapshotIntersection(
@@ -254,8 +275,8 @@ class EnrichedTextInputConnectionWrapper(
     val previousSelectionEnd = editText.selectionEnd
     val composingTextSnapshot = captureComposingText()
     val consumed = super.commitText(text, newCursorPosition)
-    if (consumed && composingTextSnapshot != null) {
-      restoreInlineSpans(composingTextSnapshot, previousSelectionStart, previousSelectionEnd)
+    if (composingTextSnapshot != null) {
+      restoreInlineSpans(composingTextSnapshot, consumed, previousSelectionStart, previousSelectionEnd)
     }
     return consumed
   }
