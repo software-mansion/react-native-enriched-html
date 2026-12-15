@@ -62,7 +62,9 @@ class EnrichedTextView : AppCompatTextView {
 
   private var cachedSpannableFactory: EnrichedTextSpanFactory? = null
   private val spannableFactory: EnrichedTextSpanFactory
-    get() = cachedSpannableFactory ?: EnrichedTextSpanFactory(context.assets, allowFontScaling).also { cachedSpannableFactory = it }
+    get() =
+      cachedSpannableFactory
+        ?: EnrichedTextSpanFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   // We keep the parsedText around so that when an async image finishes loading we can re-call
   // setText with the same instance and force the TextView to rebuild its layout.
@@ -320,12 +322,21 @@ class EnrichedTextView : AppCompatTextView {
   }
 
   fun setColor(colorInt: Int?) {
-    if (colorInt == null) {
-      setTextColor(Color.BLACK)
-      return
-    }
+    val resolvedColor = colorInt ?: Color.BLACK
 
-    setTextColor(colorInt)
+    setTextColor(resolvedColor)
+    // Invalidate the spannable factory so that it is recreated with the new text color
+    cachedSpannableFactory = null
+    refreshImagePlaceholderTints(resolvedColor)
+  }
+
+  private fun refreshImagePlaceholderTints(color: Int) {
+    val spanned = text as? Spanned ?: return
+    val spans = spanned.getSpans(0, spanned.length, EnrichedTextImageSpan::class.java)
+
+    for (span in spans) {
+      span.refreshPlaceholderTint(color)
+    }
   }
 
   fun setFontSize(size: Float) {

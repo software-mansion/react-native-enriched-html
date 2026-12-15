@@ -24,6 +24,9 @@ open class EnrichedMentionSpan(
     val mentionsStyle = enrichedStyle.mentionsStyle[indicator] ?: return
     textPaint.color = mentionsStyle.color
     textPaint.isUnderlineText = mentionsStyle.underline
+    // The mention draws its own background, so drop any text background (e.g. from a custom style)
+    // that would otherwise be painted over it.
+    textPaint.bgColor = 0
   }
 
   fun getAttributes(): Map<String, String> = attributes
