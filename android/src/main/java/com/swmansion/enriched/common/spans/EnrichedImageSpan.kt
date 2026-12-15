@@ -13,12 +13,15 @@ import android.os.Looper
 import android.text.Spannable
 import android.text.style.ImageSpan
 import android.util.Log
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withSave
 import com.swmansion.enriched.common.AsyncDrawable
 import com.swmansion.enriched.common.ForceRedrawSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
+import com.swmansion.enriched.common.warnOnUnsupportedImage
 import java.io.File
+import java.io.IOException
 
 open class EnrichedImageSpan :
   ImageSpan,
@@ -27,9 +30,28 @@ open class EnrichedImageSpan :
   private var width: Int = 0
   private var height: Int = 0
 
-  constructor(drawable: Drawable, source: String, width: Int, height: Int) : super(drawable, source, ALIGN_BASELINE) {
+  private var isStaticPlaceholder: Boolean = false
+
+  constructor(
+    drawable: Drawable,
+    source: String,
+    width: Int,
+    height: Int,
+    isStaticPlaceholder: Boolean = false,
+  ) : super(drawable, source, ALIGN_BASELINE) {
     this.width = width
     this.height = height
+    this.isStaticPlaceholder = isStaticPlaceholder
+  }
+
+  fun refreshPlaceholderTint(color: Int) {
+    val d = drawable
+
+    if (d is AsyncDrawable) {
+      d.applyPlaceholderTint(color)
+    } else if (isStaticPlaceholder) {
+      DrawableCompat.setTint(d, color)
+    }
   }
 
   override fun draw(
@@ -146,20 +168,26 @@ open class EnrichedImageSpan :
       src: String,
       width: Int,
       height: Int,
+      placeholderTintColor: Int,
     ): Drawable? {
       var cleanPath = src
 
       if (cleanPath.startsWith("http://") || cleanPath.startsWith("https://")) {
-        return AsyncDrawable(cleanPath)
+        return AsyncDrawable(cleanPath, placeholderTintColor)
       }
 
       if (cleanPath.startsWith("file://")) {
         cleanPath = cleanPath.substring(7)
       }
 
+      val file = File(cleanPath)
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
         return try {
-          val bitmap = BitmapFactory.decodeFile(cleanPath) ?: return null
+          val bitmap = BitmapFactory.decodeFile(cleanPath)
+          if (bitmap == null) {
+            warnOnUnsupportedImage(file)
+            return null
+          }
           val drawable = bitmap.toDrawable(Resources.getSystem())
           drawable.setBounds(0, 0, bitmap.width, bitmap.height)
           return drawable
@@ -170,7 +198,6 @@ open class EnrichedImageSpan :
       }
 
       return try {
-        val file = File(cleanPath)
         val source = ImageDecoder.createSource(file)
 
         val density = Resources.getSystem().displayMetrics.density
@@ -190,6 +217,9 @@ open class EnrichedImageSpan :
         drawable
       } catch (e: Exception) {
         Log.e("EnrichedImageSpan", "Failed to load image: $cleanPath", e)
+        if (e is IOException) {
+          warnOnUnsupportedImage(file)
+        }
         null
       }
     }

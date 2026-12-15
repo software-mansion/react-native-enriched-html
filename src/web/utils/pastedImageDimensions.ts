@@ -17,7 +17,7 @@ export async function readImageDimensionsFromBlob(
   }
 }
 
-function tryImageElementDimensions(
+export function tryImageElementDimensions(
   url: string
 ): Promise<{ width: number; height: number }> {
   return new Promise((resolve) => {

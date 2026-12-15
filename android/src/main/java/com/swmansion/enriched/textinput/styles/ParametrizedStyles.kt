@@ -7,6 +7,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
+import com.swmansion.enriched.common.fullyMatches
 import com.swmansion.enriched.textinput.EnrichedTextInputView
 import com.swmansion.enriched.textinput.spans.EnrichedInputImageSpan
 import com.swmansion.enriched.textinput.spans.EnrichedInputLinkSpan
@@ -57,17 +58,17 @@ class ParametrizedStyles(
       spannable.removeSpan(span)
     }
 
+    val isTextUnchanged =
+      start != end && spannable.substring(start, end).replace(EnrichedConstants.ZWS_STRING, "") == text
+
     if (start == end) {
       spannable.insert(start, text)
-    } else {
+    } else if (!isTextUnchanged) {
       spannable.replace(start, end, text)
     }
 
-    val spanEnd = start + text.length
-    val span = EnrichedInputLinkSpan(url, view.htmlStyle, true)
-    val (safeStart, safeEnd) = spannable.getSafeSpanBoundaries(start, spanEnd)
-    spannable.setSpan(span, safeStart, safeEnd, EnrichedSpanFlags.forSpan(span))
-
+    val spanEnd = if (isTextUnchanged) end else start + text.length
+    applyManualLinkSpan(spannable, start, spanEnd, url)
     view.selection?.validateStyles()
     isSettingLinkSpan = false
   }
@@ -93,6 +94,7 @@ class ParametrizedStyles(
     startCursorPosition: Int,
     endCursorPosition: Int,
   ) {
+    afterTextChangedManualLinks(startCursorPosition, endCursorPosition)
     afterTextChangedLinks(startCursorPosition, endCursorPosition)
     detectActiveMention(s, startCursorPosition)
   }
@@ -145,7 +147,8 @@ class ParametrizedStyles(
       spannable.removeSpan(span)
     }
 
-    val wordsRegex = Regex("\\S+")
+    // Words are split on any whitespace, no-break spaces (\p{Z}) included.
+    val wordsRegex = Regex("[^\\s\\p{Z}]+")
     for (wordMatch in wordsRegex.findAll(contextText)) {
       var word = wordMatch.value
       var wordStart = wordMatch.range.first
@@ -156,31 +159,44 @@ class ParametrizedStyles(
         wordStart += 1
       }
 
-      // Loop over words and detect links
-      val matcher = regex.matcher(word)
-      while (matcher.find()) {
-        val linkStart = matcher.start()
-        val linkEnd = matcher.end()
+      // A word is an automatic link only when the whole word matches the regex
+      if (!regex.fullyMatches(word)) continue
 
-        val spanStart = start + wordStart + linkStart
-        val spanEnd = start + wordStart + linkEnd
+      val (safeStart, safeEnd) =
+        spannable.getSafeSpanBoundaries(start + wordStart, start + wordStart + word.length)
 
-        val (safeStart, safeEnd) = spannable.getSafeSpanBoundaries(spanStart, spanEnd)
+      // Words with inline code, a code block or a mention in them are never links
+      if (hasLinkBlockingStyle(spannable, safeStart, safeEnd)) continue
 
-        // Do not overwrite a manual link span with an auto-detected one
-        val overlappingManual =
-          spannable
-            .getSpans(safeStart, safeEnd, EnrichedInputLinkSpan::class.java)
-            .any { it.getIsManual() }
-        if (overlappingManual) continue
+      // Do not overwrite a manual link span with an auto-detected one
+      val overlappingManual =
+        spannable
+          .getSpans(safeStart, safeEnd, EnrichedInputLinkSpan::class.java)
+          .any { it.getIsManual() }
+      if (overlappingManual) continue
 
-        val span = EnrichedInputLinkSpan(matcher.group(), view.htmlStyle)
-        spannable.setSpan(
-          span,
-          safeStart,
-          safeEnd,
-          EnrichedSpanFlags.forSpan(span),
-        )
+      val span = EnrichedInputLinkSpan(word, view.htmlStyle)
+      spannable.setSpan(
+        span,
+        safeStart,
+        safeEnd,
+        EnrichedSpanFlags.forSpan(span),
+      )
+    }
+  }
+
+  private fun hasLinkBlockingStyle(
+    spannable: Spannable,
+    start: Int,
+    end: Int,
+  ): Boolean {
+    val blockingStyles =
+      EnrichedSpans.getMergingConfigForStyle(EnrichedSpans.LINK, view.htmlStyle)?.blockingStyles ?: return false
+    return blockingStyles.any { style ->
+      val clazz = EnrichedSpans.allSpans[style]?.clazz ?: return@any false
+      // check for a real overlap
+      spannable.getSpans(start, end, clazz).any {
+        spannable.getSpanStart(it) < end && spannable.getSpanEnd(it) > start
       }
     }
   }
@@ -244,6 +260,54 @@ class ParametrizedStyles(
     }
 
     return true
+  }
+
+  private fun afterTextChangedManualLinks(
+    editStart: Int,
+    editEnd: Int,
+  ) {
+    if (isSettingLinkSpan) return
+    val spannable = view.text as? Spannable ?: return
+    if (spannable.subSequence(editStart, editEnd).none { it == '\n' || it == '\r' }) return
+
+    spannable
+      .getSpans(editStart, editEnd, EnrichedInputLinkSpan::class.java)
+      .filter { it.getIsManual() }
+      .forEach { splitManualLinkOnNewlines(spannable, it) }
+  }
+
+  private fun splitManualLinkOnNewlines(
+    spannable: Spannable,
+    span: EnrichedInputLinkSpan,
+  ) {
+    val start = spannable.getSpanStart(span)
+    val end = spannable.getSpanEnd(span)
+    val url = span.getUrl()
+    spannable.removeSpan(span)
+
+    var runStart = start
+    for (i in start..end) {
+      if (i == end || spannable[i] == '\n' || spannable[i] == '\r') {
+        if (runStart < i) applyManualLinkSpan(spannable, runStart, i, url)
+        runStart = i + 1
+      }
+    }
+  }
+
+  private fun applyManualLinkSpan(
+    spannable: Spannable,
+    start: Int,
+    end: Int,
+    url: String,
+  ) {
+    val (safeStart, safeEnd) = spannable.getSafeSpanBoundaries(start, end)
+    val span = EnrichedInputLinkSpan(url, view.htmlStyle, true)
+    spannable.setSpan(
+      span,
+      safeStart,
+      safeEnd,
+      EnrichedSpanFlags.forSpan(span),
+    )
   }
 
   private fun afterTextChangedLinks(
@@ -355,7 +419,7 @@ class ParametrizedStyles(
     }
 
     val (imageStart, imageEnd) = spannable.getSafeSpanBoundaries(start, start + 1)
-    val span = EnrichedInputImageSpan.createEnrichedImageSpan(src, width.toInt(), height.toInt())
+    val span = EnrichedInputImageSpan.createEnrichedImageSpan(src, width.toInt(), height.toInt(), view.currentTextColor)
     span.observeAsyncDrawableLoaded(view.text)
 
     spannable.setSpan(span, imageStart, imageEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)

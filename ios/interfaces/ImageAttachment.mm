@@ -1,6 +1,7 @@
 #import "ImageAttachment.h"
 #import "extensions/ImageExtension.h"
 #import "utils/AttachmentLayoutUtils.h"
+#import <React/RCTLog.h>
 
 // NSTextStorage frequently recreates NSTextAttachment objects during attribute
 // invalidation (e.g. on every keystroke). Without this cache each recreation
@@ -93,8 +94,18 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
     // UIImage for GIFs and WebPs.
     UIImage *img = bytes ? [UIImage animatedImageWithData:bytes]
                          : [UIImage systemImageNamed:@"photo"];
+    NSString *unsupportedFormat = bytes != nil && img == nil
+                                      ? EnrichedUnsupportedImageFormat(bytes)
+                                      : nil;
 
     dispatch_async(dispatch_get_main_queue(), ^{
+      if (unsupportedFormat != nil &&
+          !self.imageData.didWarnForUnsupportedFormat) {
+        self.imageData.didWarnForUnsupportedFormat = YES;
+        RCTLogWarn(
+            @"[EnrichedHTML] Unsupported inline image format (%@) on iOS.",
+            unsupportedFormat);
+      }
       if (bytes != nil && img != nil && self.uri.length > 0) {
         CGFloat scale = img.scale;
         // Calculate true byte cost based on pixels

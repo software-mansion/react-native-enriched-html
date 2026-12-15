@@ -4,11 +4,13 @@ import android.text.Editable
 import android.text.Spannable
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
+import com.swmansion.enriched.common.CustomStyle
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.textinput.EnrichedTextInputView
 import com.swmansion.enriched.textinput.events.OnChangeSelectionEvent
 import com.swmansion.enriched.textinput.events.OnLinkDetectedEvent
 import com.swmansion.enriched.textinput.events.OnMentionDetectedEvent
+import com.swmansion.enriched.textinput.spans.EnrichedInputCustomStyleSpan
 import com.swmansion.enriched.textinput.spans.EnrichedInputLinkSpan
 import com.swmansion.enriched.textinput.spans.EnrichedInputMentionSpan
 import com.swmansion.enriched.textinput.spans.EnrichedSpans
@@ -20,7 +22,8 @@ class EnrichedSelection(
   var start: Int = 0
   var end: Int = 0
 
-  private var previousLinkDetectedEvent: MutableMap<String, String> = mutableMapOf("text" to "", "url" to "")
+  private var previousLinkDetectedEvent: MutableMap<String, String> =
+    mutableMapOf("text" to "", "url" to "", "start" to "", "end" to "")
   private var previousMentionDetectedEvent: MutableMap<String, String> = mutableMapOf("text" to "", "payload" to "")
 
   fun onSelection(
@@ -91,6 +94,7 @@ class EnrichedSelection(
       for ((style, config) in EnrichedSpans.inlineSpans) {
         state.setStart(style, getInlineStyleStart(config.clazz))
       }
+      validateCustomStyles()
     } else {
       view.isRemovingMany = false
     }
@@ -137,6 +141,56 @@ class EnrichedSelection(
     }
 
     return styleStart
+  }
+
+  private fun validateCustomStyles() {
+    val state = view.spanState ?: return
+    val (start, end) = getInlineSelection()
+    val spannable = view.text as Spannable
+    val style = getCustomStyleInRange(spannable, start, end)
+    state.setCustomStyle(style.foregroundColor, style.backgroundColor, style.fontSize, style.fontFamily)
+  }
+
+  private fun getCustomStyleInRange(
+    spannable: Spannable,
+    start: Int,
+    end: Int,
+  ): CustomStyle {
+    // not-ranged selection
+    if (start == end) {
+      return spannable
+        .getSpans(start, end, EnrichedInputCustomStyleSpan::class.java)
+        .firstOrNull { spannable.getSpanStart(it) < start && spannable.getSpanEnd(it) >= end }
+        ?.toCustomStyle() ?: CustomStyle()
+    }
+
+    val foregroundColors = mutableSetOf<Int?>()
+    val backgroundColors = mutableSetOf<Int?>()
+    val fontSizes = mutableSetOf<Float?>()
+    val fontFamilies = mutableSetOf<String?>()
+
+    var position = start
+    while (position < end) {
+      val next = spannable.nextSpanTransition(position, end, EnrichedInputCustomStyleSpan::class.java)
+      val span =
+        spannable.getSpans(position, next, EnrichedInputCustomStyleSpan::class.java).firstOrNull {
+          spannable.getSpanStart(it) <= position && spannable.getSpanEnd(it) >= next
+        }
+
+      foregroundColors.add(span?.getForegroundColor())
+      backgroundColors.add(span?.getBackgroundColor())
+      fontSizes.add(span?.getFontSize())
+      fontFamilies.add(span?.getFontFamily())
+
+      position = next
+    }
+
+    return CustomStyle(
+      foregroundColor = foregroundColors.singleOrNull(),
+      backgroundColor = backgroundColors.singleOrNull(),
+      fontSize = fontSizes.singleOrNull(),
+      fontFamily = fontFamilies.singleOrNull(),
+    )
   }
 
   fun getParagraphSelection(): Pair<Int, Int> {
@@ -258,6 +312,15 @@ class EnrichedSelection(
     )
   }
 
+  private fun isSelectionOutdated(): Boolean {
+    val actualStart = minOf(view.selectionStart, view.selectionEnd)
+    val actualEnd = maxOf(view.selectionStart, view.selectionEnd)
+    if (actualStart < 0) return false
+
+    val (currentStart, currentEnd) = getInlineSelection()
+    return actualStart != currentStart || actualEnd != currentEnd
+  }
+
   private fun wasMentionPreviouslyDetected(): Boolean {
     val previousText = previousMentionDetectedEvent["text"] ?: ""
     val previousIndicator = previousMentionDetectedEvent["indicator"] ?: ""
@@ -276,17 +339,31 @@ class EnrichedSelection(
     start: Int,
     end: Int,
   ) {
+    // While text is being changed, styles get validated before onSelection receives the new cursor position and before manual links are split on newlines.
+    // A link event emitted then would be stale; onSelection validates again once the selection is updated.
+    if (isSelectionOutdated()) return
+
     val text = spannable.substring(start, end).replace(EnrichedConstants.ZWS_STRING, "")
     val url = span?.getUrl() ?: ""
 
-    // Prevents emitting unnecessary events
-    if (text == previousLinkDetectedEvent["text"] && url == previousLinkDetectedEvent["url"]) return
-
-    previousLinkDetectedEvent.put("text", text)
-    previousLinkDetectedEvent.put("url", url)
-
     val visibleStart = start - spannable.zwsCountBefore(start)
     val visibleEnd = end - spannable.zwsCountBefore(end)
+    val visibleStartString = visibleStart.toString()
+    val visibleEndString = visibleEnd.toString()
+
+    // Prevents emitting unnecessary events
+    if (text == previousLinkDetectedEvent["text"] &&
+      url == previousLinkDetectedEvent["url"] &&
+      visibleStartString == previousLinkDetectedEvent["start"] &&
+      visibleEndString == previousLinkDetectedEvent["end"]
+    ) {
+      return
+    }
+
+    previousLinkDetectedEvent["text"] = text
+    previousLinkDetectedEvent["url"] = url
+    previousLinkDetectedEvent["start"] = visibleStartString
+    previousLinkDetectedEvent["end"] = visibleEndString
 
     val context = view.context as ReactContext
     val surfaceId = UIManagerHelper.getSurfaceId(context)

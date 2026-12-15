@@ -213,11 +213,11 @@ to re-enable it afterwards with `-bool NO`.
 ### Web (Playwright)
 
 We use [Playwright](https://playwright.dev/) for end-to-end testing of the web
-example. Tests live in `.playwright/tests/`. Install the browser binaries once:
-
-```sh
-yarn playwright install
-```
+example. Tests live in `.playwright/tests/`. The browser runs inside the
+official [Playwright Docker image](https://playwright.dev/docs/docker), pinned
+in `.playwright/docker-image` (bump it together with `@playwright/test`), so screenshots render identically on
+every machine and in CI. Make sure [Docker](https://www.docker.com/) is running
+before you start the tests.
 
 Run the suite from the root directory:
 
@@ -237,6 +237,18 @@ Append `--ui` for Playwright's
 [UI mode](https://playwright.dev/docs/test-ui-mode) (pick tests, watch runs,
 inspect traces). The Playwright config starts the Vite dev server
 automatically, so you don't need to run `yarn example-web dev` separately.
+
+Playwright's `--ui` window requires a host browser even when tests use Docker.
+Install it once with `yarn playwright install chromium` before running
+`yarn test:e2e:web --ui`, and leave `PW_LOCAL_BROWSER` unset to keep tests in Docker.
+
+To debug tests in that locally installed browser (e.g. with `--headed`), set
+`PW_LOCAL_BROWSER=1`. Screenshot assertions won't match the baselines in this
+mode, so always update baselines through the default Docker setup.
+
+```sh
+PW_LOCAL_BROWSER=1 yarn test:e2e:web --headed
+```
 
 ## Documentation
 
@@ -268,6 +280,57 @@ A few things worth knowing:
 When you change the public API or behaviour, please update the documentation in
 the same pull request whenever possible. Keeping the docs in sync with the code
 is one of the most valuable ways to contribute.
+
+:::
+
+## AI coding agents
+
+The repository ships shared configuration for AI coding agents (Claude Code,
+Codex, Cursor). It wires up [Argent](https://github.com/software-mansion/argent),
+which lets agents drive the iOS simulator, Android emulator and web example
+app, and a review skill that checks a change's code, feature parity between
+iOS, Android and web, and tests it on devices.
+
+| What              | Where                                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Argent MCP server | `.mcp.json` (Claude Code), `.codex/config.toml` (Codex), `.cursor/mcp.json` (Cursor)                                                         |
+| Argent rules      | `.claude/rules/`, `.cursor/rules/`, `developer_instructions` in `.codex/config.toml`                                                         |
+| Argent skills     | not committed: installed on your machine by `argent init` (see below)                                                                        |
+| Review skill      | `.agents/skills/review-changes/` (symlinked into `.claude/skills/`), condensed for CodeRabbit PR review in `.github/copilot-instructions.md` |
+| PR review bot     | [CodeRabbit](https://www.coderabbit.ai), configured in `.coderabbit.yaml`                                                                    |
+
+To use it:
+
+1. Install Argent, then run `argent init -y` from the repo root. It installs
+   the skills into the repo, where they're gitignored:
+
+   ```sh
+   npm i -g @swmansion/argent
+   argent init -y
+   ```
+
+2. Approve the project's `argent` MCP server when your agent asks:
+   - **Claude Code** prompts on the first start in the repository.
+   - **Codex** reads `.codex/config.toml` only for trusted projects, so mark
+     the repository as trusted.
+   - **Cursor** lists it under _Settings → MCP_; enable it there.
+
+3. Ask the agent to review your change, or invoke the skill directly:
+   `/review-changes` in Claude Code, `$review-changes` in Codex. It accepts
+   `uncommitted` (default), `branch <name>`, `pr <number>` or `<base>..<head>`,
+   plus `--platform ios|android|web` to limit device testing.
+
+Run `argent update` to update Argent and your skills. If it changes the
+committed MCP configs or rules, include that in a separate `chore` commit.
+Argent writes the Cursor rule as `.cursor/rules/argent.md`, which Cursor
+ignores and git ignores too; copy any changes into the committed
+`.cursor/rules/argent.mdc`.
+
+:::info
+
+When you change the review rules in `.agents/skills/review-changes/`, update
+`.github/copilot-instructions.md` too. CodeRabbit reads that file (despite its
+name) as review guidelines for every PR.
 
 :::
 

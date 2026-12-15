@@ -1,6 +1,7 @@
 package com.swmansion.enriched.text
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.text.LineBreaker
 import android.os.Build
@@ -21,6 +22,7 @@ import com.facebook.yoga.YogaMeasureOutput
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.GumboNormalizer
 import com.swmansion.enriched.common.allowFontScalingFromProps
+import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
 import com.swmansion.enriched.text.spans.EnrichedTextImageSpan
@@ -109,20 +111,21 @@ object MeasurementStore {
     props: ReadableMap?,
   ): CharSequence {
     val text = props?.getString("text") ?: ""
-    val isInternalHtml = text.startsWith("<html>") && text.endsWith("</html>")
+    val isInternal = isInternalHtml(text)
     val useHtmlNormalizer = useHtmlNormalizerFromProps(props)
 
-    if (!isInternalHtml && !useHtmlNormalizer) {
+    if (!isInternal && !useHtmlNormalizer) {
       return text
     }
 
     try {
-      val textToParse = if (isInternalHtml) text else GumboNormalizer.normalizeHtml(text)
+      val textToParse = if (isInternal) text else GumboNormalizer.normalizeHtml(text)
       val style = props?.getMap("htmlStyle") ?: return text
       val allowFontScaling = allowFontScalingFromProps(props)
       val enrichedStyle = EnrichedTextStyle.fromReadableMap(context as ReactContext, fontSize, style, allowFontScaling)
 
-      val factory = EnrichedTextSpanFactory()
+      // Text color doesn't affect measurement
+      val factory = EnrichedTextSpanFactory(context.assets, allowFontScaling, Color.BLACK)
       val parsed = EnrichedParser.fromHtml(textToParse, enrichedStyle, factory)
       return parsed.trimEnd('\n')
     } catch (e: Exception) {

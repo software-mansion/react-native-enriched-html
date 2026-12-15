@@ -1,10 +1,21 @@
 #pragma once
+#import "CustomStyleData.h"
 #import "ImageData.h"
 #import "LinkData.h"
 #import "MentionParams.h"
 #import "StyleBase.h"
 
 @class EnrichedConfig;
+
+@interface CustomStyle : StyleBase
+- (void)applyStyleFromDict:(NSDictionary *)dict selectedRange:(NSRange)range;
+- (void)setCustomStyleData:(CustomStyleData *)data
+                     range:(NSRange)range
+                withTyping:(BOOL)withTyping
+            withDirtyRange:(BOOL)withDirtyRange;
+- (CustomStyleData *_Nullable)getCustomStyleDataInRange:(NSRange)range;
+- (CustomStyleData *_Nullable)getStoredCustomStyleDataAt:(NSUInteger)location;
+@end
 
 @interface BoldStyle : StyleBase
 @end
@@ -30,11 +41,12 @@
 - (void)handleAutomaticLinks:(NSString *)word inRange:(NSRange)wordRange;
 - (void)handleManualLinks:(NSString *)word inRange:(NSRange)wordRange;
 - (void)applyLinkMetaWithData:(LinkData *)linkData range:(NSRange)range;
-+ (BOOL)matchesLinkRegexWithConfig:(NSString *)url
-                            config:(EnrichedConfig *)config;
++ (BOOL)fullyMatchesLinkRegexWithConfig:(NSString *)url
+                                 config:(EnrichedConfig *)config;
 @end
 
 @interface MentionStyle : StyleBase
++ (NSString *)getBackgroundAttributeName;
 - (void)addMention:(NSString *)indicator
               text:(NSString *)text
         attributes:(NSString *)attributes;

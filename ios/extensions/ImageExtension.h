@@ -1,5 +1,12 @@
 #import <UIKit/UIKit.h>
 
+// Identifies SVG, AVIF, or HEIC from the file contents.
+NSString *_Nullable EnrichedImageFormatFromData(NSData *_Nonnull data);
+
+// Returns a MIME type only when the bytes identify a format Image I/O cannot
+// use.
+NSString *_Nullable EnrichedUnsupportedImageFormat(NSData *_Nonnull data);
+
 /**
         UIImage (ImageExtension)
 
