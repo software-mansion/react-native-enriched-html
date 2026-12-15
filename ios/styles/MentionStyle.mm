@@ -64,8 +64,7 @@ static NSString *const MentionBackgroundAttributeName =
     NSUnderlineColorAttributeName : styleProps.color,
     NSStrikethroughColorAttributeName : styleProps.color,
     // backgrounds are drawn by the layout manager
-    MentionBackgroundAttributeName :
-        [styleProps.backgroundColor colorWithResolvedAlpha],
+    MentionBackgroundAttributeName : styleProps.backgroundColor,
   } mutableCopy];
 
   if (styleProps.decorationLine == DecorationUnderline) {

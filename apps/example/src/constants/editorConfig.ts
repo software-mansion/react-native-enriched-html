@@ -111,7 +111,7 @@ export const htmlStyle = {
     },
     '@': {
       color: 'green',
-      backgroundColor: 'lightgreen',
+      backgroundColor: '#FF0000',
       textDecorationLine: 'none',
       borderRadius: 0,
     },

@@ -178,31 +178,117 @@ static void const *kInputKey = &kInputKey;
 
     // only the mention's start and end get rounded, so a wrapped mention
     // still has 4 rounded corners in total
+    UIBezierPath *mentionPath = [UIBezierPath bezierPath];
     for (NSUInteger i = 0; i < lineRects.count; i++) {
       CGRect bgRect = [lineRects[i] CGRectValue];
       bgRect.origin.x += origin.x;
       bgRect.origin.y += origin.y;
 
+      UIBezierPath *linePath;
       if (props.borderRadius <= 0) {
-        [[UIBezierPath bezierPathWithRect:bgRect] fill];
-        continue;
-      }
+        linePath = [UIBezierPath bezierPathWithRect:bgRect];
+      } else {
+        UIRectCorner corners = 0;
+        if (i == 0) {
+          corners = UIRectCornerTopLeft | UIRectCornerBottomLeft;
+        }
+        if (i == lineRects.count - 1) {
+          corners |= UIRectCornerTopRight | UIRectCornerBottomRight;
+        }
 
-      UIRectCorner corners = 0;
-      if (i == 0) {
-        corners = UIRectCornerTopLeft | UIRectCornerBottomLeft;
+        CGFloat radius = MIN(props.borderRadius, bgRect.size.height / 2);
+        linePath =
+            [UIBezierPath bezierPathWithRoundedRect:bgRect
+                                  byRoundingCorners:corners
+                                        cornerRadii:CGSizeMake(radius, radius)];
       }
-      if (i == lineRects.count - 1) {
-        corners |= UIRectCornerTopRight | UIRectCornerBottomRight;
-      }
-
-      CGFloat radius = MIN(props.borderRadius, bgRect.size.height / 2);
-      [[UIBezierPath bezierPathWithRoundedRect:bgRect
-                             byRoundingCorners:corners
-                                   cornerRadii:CGSizeMake(radius, radius)]
-          fill];
+      [linePath fill];
+      [mentionPath appendPath:linePath];
     }
+
+    [self drawSelectionOverMention:host
+                      mentionRange:range
+                       mentionPath:mentionPath
+                            origin:origin];
   }
+}
+
+// The system selection highlight is drawn below the text view's content, so an
+// opaque mention background fully covers it. Draw the highlight again on top
+// of the mention background (but still below the glyphs) for the selected part
+// of the mention.
+- (void)drawSelectionOverMention:(id<EnrichedViewHost>)host
+                    mentionRange:(NSRange)mentionRange
+                     mentionPath:(UIBezierPath *)mentionPath
+                          origin:(CGPoint)origin {
+  UITextView *textView = host.textView;
+  if (!textView.isFirstResponder || mentionPath.isEmpty) {
+    return;
+  }
+
+  // matches the system's highlight: the tint color at 20% opacity
+  UIColor *tint = textView.tintColor ?: [UIColor systemBlueColor];
+  UIColor *highlightColor = [tint colorWithAlphaComponent:0.2];
+
+  // the live rects of the system highlight follow a dragged selection handle,
+  // while the text view's selectedRange only updates once the drag ends
+  NSArray<NSValue *> *liveRects =
+      [host respondsToSelector:@selector(selectionHighlightRects)]
+          ? [host selectionHighlightRects]
+          : nil;
+  if (liveRects != nil) {
+    if (liveRects.count == 0) {
+      return;
+    }
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    CGContextSaveGState(ctx);
+    // keep the highlight within the mention's (possibly rounded) background
+    [mentionPath addClip];
+    [highlightColor setFill];
+    for (NSValue *rectValue in liveRects) {
+      CGContextFillRect(ctx, [rectValue CGRectValue]);
+    }
+    CGContextRestoreGState(ctx);
+    return;
+  }
+
+  NSRange selected = NSIntersectionRange(textView.selectedRange, mentionRange);
+  if (selected.length == 0) {
+    return;
+  }
+
+  NSRange selectedGlyphs = [self glyphRangeForCharacterRange:selected
+                                        actualCharacterRange:nullptr];
+
+  CGContextRef ctx = UIGraphicsGetCurrentContext();
+  CGContextSaveGState(ctx);
+  // keep the highlight within the mention's (possibly rounded) background
+  [mentionPath addClip];
+  [highlightColor setFill];
+  [self enumerateLineFragmentsForGlyphRange:selectedGlyphs
+                                 usingBlock:^(CGRect rect, CGRect usedRect,
+                                              NSTextContainer *container,
+                                              NSRange lineGlyphRange,
+                                              BOOL *stop) {
+                                   NSRange lineRange = NSIntersectionRange(
+                                       lineGlyphRange, selectedGlyphs);
+                                   if (lineRange.length == 0) {
+                                     return;
+                                   }
+                                   CGRect glyphsRect = [self
+                                       boundingRectForGlyphRange:lineRange
+                                                 inTextContainer:container];
+                                   // horizontal extent of the selected glyphs,
+                                   // full line height; the clip trims it to
+                                   // the mention background
+                                   CGRect highlightRect = CGRectMake(
+                                       CGRectGetMinX(glyphsRect) + origin.x,
+                                       CGRectGetMinY(rect) + origin.y,
+                                       CGRectGetWidth(glyphsRect),
+                                       CGRectGetHeight(rect));
+                                   CGContextFillRect(ctx, highlightRect);
+                                 }];
+  CGContextRestoreGState(ctx);
 }
 
 - (void)drawCodeBlocks:(id<EnrichedViewHost>)host

@@ -23,4 +23,7 @@
 - (void)emitOnLinkDetectedEvent:(id _Nonnull)linkData range:(NSRange)range;
 - (void)emitOnMentionEvent:(NSString *_Nonnull)indicator
                       text:(NSString *_Nullable)text;
+// Live selection highlight rects in the text view's coordinate space, nil if
+// unavailable (then the text view's selectedRange is used instead).
+- (NSArray<NSValue *> *_Nullable)selectionHighlightRects;
 @end

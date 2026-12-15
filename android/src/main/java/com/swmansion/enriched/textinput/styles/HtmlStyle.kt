@@ -245,7 +245,7 @@ class HtmlStyle : EnrichedStyle {
       if (value == null) throw Error("Mention style for key '$key' cannot be null")
 
       val color = parseColor(value, "color")
-      val backgroundColor = parseColorWithOpacity(value, "backgroundColor")
+      val backgroundColor = parseColor(value, "backgroundColor")
       val isUnderline = parseIsUnderline(value)
       val borderRadius = parseFloat(value, "borderRadius")
       val parsedStyle = MentionStyle(color, backgroundColor, isUnderline, borderRadius)

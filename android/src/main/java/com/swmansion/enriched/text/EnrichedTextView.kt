@@ -23,6 +23,7 @@ import com.facebook.react.uimanager.ViewDefaults
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
+import com.swmansion.enriched.common.DEFAULT_SELECTION_OPACITY
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
@@ -30,6 +31,7 @@ import com.swmansion.enriched.common.MentionBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.withOpacity
 import com.swmansion.enriched.text.spans.EnrichedTextImageSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextSpan
@@ -392,7 +394,7 @@ class EnrichedTextView : AppCompatTextView {
   fun setSelectionColor(colorInt: Int?) {
     if (colorInt == null) return
 
-    highlightColor = colorInt
+    highlightColor = withOpacity(colorInt, DEFAULT_SELECTION_OPACITY)
   }
 
   fun setEllipsizeMode(mode: String?) {

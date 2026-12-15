@@ -2080,7 +2080,7 @@ SPEC CHECKSUMS:
   React-bridging: af8fb3f4aebda43f116b69d08384bc3058940b24
   React-callinvoker: 990aad7c20625b59200be77eea7f21f80280a9db
   React-Core: f9dd5e5a1c462c8bed235c305c2e2309dfc105f8
-  React-Core-prebuilt: 9e4e8e87cae574b60a941e4ce6b621911e4d5cf3
+  React-Core-prebuilt: 0fd2555a42f40e7770ced1c7dfc5ee1dbfe041cd
   React-CoreModules: fe68e8743f1586a0557fe8d754b34c0c8d8c5b74
   React-cxxreact: 4a05b5c0a8d75d56816529edbc02beab1606e216
   React-cxxstableapi: f35502b4c542a0d44031b42f91c4ca813d267e16

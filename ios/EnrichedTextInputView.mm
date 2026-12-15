@@ -15,6 +15,7 @@
 #import "utils/DotReplacementUtils.h"
 #import "utils/KeyboardUtils.h"
 #import "utils/ParagraphAttributesUtils.h"
+#import "utils/SelectionHighlightProxyView.h"
 #import "utils/ShortcutsUtils.h"
 #import "utils/StyleUtils.h"
 #import "utils/TextBlockTapGestureRecognizer.h"
@@ -66,6 +67,8 @@ using namespace facebook::react;
   NSRange _capturedReplacementRange;
   NSString *_recentlyEmittedAlignment;
   CustomStyleData *_recentlyEmittedCustomStyle;
+  NSRange _lastDrawnSelectionRange;
+  UIView *_selectionHighlightProxy;
 }
 
 @synthesize blockEmitting = blockEmitting;
@@ -1952,6 +1955,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   // manage selection changes since textViewDidChangeSelection sometimes doesn't
   // run on focus
   [self manageSelectionBasedChanges];
+  [self installSelectionHighlightProxyIfNeeded];
+  [self redrawSelectionHighlight];
 }
 
 - (void)textViewDidEndEditing:(UITextView *)textView {
@@ -1960,6 +1965,7 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     // send onBlur event
     emitter->onInputBlur({});
   }
+  [self redrawSelectionHighlight];
 }
 
 - (UIMenu *)textView:(UITextView *)tv
@@ -2221,6 +2227,114 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 
   // manage selection changes
   [self manageSelectionBasedChanges];
+  [self redrawSelectionHighlight];
+}
+
+// Mentions draw the selection highlight over their opaque backgrounds
+// themselves (see LayoutManagerExtension), so the parts of the text that were
+// and are now selected need to be redrawn when the selection or focus changes.
+- (void)redrawSelectionHighlight {
+  NSUInteger length = textView.textStorage.length;
+  NSRange current =
+      textView.isFirstResponder ? textView.selectedRange : NSMakeRange(0, 0);
+  NSRange previous = _lastDrawnSelectionRange;
+  _lastDrawnSelectionRange = current;
+  if (NSEqualRanges(previous, current)) {
+    return;
+  }
+  for (NSValue *value in @[
+         [NSValue valueWithRange:previous], [NSValue valueWithRange:current]
+       ]) {
+    NSRange range =
+        NSIntersectionRange([value rangeValue], NSMakeRange(0, length));
+    if (range.length > 0) {
+      [textView.layoutManager invalidateDisplayForCharacterRange:range];
+    }
+  }
+}
+
+// While a selection handle is dragged, UIKit keeps the in-progress selection to
+// itself and only commits it to the text view (selectedRange, delegate
+// callbacks) once the drag ends. The system highlight view does get the live
+// selection rects though, so wrap it to follow them (iOS 17+).
+- (void)installSelectionHighlightProxyIfNeeded {
+  if (@available(iOS 17.0, *)) {
+    UITextSelectionDisplayInteraction *displayInteraction = nil;
+    for (id<UIInteraction> interaction in textView.interactions) {
+      if ([interaction
+              isKindOfClass:[UITextSelectionDisplayInteraction class]]) {
+        displayInteraction = (UITextSelectionDisplayInteraction *)interaction;
+        break;
+      }
+    }
+    UIView<UITextSelectionHighlightView> *current =
+        displayInteraction.highlightView;
+    if (current == nil ||
+        [current isKindOfClass:[SelectionHighlightProxyView class]]) {
+      return;
+    }
+
+    __weak EnrichedTextInputView *weakSelf = self;
+    SelectionHighlightProxyView *proxy = [[SelectionHighlightProxyView alloc]
+        initWithWrappedView:current
+                   onChange:^(NSArray<UITextSelectionRect *> *oldRects,
+                              NSArray<UITextSelectionRect *> *newRects) {
+                     [weakSelf redrawSelectionRects:oldRects];
+                     [weakSelf redrawSelectionRects:newRects];
+                   }];
+    displayInteraction.highlightView = proxy;
+    _selectionHighlightProxy = proxy;
+  }
+}
+
+// The live selection rects in the text view's coordinate space (the same space
+// the layout manager draws backgrounds in), or nil if they aren't available.
+- (NSArray<NSValue *> *)selectionHighlightRects {
+  if (@available(iOS 17.0, *)) {
+    SelectionHighlightProxyView *proxy =
+        (SelectionHighlightProxyView *)_selectionHighlightProxy;
+    if (proxy == nil || proxy.superview == nil) {
+      return nil;
+    }
+    if (proxy.isHidden) {
+      return @[];
+    }
+    NSMutableArray<NSValue *> *rects = [NSMutableArray array];
+    for (UITextSelectionRect *selectionRect in proxy.selectionRects) {
+      CGRect rect = [proxy convertRect:selectionRect.rect toView:textView];
+      if (!CGRectIsEmpty(rect)) {
+        [rects addObject:[NSValue valueWithCGRect:rect]];
+      }
+    }
+    return rects;
+  }
+  return nil;
+}
+
+- (void)redrawSelectionRects:(NSArray<UITextSelectionRect *> *)selectionRects
+    API_AVAILABLE(ios(17.0)) {
+  if (selectionRects.count == 0 || _selectionHighlightProxy == nil) {
+    return;
+  }
+  CGRect area = CGRectNull;
+  for (UITextSelectionRect *selectionRect in selectionRects) {
+    area = CGRectUnion(area,
+                       [_selectionHighlightProxy convertRect:selectionRect.rect
+                                                      toView:textView]);
+  }
+  if (CGRectIsNull(area) || CGRectIsEmpty(area)) {
+    return;
+  }
+  // text view coordinates -> text container coordinates
+  area = CGRectOffset(area, -textView.textContainerInset.left,
+                      -textView.textContainerInset.top);
+  NSLayoutManager *layoutManager = textView.layoutManager;
+  NSRange glyphRange =
+      [layoutManager glyphRangeForBoundingRect:area
+                               inTextContainer:textView.textContainer];
+  if (glyphRange.length > 0) {
+    [layoutManager invalidateDisplayForGlyphRange:glyphRange];
+  }
 }
 
 // this function isn't called always when some text changes (for example setting
