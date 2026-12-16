@@ -39,6 +39,8 @@ object MeasurementStore {
     val cachedWidth: Float,
     val cachedSize: Long,
     val spannable: CharSequence?,
+    // Set only when the placeholder is shown, which is when there is no text
+    val placeholder: CharSequence?,
     val paintParams: PaintParams,
     // In px, as given by Yoga's measure
     val maxTextHeight: Float? = null,
@@ -49,6 +51,7 @@ object MeasurementStore {
   fun store(
     id: Int,
     spannable: Spannable?,
+    placeholder: CharSequence?,
     paint: TextPaint,
     useLocalePreferredLineHeight: Boolean,
   ): Boolean {
@@ -57,10 +60,10 @@ object MeasurementStore {
     val initialized = data[id]?.initialized ?: true
     val maxTextHeight = data[id]?.maxTextHeight
 
-    val size = measure(cachedWidth, spannable, paint, useLocalePreferredLineHeight)
+    val size = measure(cachedWidth, spannable, placeholder, paint, useLocalePreferredLineHeight)
     val paintParams = PaintParams(paint.typeface, paint.textSize, useLocalePreferredLineHeight)
 
-    data[id] = MeasurementParams(initialized, cachedWidth, size, spannable, paintParams, maxTextHeight)
+    data[id] = MeasurementParams(initialized, cachedWidth, size, spannable, placeholder, paintParams, maxTextHeight)
     return cachedSize != size
   }
 
@@ -73,6 +76,7 @@ object MeasurementStore {
   private fun measure(
     maxWidth: Float,
     spannable: CharSequence?,
+    placeholder: CharSequence?,
     paintParams: PaintParams,
   ): Long {
     val paint =
@@ -81,7 +85,23 @@ object MeasurementStore {
         textSize = paintParams.fontSize
       }
 
-    return measure(maxWidth, spannable, paint, paintParams.useLocalePreferredLineHeight)
+    return measure(maxWidth, spannable, placeholder, paint, paintParams.useLocalePreferredLineHeight)
+  }
+
+  // The placeholder is drawn in place of the text and may take more lines than it, both have to fit
+  private fun measure(
+    maxWidth: Float,
+    spannable: CharSequence?,
+    placeholder: CharSequence?,
+    paint: TextPaint,
+    useLocalePreferredLineHeight: Boolean,
+  ): Long {
+    val textSize = measure(maxWidth, spannable, paint, useLocalePreferredLineHeight)
+    if (placeholder.isNullOrEmpty()) return textSize
+
+    val placeholderSize = measure(maxWidth, placeholder, paint, useLocalePreferredLineHeight)
+    val isPlaceholderTaller = YogaMeasureOutput.getHeight(placeholderSize) > YogaMeasureOutput.getHeight(textSize)
+    return if (isPlaceholderTaller) placeholderSize else textSize
   }
 
   private fun measure(
@@ -149,6 +169,17 @@ object MeasurementStore {
     }
   }
 
+  // The placeholder is shown when there is no text
+  private fun getInitialPlaceholder(
+    props: ReadableMap?,
+    initialText: CharSequence,
+  ): CharSequence? {
+    val hasText = props?.getString("defaultValue") != null && initialText.isNotEmpty()
+    if (hasText) return null
+
+    return props?.getString("placeholder")
+  }
+
   private fun getInitialFontSize(
     defaultView: EnrichedTextInputView,
     props: ReadableMap?,
@@ -173,6 +204,7 @@ object MeasurementStore {
     defaultView.allowFontScaling = allowFontScaling
 
     val rawText = getInitialText(defaultView, props)
+    val placeholder = getInitialPlaceholder(props, rawText)
     val fontSize = getInitialFontSize(defaultView, props)
     val lineHeight = props?.getDouble("lineHeight")?.toFloat() ?: 0f
 
@@ -196,10 +228,10 @@ object MeasurementStore {
 
     val typeface = applyStyles(defaultView.typeface, fontStyle, fontWeight, fontFamily, context.assets)
     val paintParams = PaintParams(typeface, fontSize, defaultView.usesLocalePreferredLineHeight())
-    val size = measure(width, text, paintParams)
+    val size = measure(width, text, placeholder, paintParams)
 
     if (id != null) {
-      data[id] = MeasurementParams(true, width, size, text, paintParams)
+      data[id] = MeasurementParams(true, width, size, text, placeholder, paintParams)
     }
 
     return size
@@ -228,8 +260,8 @@ object MeasurementStore {
         textSize = value.paintParams.fontSize
       }
 
-    val size = measure(width, value.spannable, paint, value.paintParams.useLocalePreferredLineHeight)
-    data[id] = MeasurementParams(true, width, size, value.spannable, value.paintParams, value.maxTextHeight)
+    val size = measure(width, value.spannable, value.placeholder, paint, value.paintParams.useLocalePreferredLineHeight)
+    data[id] = MeasurementParams(true, width, size, value.spannable, value.placeholder, value.paintParams, value.maxTextHeight)
     return size
   }
 

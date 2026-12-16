@@ -12,8 +12,10 @@ class EnrichedTextInputViewLayoutManager(
 
     val text = view.text
     val paint = view.paint
+    // The placeholder is shown when there is no text
+    val placeholder = if (text.isNullOrEmpty()) view.hint else null
 
-    val needUpdate = MeasurementStore.store(view.id, text, paint, view.usesLocalePreferredLineHeight())
+    val needUpdate = MeasurementStore.store(view.id, text, placeholder, paint, view.usesLocalePreferredLineHeight())
     if (!needUpdate) return
 
     forceHeightRecalculationCounter++
