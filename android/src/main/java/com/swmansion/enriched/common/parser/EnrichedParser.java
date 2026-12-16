@@ -9,6 +9,7 @@ import android.text.style.ParagraphStyle;
 import com.swmansion.enriched.common.CustomStyle;
 import com.swmansion.enriched.common.EnrichedConstants;
 import com.swmansion.enriched.common.EnrichedSpanFlags;
+import com.swmansion.enriched.common.LinkRegexUtils;
 import com.swmansion.enriched.common.spans.EnrichedAlignmentSpan;
 import com.swmansion.enriched.common.spans.EnrichedBoldSpan;
 import com.swmansion.enriched.common.spans.EnrichedCheckboxListSpan;
@@ -65,7 +66,14 @@ public class EnrichedParser {
    * b) not loaded until absolutely necessary.
    */
   private static class HtmlParser {
-    private static final HTMLSchema schema = new HTMLSchema();
+    // HTMLSchema isn't thread-safe and fromHtml runs on both the UI and layout threads.
+    private static final ThreadLocal<HTMLSchema> schema =
+        new ThreadLocal<HTMLSchema>() {
+          @Override
+          protected HTMLSchema initialValue() {
+            return new HTMLSchema();
+          }
+        };
   }
 
   public static <T> Spanned fromHtml(String source, T style, EnrichedSpanFactory<T> spanFactory) {
@@ -76,7 +84,7 @@ public class EnrichedParser {
       String source, T style, EnrichedSpanFactory<T> spanFactory, Pattern linkRegex) {
     Parser parser = new Parser();
     try {
-      parser.setProperty(Parser.schemaProperty, HtmlParser.schema);
+      parser.setProperty(Parser.schemaProperty, HtmlParser.schema.get());
     } catch (SAXNotRecognizedException | SAXNotSupportedException e) {
       // Should not happen.
       throw new RuntimeException(e);
@@ -308,16 +316,16 @@ public class EnrichedParser {
         }
         if (style[j] instanceof EnrichedLinkSpan) {
           out.append("<a href=\"");
-          out.append(((EnrichedLinkSpan) style[j]).getUrl());
+          out.append(escapeAttribute(((EnrichedLinkSpan) style[j]).getUrl()));
           out.append("\">");
         }
         if (style[j] instanceof EnrichedMentionSpan) {
           out.append("<mention text=\"");
-          out.append(((EnrichedMentionSpan) style[j]).getText());
+          out.append(escapeAttribute(((EnrichedMentionSpan) style[j]).getText()));
           out.append("\"");
 
           out.append(" indicator=\"");
-          out.append(((EnrichedMentionSpan) style[j]).getIndicator());
+          out.append(escapeAttribute(((EnrichedMentionSpan) style[j]).getIndicator()));
           out.append("\"");
 
           Map<String, String> attributes = ((EnrichedMentionSpan) style[j]).getAttributes();
@@ -325,7 +333,7 @@ public class EnrichedParser {
             out.append(" ");
             out.append(entry.getKey());
             out.append("=\"");
-            out.append(entry.getValue());
+            out.append(escapeAttribute(entry.getValue()));
             out.append("\"");
           }
 
@@ -333,7 +341,7 @@ public class EnrichedParser {
         }
         if (style[j] instanceof EnrichedImageSpan) {
           out.append("<img src=\"");
-          out.append(((EnrichedImageSpan) style[j]).getSource());
+          out.append(escapeAttribute(((EnrichedImageSpan) style[j]).getSource()));
           out.append("\"");
 
           out.append(" width=\"");
@@ -380,15 +388,7 @@ public class EnrichedParser {
                 cssProps.append("font-family: ").append(fontFamily).append(";");
               }
             }
-            out.append("<span style=\"")
-                .append(
-                    cssProps
-                        .toString()
-                        .replace("&", "&amp;")
-                        .replace("<", "&lt;")
-                        .replace(">", "&gt;")
-                        .replace("\"", "&quot;"))
-                .append("\">");
+            out.append("<span style=\"").append(escapeAttribute(cssProps.toString())).append("\">");
           } else {
             out.append("<span>");
           }
@@ -447,16 +447,20 @@ public class EnrichedParser {
         }
       } else if (c > 0x7E || c < ' ') {
         out.append("&#").append((int) c).append(";");
-      } else if (c == ' ') {
-        while (i + 1 < end && text.charAt(i + 1) == ' ') {
-          out.append("&nbsp;");
-          i++;
-        }
-        out.append(' ');
       } else {
         out.append(c);
       }
     }
+  }
+
+  /** Escapes a value so it can be safely placed inside a double-quoted HTML attribute. */
+  private static String escapeAttribute(String value) {
+    if (value == null) return null;
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;");
   }
 
   private static String formatCssFontSizeValue(float fontSize) {
@@ -474,11 +478,17 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   private final XMLReader mReader;
   private final SpannableStringBuilder mSpannableStringBuilder;
   private final Pattern mLinkRegex;
-  private static Integer currentOrderedListItemIndex = 0;
-  private static Boolean isInOrderedList = false;
-  private static Boolean isInCheckboxList = false;
-  private static Boolean isEmptyTag = false;
-  private static String currentListAlignmentCssValue = null;
+  // Depth of tags that hold text. Whitespace outside of them is layout only.
+  private int mTextTagDepth = 0;
+  // Whitespace-only text inside a text tag waits here until the next tag shows whether it is
+  // text content or layout around a nested line tag.
+  private final StringBuilder mPendingWhitespace = new StringBuilder();
+  private boolean mAfterLineTagEnd = false;
+  private int currentOrderedListItemIndex = 0;
+  private boolean isInOrderedList = false;
+  private boolean isInCheckboxList = false;
+  private boolean isEmptyTag = false;
+  private String currentListAlignmentCssValue = null;
 
   private static final Pattern CSS_ALIGNMENT_PATTERN =
       Pattern.compile("text-align\\s*:\\s*(left|center|right)", Pattern.CASE_INSENSITIVE);
@@ -522,6 +532,35 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     mReader = parser;
     mSpanFactory = spanFactory;
     mLinkRegex = linkRegex;
+  }
+
+  private static boolean isTextTag(String tag) {
+    return tag.equalsIgnoreCase("p")
+        || tag.equalsIgnoreCase("li")
+        || tag.equalsIgnoreCase("h1")
+        || tag.equalsIgnoreCase("h2")
+        || tag.equalsIgnoreCase("h3")
+        || tag.equalsIgnoreCase("h4")
+        || tag.equalsIgnoreCase("h5")
+        || tag.equalsIgnoreCase("h6");
+  }
+
+  // Tags that start a new line: the paragraph text tags and the block tags that contain them.
+  // Whitespace around them inside a text tag is layout only.
+  private static boolean isLineTag(String tag) {
+    return isTextTag(tag)
+        || tag.equalsIgnoreCase("ul")
+        || tag.equalsIgnoreCase("ol")
+        || tag.equalsIgnoreCase("blockquote")
+        || tag.equalsIgnoreCase("codeblock");
+  }
+
+  private static boolean isWhitespaceOnly(char[] ch, int start, int length) {
+    for (int i = start; i < start + length; i++) {
+      char c = ch[i];
+      if (c != ' ' && c != '\n' && c != '\t' && c != '\r') return false;
+    }
+    return true;
   }
 
   public Spanned convert() {
@@ -588,6 +627,8 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
       mSpannableStringBuilder.setSpan(
           zeroWidthSpaceSpan, start, end, EnrichedSpanFlags.forSpan(zeroWidthSpaceSpan));
     }
+
+    demoteAutomaticLinksThatAreNotWholeWords();
 
     return mSpannableStringBuilder;
   }
@@ -740,7 +781,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new Newline(1));
   }
 
-  private static <T> void endBlockElement(Editable text, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endBlockElement(Editable text, EnrichedSpanFactory<T> spanFactory) {
     Newline n = getLast(text, Newline.class);
     if (n != null) {
       appendNewlines(text, n.mNumNewlines);
@@ -774,7 +815,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     }
   }
 
-  private static <T> void endLi(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endLi(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
     endBlockElement(text, spanFactory);
 
     List l = getLast(text, List.class);
@@ -796,8 +837,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new Blockquote());
   }
 
-  private static <T> void endBlockquote(
-      Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endBlockquote(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
     endBlockElement(text, spanFactory);
     Blockquote last = getLast(text, Blockquote.class);
     setParagraphSpanFromMark(text, last, spanFactory.createBlockQuoteSpan(style));
@@ -808,7 +848,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new CodeBlock());
   }
 
-  private static <T> void endCodeBlock(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
+  private <T> void endCodeBlock(Editable text, T style, EnrichedSpanFactory<T> spanFactory) {
     endBlockElement(text, spanFactory);
     CodeBlock last = getLast(text, CodeBlock.class);
     setParagraphSpanFromMark(text, last, spanFactory.createCodeBlockSpan(style));
@@ -841,7 +881,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     }
   }
 
-  private static <T> void endHeading(
+  private <T> void endHeading(
       Editable text, T style, EnrichedSpanFactory<T> spanFactory, int level) {
     endBlockElement(text, spanFactory);
 
@@ -899,7 +939,7 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     }
   }
 
-  private static void setParagraphSpanFromMark(Editable text, Object mark, Object... spans) {
+  private void setParagraphSpanFromMark(Editable text, Object mark, Object... spans) {
     int where = text.getSpanStart(mark);
     text.removeSpan(mark);
     int len = text.length();
@@ -963,9 +1003,29 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     start(text, new Href(href));
   }
 
-  private static boolean urlMatchesLinkRegex(String url, Pattern linkRegex) {
-    if (linkRegex == null) return false;
-    return linkRegex.matcher(url).matches();
+  private static boolean isWordBoundary(CharSequence text, int index) {
+    if (index < 0 || index >= text.length()) return true;
+    char c = text.charAt(index);
+    // A zero-width space marks the start of an empty-looking paragraph.
+    return Character.isWhitespace(c) || Character.isSpaceChar(c) || c == EnrichedConstants.ZWS;
+  }
+
+  // Automatic links are always whole words, so a link touching other text, an image
+  // or a mention must have been added manually.
+  private void demoteAutomaticLinksThatAreNotWholeWords() {
+    SpannableStringBuilder text = mSpannableStringBuilder;
+    EnrichedLinkSpan[] links = text.getSpans(0, text.length(), EnrichedLinkSpan.class);
+    for (EnrichedLinkSpan link : links) {
+      if (link.getIsManual()) continue;
+      int start = text.getSpanStart(link);
+      int end = text.getSpanEnd(link);
+      if (isWordBoundary(text, start - 1) && isWordBoundary(text, end)) continue;
+
+      int flags = text.getSpanFlags(link);
+      text.removeSpan(link);
+      EnrichedLinkSpan manualLink = mSpanFactory.createLinkSpan(link.getUrl(), mStyle, true);
+      text.setSpan(manualLink, start, end, flags);
+    }
   }
 
   private static <T> void endA(
@@ -973,7 +1033,17 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     Href h = getLast(text, Href.class);
     if (h != null && h.mHref != null) {
       String linkText = text.subSequence(text.getSpanStart(h), text.length()).toString();
-      boolean isManual = !linkText.equals(h.mHref) || !urlMatchesLinkRegex(h.mHref, linkRegex);
+      // HTML doesn't say whether a link was manual or automatic, so we guess.
+      // A link is automatic only if:
+      // - its text equals its href,
+      // - the whole href matches the link regex,
+      // - it's a whole word: whitespace, a line break or the paragraph edge on
+      //   both sides. Its neighbours aren't parsed yet here, so this part is
+      //   checked at the end of convert() by
+      //   demoteAutomaticLinksThatAreNotWholeWords().
+      boolean isManual =
+          !linkText.equals(h.mHref)
+              || (linkRegex == null || !LinkRegexUtils.fullyMatches(linkRegex, h.mHref));
       setSpanFromMark(text, h, spanFactory.createLinkSpan(h.mHref, style, isManual));
     }
   }
@@ -1084,14 +1154,39 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
   public void endPrefixMapping(String prefix) {}
 
   public void startElement(String uri, String localName, String qName, Attributes attributes) {
+    // Whitespace right before a nested line tag is layout, before an inline tag it is content.
+    if (isLineTag(localName)) {
+      mPendingWhitespace.setLength(0);
+    } else {
+      flushPendingWhitespace();
+    }
+    mAfterLineTagEnd = false;
+    if (isTextTag(localName)) mTextTagDepth++;
     handleStartTag(localName, attributes);
   }
 
   public void endElement(String uri, String localName, String qName) {
+    // Whitespace right before a closing tag is content of that element.
+    flushPendingWhitespace();
+    mAfterLineTagEnd = isLineTag(localName);
+    if (isTextTag(localName) && mTextTagDepth > 0) mTextTagDepth--;
     handleEndTag(localName);
   }
 
   public void characters(char[] ch, int start, int length) {
+    // Text keeps its spaces as written.
+    if (mTextTagDepth > 0) {
+      if (isWhitespaceOnly(ch, start, length)) {
+        // Whitespace right after a nested line tag is layout.
+        if (!mAfterLineTagEnd) mPendingWhitespace.append(ch, start, length);
+        return;
+      }
+      flushPendingWhitespace();
+      mAfterLineTagEnd = false;
+      appendPreservedCharacters(new String(ch, start, length));
+      return;
+    }
+
     StringBuilder sb = new StringBuilder();
 
     /*
@@ -1126,6 +1221,24 @@ class HtmlToSpannedConverter<T> implements ContentHandler {
     // nothing to anchor a span — the ZWS placeholder must still be inserted.
     if (sb.length() > 0) isEmptyTag = false;
     mSpannableStringBuilder.append(sb);
+  }
+
+  // Keeps leading, trailing and consecutive spaces. A newline inside text is not a line break in
+  // HTML, so it becomes a space.
+  private void appendPreservedCharacters(CharSequence text) {
+    StringBuilder sb = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      sb.append(c == '\n' ? ' ' : c);
+    }
+    if (sb.length() > 0) isEmptyTag = false;
+    mSpannableStringBuilder.append(sb);
+  }
+
+  private void flushPendingWhitespace() {
+    if (mPendingWhitespace.length() == 0) return;
+    appendPreservedCharacters(mPendingWhitespace);
+    mPendingWhitespace.setLength(0);
   }
 
   public void ignorableWhitespace(char[] ch, int start, int length) {}

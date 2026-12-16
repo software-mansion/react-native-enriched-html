@@ -217,16 +217,18 @@ The recognized mention indicators. Each item must be a 1-character string. See
 ### `linkRegex` {#linkregex}
 
 A custom regex pattern for detecting links in the input. If not provided, a
-default regex is used. You can customize which patterns are recognized as links
+default, case-insensitive URL regex is used. A word becomes a link only when
+the whole word matches. Pass `null` to turn detection off. You can customize
+which patterns are recognized as links
 
 - for example only `https://` URLs, or custom schemes.
 
 Not all JS regex features are supported; for example variable-width lookbehinds
 won't work.
 
-| Type             | Default                       | Platforms         |
-| ---------------- | ----------------------------- | ----------------- |
-| `RegExp \| null` | default native platform regex | Android, iOS, Web |
+| Type             | Default           | Platforms         |
+| ---------------- | ----------------- | ----------------- |
+| `RegExp \| null` | default URL regex | Android, iOS, Web |
 
 :::tip
 
@@ -519,6 +521,27 @@ interface OnSubmitEditing {
 | -------------------------------------------------------- | ----------------- |
 | `(event: NativeSyntheticEvent<OnSubmitEditing>) => void` | Android, iOS, Web |
 
+### `onScroll` {#onscroll}
+
+Called when the input's content is scrolled, either by the user or
+programmatically.
+
+```ts
+interface OnScrollEvent {
+  contentOffset: {
+    x: number;
+    y: number;
+  };
+}
+```
+
+- `contentOffset` is the current scroll position of the input's content, in
+  points
+
+| Type                                                   | Platforms         |
+| ------------------------------------------------------ | ----------------- |
+| `(event: NativeSyntheticEvent<OnScrollEvent>) => void` | Android, iOS, Web |
+
 ### `onPasteImages` {#onpasteimages}
 
 Called when the user pastes one or more images or GIFs into the input. See
@@ -737,7 +760,7 @@ type TextShortcutStyle =
 - `style` is the style to apply when the trigger completes
 
 **[Paragraph styles](/fundamentals/html-format-and-supported-tags#paragraph-tags)**
-fire at the start of a paragraph (e.g. `# ` → H1, `- ` → unordered list).
+fire at the start of a paragraph (e.g. `'# '` → H1, `'- '` → unordered list).
 Supported styles: `h1`–`h6`, `blockquote`, `codeblock`, `unordered_list`,
 `ordered_list`, `checkbox_list`.
 
@@ -895,7 +918,7 @@ details.
 
 Using this method with `text=""` will result in removal of the text marked by the `start` and `end` indexes.
 
-;;;
+:::
 
 ### `.removeLink()`
 
@@ -1223,6 +1246,7 @@ interface MentionStyleProperties {
   color?: ColorValue;
   backgroundColor?: ColorValue;
   textDecorationLine?: 'underline' | 'none';
+  borderRadius?: number;
 }
 ```
 
@@ -1278,6 +1302,9 @@ should be a record with indicators as keys and configs as values.
   [color](https://reactnative.dev/docs/colors) value, defaults to `yellow`
 - `textDecorationLine` - whether mentions are underlined; `'underline'` or
   `'none'`, defaults to `'underline'`
+- `borderRadius` - corner radius of the mention background; defaults to `0`.
+  When a mention wraps onto multiple lines, only its outer corners (at the
+  start of the first line and the end of the last line) are rounded
 
 :::tip
 

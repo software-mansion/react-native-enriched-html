@@ -41,11 +41,12 @@
 - (void)handleAutomaticLinks:(NSString *)word inRange:(NSRange)wordRange;
 - (void)handleManualLinks:(NSString *)word inRange:(NSRange)wordRange;
 - (void)applyLinkMetaWithData:(LinkData *)linkData range:(NSRange)range;
-+ (BOOL)matchesLinkRegexWithConfig:(NSString *)url
-                            config:(EnrichedConfig *)config;
++ (BOOL)fullyMatchesLinkRegexWithConfig:(NSString *)url
+                                 config:(EnrichedConfig *)config;
 @end
 
 @interface MentionStyle : StyleBase
++ (NSString *)getBackgroundAttributeName;
 - (void)addMention:(NSString *)indicator
               text:(NSString *)text
         attributes:(NSString *)attributes;

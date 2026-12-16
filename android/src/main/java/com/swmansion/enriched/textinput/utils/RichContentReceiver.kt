@@ -13,6 +13,7 @@ import androidx.core.view.ContentInfoCompat
 import androidx.core.view.OnReceiveContentListener
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
+import com.swmansion.enriched.common.warnOnUnsupportedImage
 import com.swmansion.enriched.textinput.EnrichedTextInputView
 import com.swmansion.enriched.textinput.events.OnPasteImagesEvent
 import java.io.File
@@ -96,6 +97,9 @@ class RichContentReceiver(
       // Decode Dimensions
       val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeFile(file.absolutePath, options)
+      if (options.outWidth <= 0 || options.outHeight <= 0) {
+        warnOnUnsupportedImage(file)
+      }
 
       OnPasteImagesEvent.Companion.PastedImage(
         uri = "file://${file.absolutePath}",

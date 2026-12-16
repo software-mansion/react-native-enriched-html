@@ -1,5 +1,6 @@
 import type { HtmlStyle, MentionStyleProperties } from '../types';
 import { isMentionStyleRecord } from './isMentionStyleRecord';
+import { omitUndefined } from './omitUndefined';
 
 export function expandMentionStylesForIndicators(
   mention: HtmlStyle['mention'] | undefined,
@@ -10,9 +11,11 @@ export function expandMentionStylesForIndicators(
   for (const indicator of indicators) {
     out[indicator] = {
       ...htmlStyleToMergeWith.mention,
-      ...(isMentionStyleRecord(mention)
-        ? (mention[indicator] ?? mention.default ?? {})
-        : mention),
+      ...omitUndefined(
+        isMentionStyleRecord(mention)
+          ? (mention[indicator] ?? mention.default)
+          : mention
+      ),
     };
   }
   return out;

@@ -19,13 +19,20 @@
 }
 
 - (void)replaceWholeFromHtml:(NSString *_Nonnull)html {
+  [self replaceWholeFromHtml:html preserveLinkTypes:NO];
+}
+
+- (void)replaceWholeFromHtml:(NSString *_Nonnull)html
+           preserveLinkTypes:(BOOL)preserveLinkTypes {
   // reset the text first and reset typing attributes
   _input->textView.text = @"";
   _input->textView.typingAttributes = _input->defaultTypingAttributes;
 
   @try {
     NSArray *processingResult =
-        [HtmlParser getTextAndStylesFromHtml:html config:_input.config];
+        [HtmlParser getTextAndStylesFromHtml:html
+                                      config:_input.config
+                           preserveLinkTypes:preserveLinkTypes];
     NSString *plainText = (NSString *)processingResult[0];
     NSArray *stylesInfo = (NSArray *)processingResult[1];
     NSArray *alignments = (NSArray *)processingResult[2];

@@ -5,6 +5,7 @@
 #import "utils/OccurenceUtils.h"
 #import "utils/TextInsertionUtils.h"
 #import "utils/WordsUtils.h"
+#import "utils/ZeroWidthSpaceUtils.h"
 #import <React/UIView+React.h>
 
 static NSString *const ManualLinkAttributeName = @"EnrichedManualLink";
@@ -163,6 +164,8 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     withSelection:(BOOL)withSelection {
   NSString *currentText =
       [self.host.textView.textStorage.string substringWithRange:range];
+  NSString *currentVisibleText =
+      [ZeroWidthSpaceUtils stringByRemovingZeroWidthSpaces:currentText];
 
   NSString *key =
       linkData.isManual ? ManualLinkAttributeName : AutomaticLinkAttributeName;
@@ -178,7 +181,7 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
                               host:self.host
                      withSelection:withSelection];
     dirtyRange = NSMakeRange(range.location, linkData.text.length);
-  } else if ([currentText isEqualToString:linkData.text]) {
+  } else if ([currentVisibleText isEqualToString:linkData.text]) {
     [self applyLinkMetaWithData:linkData range:range];
     dirtyRange = range;
     // TextInsertionUtils take care of the selection but here we have to
@@ -186,8 +189,7 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     // don't need the selection fix
     if (linkData.isManual && withSelection) {
       [self.host.textView reactFocus];
-      self.host.textView.selectedRange =
-          NSMakeRange(range.location + linkData.text.length, 0);
+      self.host.textView.selectedRange = NSMakeRange(NSMaxRange(range), 0);
     }
   } else {
     // replace text with link
@@ -325,9 +327,9 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     return;
   }
 
-  // all conditions are met; try matching the word to a proper regex
+  // all conditions are met; the whole word has to match the link regex
   NSString *regexPassedUrl =
-      [LinkStyle matchesLinkRegexWithConfig:word config:self.host.config]
+      [LinkStyle fullyMatchesLinkRegexWithConfig:word config:self.host.config]
           ? word
           : nullptr;
 
@@ -360,25 +362,16 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
   }
 }
 
-+ (BOOL)matchesLinkRegexWithConfig:(NSString *)url
-                            config:(EnrichedConfig *)config {
-  LinkRegexConfig *linkRegexConfig = [config linkRegexConfig];
-  if (linkRegexConfig == nullptr || linkRegexConfig.isDisabled) {
+// Whether the link regex can match the whole string
++ (BOOL)fullyMatchesLinkRegexWithConfig:(NSString *)url
+                                 config:(EnrichedConfig *)config {
+  NSRegularExpression *regex = [config linkRegex];
+  if (regex == nullptr || url.length == 0) {
     return NO;
   }
-  NSRange range = NSMakeRange(0, url.length);
-  NSRegularExpression *userRegex = [config parsedLinkRegex];
-  if (linkRegexConfig.isDefault || userRegex == nullptr) {
-    return [[self fullRegex] numberOfMatchesInString:url
-                                             options:0
-                                               range:range] > 0 ||
-           [[self wwwRegex] numberOfMatchesInString:url options:0
-                                              range:range] > 0 ||
-           [[self bareRegex] numberOfMatchesInString:url
-                                             options:0
-                                               range:range] > 0;
-  }
-  return [userRegex numberOfMatchesInString:url options:0 range:range] > 0;
+  return [regex firstMatchInString:url
+                           options:0
+                             range:NSMakeRange(0, url.length)] != nullptr;
 }
 
 // handles refreshing manual links
@@ -456,8 +449,12 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
     [self remove:wordRange withDirtyRange:YES];
   }
 
-  // we are now sure there is only one type of link there - and make sure it
-  // covers the whole word
+  // manual links touching each other are valid: each keeps its own url
+  if (anyManual) {
+    return;
+  }
+
+  // only automatic links are left - make sure a single one covers the word
   BOOL onlyLinks = [OccurenceUtils
       detectMultiple:@[ ManualLinkAttributeName, AutomaticLinkAttributeName ]
             withHost:self.host
@@ -470,49 +467,6 @@ static NSString *const AutomaticLinkAttributeName = @"EnrichedAutomaticLink";
   if (onlyLinks && ![self isSingleLinkIn:wordRange]) {
     [self remove:wordRange withDirtyRange:YES];
   }
-}
-
-+ (NSRegularExpression *)fullRegex {
-  static NSRegularExpression *regex;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    regex =
-        [NSRegularExpression regularExpressionWithPattern:
-                                 @"http(s)?:\\/\\/"
-                                 @"www\\.[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-"
-                                 @"z]{2,6}\\b([-a-zA-Z0-9@:%_\\+.~#?&//=]*)"
-                                                  options:0
-                                                    error:nullptr];
-  });
-  return regex;
-}
-
-+ (NSRegularExpression *)wwwRegex {
-  static NSRegularExpression *regex;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    regex =
-        [NSRegularExpression regularExpressionWithPattern:
-                                 @"www\\.[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-"
-                                 @"z]{2,6}\\b([-a-zA-Z0-9@:%_\\+.~#?&//=]*)"
-                                                  options:0
-                                                    error:nullptr];
-  });
-  return regex;
-}
-
-+ (NSRegularExpression *)bareRegex {
-  static NSRegularExpression *regex;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    regex =
-        [NSRegularExpression regularExpressionWithPattern:
-                                 @"[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-z]{2,"
-                                 @"6}\\b([-a-zA-Z0-9@:%_\\+.~#?&//=]*)"
-                                                  options:0
-                                                    error:nullptr];
-  });
-  return regex;
 }
 
 @end
