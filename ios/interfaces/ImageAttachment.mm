@@ -51,9 +51,9 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
                             characterIndex:(NSUInteger)charIndex {
   CGRect baseBounds = self.bounds;
 
-  baseBounds.size =
-      [AttachmentLayoutUtils clampedSize:baseBounds.size
-                              toMaxWidth:textContainer.size.width];
+  baseBounds.size = [AttachmentLayoutUtils clampedSize:baseBounds.size
+                                   forCharacterAtIndex:charIndex
+                                       inTextContainer:textContainer];
 
   if (!textContainer.layoutManager.textStorage ||
       charIndex >= textContainer.layoutManager.textStorage.length) {

@@ -21,6 +21,8 @@
                     textView:(UITextView *)textView
                       config:(EnrichedConfig *)config;
 
-+ (CGSize)clampedSize:(CGSize)size toMaxWidth:(CGFloat)maxWidth;
++ (CGSize)clampedSize:(CGSize)size
+    forCharacterAtIndex:(NSUInteger)charIndex
+        inTextContainer:(NSTextContainer *)textContainer;
 
 @end
