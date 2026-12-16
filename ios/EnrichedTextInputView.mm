@@ -1390,6 +1390,9 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 }
 
 - (void)setValue:(NSString *)value {
+  // no emitting while the content is rebuilt, only the final value is reported
+  blockEmitting = YES;
+
   NSString *initiallyProcessedHtml = [parser initiallyProcessHtml:value];
   if (initiallyProcessedHtml == nullptr) {
     // reset the text first and reset typing attributes
@@ -1401,6 +1404,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     // we've got some seemingly proper html
     [parser replaceWholeFromHtml:initiallyProcessedHtml];
   }
+
+  blockEmitting = NO;
 
   // set selectedRange and check for changes
   textView.selectedRange = NSRange(textView.textStorage.string.length, 0);
@@ -2274,7 +2279,11 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
                       host:self
          preserveLinkTypes:YES];
   NSString *initiallyProcessedHtml = [parser initiallyProcessHtml:currentHtml];
+
+  // the content stays the same, so no emitting while it is rebuilt
+  blockEmitting = YES;
   [parser replaceWholeFromHtml:initiallyProcessedHtml preserveLinkTypes:YES];
+  blockEmitting = NO;
 
   textView.selectedRange = prevSelectedRange;
   [self anyTextMayHaveBeenModified];
