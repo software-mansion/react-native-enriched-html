@@ -2,16 +2,37 @@
 #import "extensions/ImageExtension.h"
 #import <React/RCTLog.h>
 
-// Local files are keyed by URI. Remote images are keyed by the response bytes
-// so NSURLSession still decides when to fetch or revalidate each URL.
-static NSCache<id, UIImage *> *ImageAttachmentCache(void) {
-  static NSCache<id, UIImage *> *cache = nil;
+static NSCache<NSString *, UIImage *> *LocalImageCache(void) {
+  static NSCache<NSString *, UIImage *> *cache = nil;
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
     cache = [[NSCache alloc] init];
     cache.totalCostLimit = 100 * 1024 * 1024; // 100 MB
   });
   return cache;
+}
+
+static NSURLSession *RemoteImageSession(void) {
+  static NSURLSession *session;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    NSURL *caches =
+        [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory
+                                             inDomains:NSUserDomainMask]
+            .firstObject;
+    NSURL *directory =
+        [caches URLByAppendingPathComponent:@"enriched-inline-images"
+                                isDirectory:YES];
+    NSURLSessionConfiguration *config =
+        NSURLSessionConfiguration.defaultSessionConfiguration;
+    // A single response can use about 5% of the disk cache.
+    config.URLCache =
+        [[NSURLCache alloc] initWithMemoryCapacity:512 * 1024
+                                      diskCapacity:50 * 1024 * 1024
+                                      directoryURL:directory];
+    session = [NSURLSession sessionWithConfiguration:config];
+  });
+  return session;
 }
 
 @implementation ImageAttachment
@@ -75,7 +96,7 @@ typedef void (^ImageCompletion)(UIImage *image, NSString *unsupportedFormat);
   BOOL isRemote =
       [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
   if (!isRemote) {
-    UIImage *cached = [ImageAttachmentCache() objectForKey:uri];
+    UIImage *cached = [LocalImageCache() objectForKey:uri];
     if (cached) {
       completion(cached, nil);
       return;
@@ -92,36 +113,23 @@ typedef void (^ImageCompletion)(UIImage *image, NSString *unsupportedFormat);
     pending[uri] = [NSMutableArray arrayWithObject:completion];
   }
 
-  NSArray<ImageCompletion> * (^takeCallbacks)(void) = ^{
+  void (^decodeAndNotify)(NSData *) = ^(NSData *bytes) {
+    // Only share the transfer. Later requests must check HTTP freshness.
+    NSArray<ImageCompletion> *callbacks;
     @synchronized(pending) {
-      NSArray<ImageCompletion> *callbacks = pending[uri];
+      callbacks = pending[uri];
       [pending removeObjectForKey:uri];
-      return callbacks;
     }
-  };
-
-  void (^decodeAndNotify)(NSData *, id) = ^(NSData *bytes, id cacheKey) {
-    // New remote loads must check HTTP freshness even while we decode.
-    NSArray<ImageCompletion> *callbacks = isRemote ? takeCallbacks() : nil;
-    UIImage *image =
-        cacheKey ? [ImageAttachmentCache() objectForKey:cacheKey] : nil;
-    if (!image && bytes) {
-      image = [UIImage animatedImageWithData:bytes];
-      if (image && cacheKey) {
-        CGFloat scale = image.scale;
-        NSUInteger frameBytes = (NSUInteger)(image.size.width * scale *
-                                             image.size.height * scale * 4.0);
-        NSUInteger cost = frameBytes * MAX(image.images.count, 1UL);
-        [ImageAttachmentCache() setObject:image
-                                   forKey:cacheKey
-                                     cost:cost + (isRemote ? bytes.length : 0)];
-      }
+    UIImage *image = bytes ? [UIImage animatedImageWithData:bytes] : nil;
+    if (!isRemote && image) {
+      CGFloat scale = image.scale;
+      NSUInteger frameBytes = (NSUInteger)(image.size.width * scale *
+                                           image.size.height * scale * 4.0);
+      NSUInteger cost = frameBytes * MAX(image.images.count, 1UL);
+      [LocalImageCache() setObject:image forKey:uri cost:cost];
     }
     NSString *unsupportedFormat =
         bytes && !image ? EnrichedUnsupportedImageFormat(bytes) : nil;
-    if (!isRemote) {
-      callbacks = takeCallbacks();
-    }
     dispatch_async(dispatch_get_main_queue(), ^{
       for (ImageCompletion callback in callbacks) {
         callback(image, unsupportedFormat);
@@ -130,24 +138,18 @@ typedef void (^ImageCompletion)(UIImage *image, NSString *unsupportedFormat);
   };
 
   if (isRemote) {
-    [[[NSURLSession sharedSession]
+    [[RemoteImageSession()
           dataTaskWithURL:url
         completionHandler:^(NSData *data, NSURLResponse *response,
                             NSError *error) {
           NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-          if (error || http.statusCode < 200 || http.statusCode >= 300) {
-            decodeAndNotify(nil, nil);
-            return;
-          }
-          NSString *cacheControl =
-              [http valueForHTTPHeaderField:@"Cache-Control"];
-          BOOL noStore =
-              [cacheControl.lowercaseString containsString:@"no-store"];
-          decodeAndNotify(data, noStore ? nil : data);
+          BOOL success =
+              !error && http.statusCode >= 200 && http.statusCode < 300;
+          decodeAndNotify(success ? data : nil);
         }] resume];
   } else {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-      decodeAndNotify([NSData dataWithContentsOfURL:url], uri);
+      decodeAndNotify([NSData dataWithContentsOfURL:url]);
     });
   }
 }

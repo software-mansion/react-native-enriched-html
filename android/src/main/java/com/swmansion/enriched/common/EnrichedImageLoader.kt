@@ -11,14 +11,11 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.graphics.drawable.toDrawable
-import com.facebook.react.modules.network.ForwardingCookieHandler
 import com.facebook.react.modules.network.OkHttpClientProvider
-import com.facebook.react.modules.network.ReactCookieJarContainer
 import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.JavaNetCookieJar
 import okhttp3.Request
 import okhttp3.Response
 import java.io.File
@@ -37,12 +34,6 @@ internal object EnrichedImageLoader {
   private val client by lazy {
     val base = OkHttpClientProvider.getOkHttpClient()
     val builder = base.newBuilder()
-    if (base.cookieJar is ReactCookieJarContainer) {
-      // Keep React Native's cookie validation without mutating its shared client.
-      val cookies = ReactCookieJarContainer()
-      cookies.setCookieJar(JavaNetCookieJar(ForwardingCookieHandler()))
-      builder.cookieJar(cookies)
-    }
     if (base.callTimeoutMillis == 0) {
       builder.callTimeout(60, TimeUnit.SECONDS)
     }
