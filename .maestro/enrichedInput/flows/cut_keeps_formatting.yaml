@@ -1,0 +1,45 @@
+appId: swmansion.enriched.example
+tags:
+    - android-only
+---
+# Cut puts the same HTML on the clipboard as Copy does,
+# so text that is cut and pasted back keeps its formatting
+- launchApp
+- tapOn:
+    id: "toggle-screen-button"
+
+- tapOn:
+    id: "focus-button"
+
+- tapOn:
+    id: "toolbar-bold"
+- inputText: "Bold"
+- tapOn:
+    id: "toolbar-bold"
+- inputText: " plain"
+
+- doubleTapOn:
+    id: "editor-input"
+    point: "10%, 50%"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Cut"
+
+- tapOn:
+    id: "clear-button"
+
+- longPressOn:
+    id: "editor-input"
+    point: "50%, 50%"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Paste"
+
+- tapOn:
+    id: "toggle-html-button"
+
+- assertVisible:
+    id: "html-output"
+    text: ".*<p><b>Bold</b></p>.*"

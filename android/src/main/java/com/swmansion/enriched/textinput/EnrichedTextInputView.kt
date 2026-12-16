@@ -431,6 +431,10 @@ class EnrichedTextInputView :
         return true
       }
 
+      android.R.id.cut -> {
+        if (handleCustomCut()) return true
+      }
+
       android.R.id.pasteAsPlainText -> {
         handlePasteAsPlainText()
         return true
@@ -451,7 +455,8 @@ class EnrichedTextInputView :
     handleTextPaste(plainTextItem)
   }
 
-  private fun handleCustomCopy() {
+  // Returns true if the selection was put on the clipboard
+  private fun handleCustomCopy(): Boolean {
     val start = selectionStart
     val end = selectionEnd
     val spannable = text as Spannable
@@ -463,7 +468,22 @@ class EnrichedTextInputView :
       val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
       val clip = ClipData.newHtmlText(EnrichedConstants.CLIPBOARD_TAG, selectedText, selectedHtml)
       clipboard.setPrimaryClip(clip)
+      return true
     }
+
+    return false
+  }
+
+  // Cut is a copy followed by a delete, so the clipboard gets the same HTML as on copy.
+  // Returns false if nothing was copied, then the platform's own cut takes over.
+  private fun handleCustomCut(): Boolean {
+    val start = selectionStart
+    val end = selectionEnd
+
+    if (!handleCustomCopy()) return false
+
+    text?.delete(start, end)
+    return true
   }
 
   fun handleTextPaste(item: ClipData.Item) {
