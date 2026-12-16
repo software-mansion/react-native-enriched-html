@@ -8,6 +8,7 @@ import android.graphics.text.LineBreaker
 import android.os.Build
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.Log
@@ -93,6 +94,15 @@ object MeasurementStore {
   ): Long {
     val text = spannable ?: ""
     val textLength = text.length
+
+    // we need to update the image bounds, potentially clamping
+    // the width to the available one
+    if (text is Spanned && maxWidth > 0f) {
+      text
+        .getSpans(0, textLength, EnrichedInputImageSpan::class.java)
+        .forEach { it.containerWidth = maxWidth.toInt() }
+    }
+
     val builder =
       StaticLayout.Builder
         .obtain(text, 0, textLength, paint, maxWidth.toInt())
@@ -194,13 +204,6 @@ object MeasurementStore {
       } else {
         rawText
       }
-
-    // we need to update the image bounds, potentially clamping
-    // the width to the available one
-    (text as? Spannable)?.let { spannable ->
-      val imageSpans = spannable.getSpans(0, spannable.length, EnrichedInputImageSpan::class.java)
-      imageSpans.forEach { it.containerWidth = width.toInt() }
-    }
 
     val typeface = applyStyles(defaultView.typeface, fontStyle, fontWeight, fontFamily, context.assets)
     val paintParams = PaintParams(typeface, fontSize, defaultView.usesLocalePreferredLineHeight())

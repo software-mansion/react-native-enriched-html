@@ -14,6 +14,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.Spanned
 import android.util.AttributeSet
 import android.util.Log
 import android.util.TypedValue
@@ -220,21 +221,26 @@ class EnrichedTextInputView :
     val widthSize = MeasureSpec.getSize(widthMeasureSpec)
 
     if (widthMode != MeasureSpec.UNSPECIFIED) {
-      val availableWidth = widthSize - totalPaddingLeft - totalPaddingRight
-
-      if (availableWidth > 0) {
-        val spannable = text as? Spannable
-        val spans = spannable?.getSpans(0, spannable.length, EnrichedInputImageSpan::class.java)
-
-        // we need to update the image bounds, potentially clamping
-        // the width to the available one
-        spans?.forEach {
-          it.containerWidth = availableWidth
-        }
-      }
+      // we need to update the image bounds, potentially clamping
+      // the width to the available one
+      setImagesContainerWidth(text, widthSize - totalPaddingLeft - totalPaddingRight)
     }
 
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+  }
+
+  // The width images are clamped down to, 0 before the first layout
+  internal fun getImagesContainerWidth(): Int = (width - totalPaddingLeft - totalPaddingRight).coerceAtLeast(0)
+
+  private fun setImagesContainerWidth(
+    text: CharSequence?,
+    containerWidth: Int,
+  ) {
+    if (containerWidth <= 0 || text !is Spanned) return
+
+    text
+      .getSpans(0, text.length, EnrichedInputImageSpan::class.java)
+      .forEach { it.containerWidth = containerWidth }
   }
 
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
@@ -570,6 +576,8 @@ class EnrichedTextInputView :
 
     runAsATransaction {
       val newText = if (shouldParseHtml) parseText(value) else value
+      // New images have to be clamped before setText lays them out
+      setImagesContainerWidth(newText, getImagesContainerWidth())
       setText(newText)
       applyLineSpacing()
 
