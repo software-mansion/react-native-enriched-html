@@ -493,6 +493,8 @@ class EnrichedTextInputView :
 
     val finalText = currentText.mergeSpannables(start, end, pastedSpannable, htmlStyle)
     setValue(finalText, false)
+    // Pasting may add ordered list items, the ones after them have to follow their numbers
+    (text as? Spannable)?.let { listStyles?.updateOrderedListIndexes(it, -1) }
 
     // replacement-safe: oldLength - removed + inserted
     val insertedLength = finalText.length - (lengthBefore - (end - start))

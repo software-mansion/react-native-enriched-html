@@ -7,6 +7,9 @@ import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.spans.interfaces.EnrichedBlockSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedParagraphSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedSpan
+import com.swmansion.enriched.textinput.spans.EnrichedInputCheckboxListSpan
+import com.swmansion.enriched.textinput.spans.EnrichedInputOrderedListSpan
+import com.swmansion.enriched.textinput.spans.EnrichedInputUnorderedListSpan
 import com.swmansion.enriched.textinput.spans.EnrichedSpans
 import com.swmansion.enriched.textinput.styles.HtmlStyle
 
@@ -88,6 +91,38 @@ private fun Spannable.removeBlockedPasteStyles(
   return this
 }
 
+// A list item is a single paragraph. Splits a list span that covers many paragraphs,
+// so that each of them becomes a list item of its own.
+private fun SpannableStringBuilder.splitListItemIntoParagraphs(
+  span: EnrichedParagraphSpan,
+  htmlStyle: HtmlStyle,
+) {
+  val spanStart = getSpanStart(span)
+  var spanEnd = getSpanEnd(span)
+  if (spanStart == -1 || !substring(spanStart, spanEnd).contains('\n')) return
+
+  val flags = getSpanFlags(span)
+  var orderedListIndex = (span as? EnrichedInputOrderedListSpan)?.getListIndex() ?: 0
+  var itemSpan: EnrichedParagraphSpan = span
+  var itemStart = spanStart
+  removeSpan(span)
+
+  while (itemStart <= spanEnd) {
+    // Every list item starts with a ZWS
+    if (safelyInsertZWS(itemStart)) spanEnd++
+    val (_, itemEnd) = getParagraphBounds(itemStart)
+    setSpan(itemSpan, itemStart, itemEnd, flags)
+
+    itemStart = itemEnd + 1
+    itemSpan =
+      when (span) {
+        is EnrichedInputOrderedListSpan -> EnrichedInputOrderedListSpan(++orderedListIndex, htmlStyle)
+        is EnrichedInputCheckboxListSpan -> EnrichedInputCheckboxListSpan(span.isChecked, htmlStyle)
+        else -> EnrichedInputUnorderedListSpan(htmlStyle)
+      }
+  }
+}
+
 fun Spannable.mergeSpannables(
   start: Int,
   end: Int,
@@ -146,6 +181,13 @@ fun Spannable.mergeSpannables(
       val flags = builder.getSpanFlags(span)
       builder.removeSpan(span)
       builder.setSpan(span, spanStart, newParagraphEnd, EnrichedSpanFlags.forSpan(span, flags))
+    }
+
+    // The pasted text may have many lines, each of them is a separate list item
+    if (htmlStyle != null) {
+      affectedParagraphSpans
+        .filter { span -> EnrichedSpans.listSpans.values.any { it.clazz.isInstance(span) } }
+        .forEach { builder.splitListItemIntoParagraphs(it, htmlStyle) }
     }
   }
 
