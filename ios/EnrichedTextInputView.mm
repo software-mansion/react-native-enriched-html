@@ -188,7 +188,10 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     [_placeholderLabel.bottomAnchor
         constraintEqualToAnchor:textView.bottomAnchor]
   ]];
-  _placeholderLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+  // the placeholder wraps like the text does, measurementSnapshot makes room
+  // for all of its lines
+  _placeholderLabel.numberOfLines = 0;
+  _placeholderLabel.lineBreakMode = NSLineBreakByWordWrapping;
   _placeholderLabel.text = @"";
   _placeholderLabel.hidden = YES;
   _placeholderLabel.adjustsFontForContentSizeCategory = YES;
@@ -940,9 +943,10 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 
 // MARK: - Measuring and states
 
-// Returns an immutable copy of the content prepared for measuring, see
+// Returns immutable copies of everything the input has to fit: the content
+// prepared for measuring and the placeholder if it's shown, see
 // +measureSnapshot:maxWidth:.
-- (NSAttributedString *)measurementSnapshot {
+- (NSArray<NSAttributedString *> *)measurementSnapshot {
   // copy the the whole attributed string
   NSMutableAttributedString *currentStr = [[NSMutableAttributedString alloc]
       initWithAttributedString:textView.textStorage];
@@ -980,18 +984,30 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     }
   }
 
-  return [currentStr copy];
+  // the placeholder is shown over an empty input and may take more lines than
+  // the mock "I" character
+  NSAttributedString *placeholder = _placeholderLabel.attributedText;
+  if (!_placeholderLabel.hidden && placeholder.length > 0) {
+    return @[ [currentStr copy], [placeholder copy] ];
+  }
+
+  return @[ [currentStr copy] ];
 }
 
-+ (CGSize)measureSnapshot:(NSAttributedString *)snapshot
++ (CGSize)measureSnapshot:(NSArray<NSAttributedString *> *)snapshot
                  maxWidth:(CGFloat)maxWidth {
-  CGRect boundingBox =
-      [snapshot boundingRectWithSize:CGSizeMake(maxWidth, CGFLOAT_MAX)
+  CGFloat height = 0;
+
+  for (NSAttributedString *string in snapshot) {
+    CGRect boundingBox =
+        [string boundingRectWithSize:CGSizeMake(maxWidth, CGFLOAT_MAX)
                              options:NSStringDrawingUsesLineFragmentOrigin |
                                      NSStringDrawingUsesFontLeading
                              context:nullptr];
+    height = MAX(height, ceil(boundingBox.size.height));
+  }
 
-  return CGSizeMake(maxWidth, ceil(boundingBox.size.height));
+  return CGSizeMake(maxWidth, height);
 }
 
 - (CGSize)measureSize:(CGFloat)maxWidth {

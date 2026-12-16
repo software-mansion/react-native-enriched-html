@@ -616,6 +616,7 @@ class EnrichedTextInputView :
     if (placeholder == null) return
 
     hint = placeholder
+    layoutManager.invalidateLayout()
   }
 
   fun setPlaceholderTextColor(colorInt: Int?) {

@@ -64,8 +64,9 @@ Size EnrichedTextInputViewShadowNode::measureContent(
   const CGFloat maxWidth = layoutConstraints.maximumSize.width;
   CGSize estimatedSize;
 
-  NSAttributedString *snapshot = (NSAttributedString *)unwrapManagedObject(
-      this->getStateData().getMeasurementSnapshot());
+  NSArray<NSAttributedString *> *snapshot =
+      (NSArray<NSAttributedString *> *)unwrapManagedObject(
+          this->getStateData().getMeasurementSnapshot());
 
   if (snapshot != nil) {
     estimatedSize = [EnrichedTextInputView measureSnapshot:snapshot
