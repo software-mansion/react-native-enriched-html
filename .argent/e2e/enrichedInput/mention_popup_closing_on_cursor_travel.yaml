@@ -1,0 +1,31 @@
+steps:
+  - echo: "PR #637: fix mention popups not closing when switching between mentions"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "mentions #gen @J" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The user mention popup is open
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: mention_popup_closing_on_cursor_travel_1, cropOn: { id: full-screen } }
+
+  - echo: "Put the caret inside #gen: the channel popup replaces the user popup"
+  - tap: { id: focus-button }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.3", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: mention_popup_closing_on_cursor_travel_2, cropOn: { id: full-screen } }
+
+  - echo: "Put the caret inside the plain word: no popup"
+  - tap: { id: focus-button }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: mention_popup_closing_on_cursor_travel_3, cropOn: { id: full-screen } }

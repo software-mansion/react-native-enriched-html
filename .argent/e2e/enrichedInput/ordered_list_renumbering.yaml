@@ -1,0 +1,48 @@
+steps:
+  - echo: "PR #359: fix: android span watcher"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: An ordered list A, B, C
+  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-ordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "A" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "B" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "C" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Put the caret on the second line and empty it, removing its list item
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: ordered_list_renumbering_after_emptying_second_line, cropOn: { id: editor-input } }
+
+  - echo: Delete the empty second line, C becomes item 2
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: ordered_list_renumbering_after_deleting_second_line, cropOn: { id: editor-input } }

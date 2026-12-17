@@ -1,0 +1,22 @@
+vars:
+  VALUE: '<html><p><mention text="@John Doe" indicator="@" data-id="1" data-profile-url="https://example.com/john">@John Doe</mention></p></html>'
+steps:
+  - echo: "Regression test: mention attribute names with a hyphen (data-id) survive HTML parsing, not read back as id"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: The HTML output keeps the full attribute names, not the truncated ones
+  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
+  - tap: { id: toggle-html-button }
+  - await: { visible: { id: html-output } }
+  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
+  - when: { platform: android }
+    steps:
+      - assert: { text: { in: { id: html-output }, contains: 'data-id="1"' } }
+      - assert: { text: { in: { id: html-output }, contains: 'data-profile-url="https://example.com/john"' } }
+      - assert: { hidden: { id: html-output, text: { matches: ' id="1"' } } }
+      - assert: { hidden: { id: html-output, text: { matches: ' url="https://example\.com/john"' } } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: 'data-id="1"', NOT_CONTAINS: ' id="1"' } }
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: 'data-profile-url="https://example.com/john"', NOT_CONTAINS: ' url="https://example.com/john"' } }

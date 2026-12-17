@@ -1,0 +1,30 @@
+vars:
+  VALUE: "1<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>2"
+steps:
+  - echo: The editor reports its scroll offset through onScroll
+  - run: ../../fragments/open_scroll_offset_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+
+  - when: { platform: android }
+    steps:
+      - echo: Setting the value scrolls the editor to the bottom on Android, so scroll it back to the top
+      - echo: Focus the editor first, so the first swipe does not focus it and scroll it back to the caret at the end
+      - tap: { id: focus-button }
+      - await: { idle: true, stableFor: 500 }
+      - script: { path: ../../fragments/scripts/swipe-until-number.mjs, env: { TARGET: editor-input, BY_Y: "0.3", NUMBER: scroll-offset-output, LABEL_PREFIX: "Scroll offset:", EQUALS: "0" }, timeout: 60000 }
+
+  - echo: Scroll the editor content down, the offset grows
+  - swipe: { from: { id: editor-input }, by: { y: -0.1 }, duration: 1000, momentum: false }
+  - await: { idle: true }
+  - script: { path: ../../fragments/scripts/read-number.mjs, env: { TARGET: scroll-offset-output, LABEL_PREFIX: "Scroll offset:", SAVE_AS: afterFirstScroll, GREATER_THAN: "0" } }
+
+  - echo: Scroll further, the offset grows again
+  - swipe: { from: { id: editor-input }, by: { y: -0.1 }, duration: 1000, momentum: false }
+  - await: { idle: true }
+  - script: { path: ../../fragments/scripts/read-number.mjs, env: { TARGET: scroll-offset-output, LABEL_PREFIX: "Scroll offset:", SAVE_AS: afterSecondScroll, GREATER_THAN: afterFirstScroll } }
+
+  - echo: Scroll back up, the offset shrinks
+  - swipe: { from: { id: editor-input }, by: { y: 0.1 }, duration: 1000, momentum: false }
+  - await: { idle: true }
+  - script: { path: ../../fragments/scripts/read-number.mjs, env: { TARGET: scroll-offset-output, LABEL_PREFIX: "Scroll offset:", SAVE_AS: afterScrollUp, LESS_THAN: afterSecondScroll } }

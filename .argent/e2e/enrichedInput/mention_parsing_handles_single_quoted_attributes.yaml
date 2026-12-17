@@ -1,0 +1,10 @@
+vars:
+  VALUE: "<mention text='@John Doe' indicator='@' id='1' type='user'>@John Doe</mention>"
+steps:
+  - echo: "PR #405: fix(ios): mention parsing. Mentions with single-quoted HTML attributes are parsed and styled"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: mention_parsing_single_quoted_attributes, cropOn: { id: editor-input } }

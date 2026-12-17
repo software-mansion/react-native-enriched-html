@@ -1,0 +1,10 @@
+vars:
+  VALUE: '<html><p>small first <mention text="@John" indicator="@" id="1"><span style="font-size: 8px;">@</span><span style="font-size: 30px;">John</span></mention> x</p><p>big first <mention text="@John" indicator="@" id="2"><span style="font-size: 30px;">@</span><span style="font-size: 8px;">John</span></mention> x</p><p><span style="font-size: 30px;">family</span> <mention text="@John" indicator="@" id="3">@Jo<span style="font-family: CascadiaCode-Bold;">hn</span></mention> <mention text="@John" indicator="@" id="4"><span style="font-family: CascadiaCode-Bold;">@J</span>ohn</mention> x</p></html>'
+steps:
+  - echo: "A mention whose parts use different fonts gets one background spanning all its fonts; a mention next to taller text keeps its background around its own text"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: mention_background_mixed_fonts, cropOn: { id: editor-input } }
