@@ -47,22 +47,27 @@ export function argentTool(tool, args = {}) {
 
 /**
  * An element with this test ID on screen: its frame as screen fractions
- * { x, y, w, h } and its label. `index` picks among several matches in
+ * { x, y, w, h } and its label. `labelPrefix` also accepts an element whose
+ * label starts with it (iOS leaves the test ID off some text elements). `index` picks among several matches in
  * reading order: a number from 0, or "last". Looks again until timeoutMs has
  * passed. Uses `describe`, which on iOS also sees system UI that runs out of
  * the app's process (the photo picker), unlike the e2e selectors.
  */
-export function findElement(id, timeoutMs = 0, index = 0) {
+export function findElement(id, timeoutMs = 0, index = 0, labelPrefix = '') {
   const needle = `id="${id}"`;
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const { description } = argentTool('describe', { raw: true });
     const found = [];
     for (const line of String(description).split('\n')) {
-      if (!line.includes(needle)) continue;
       const m = line.match(/\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)\s*$/);
       if (!m) continue;
       const label = line.match(/^\s*\S+\s+"((?:[^"\\]|\\.)*)"/)?.[1] ?? '';
+      if (
+        !line.includes(needle) &&
+        !(labelPrefix && label.startsWith(labelPrefix))
+      )
+        continue;
       const [x, y, w, h] = m.slice(1).map(Number);
       found.push({ x, y, w, h, label });
     }

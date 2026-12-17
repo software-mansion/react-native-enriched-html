@@ -271,6 +271,11 @@ Rules for this repo:
   about; a plain `tap: { id }` hits the centre. Step scripts run on the computer that runs
   the tool-server and drive the device through the argent CLI (`fragments/scripts/lib.mjs`);
   the runner passes them its Argent home as the `ARGENT_E2E_HOME` test var.
+- **Numbers on screen.** Maestro's `copyTextFrom` + `evalScript` + `assertTrue` (the scroll
+  offset) become `fragments/scripts/read-number.mjs`: it reads the first number in an
+  element's text, saves it (`SAVE_AS`) and checks it against a number or an earlier saved one
+  (`GREATER_THAN`, `LESS_THAN`, `EQUALS`), reading again for up to `WAIT_MS` until the check
+  holds.
 - **Let the editor catch up.** Put `await: { idle: true, stableFor: 500 }` after every tap
   on the editor or a toolbar button, and after every `tool: keyboard` step. On an Argent Cloud
   simulator the keyboard step returns once the keystrokes are sent, not once the app has
@@ -317,24 +322,25 @@ Add a row for each test you port. The Maestro suite stays until the port is revi
 
 ## Porting Maestro flows
 
-| Maestro                                     | Argent                                                           |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| `launchApp`                                 | `launch: swmansion.enriched.example`                             |
-| `tapOn: { id }` / `{ text: 'regex' }`       | `tap: { id }` / `tap: { text: { matches: 'regex' } }`            |
-| `doubleTapOn`                               | `tap: { on: <selector>, times: 2 }`                              |
-| `longPressOn`                               | `long-press: <selector>`                                         |
-| `tapOn` with `point` relative to an element | `script:` `fragments/scripts/gesture-at.mjs` (see Writing tests) |
-| `inputText`                                 | `tool: keyboard` + `args: { text }`                              |
-| `pressKey: Enter` / `Backspace`             | `tool: keyboard` + `args: { key: enter }` / `{ key: backspace }` |
-| `assertVisible`                             | `assert: { visible: <selector> }`                                |
-| `extendedWaitUntil`                         | `await: { visible: <selector>, timeout }`                        |
-| `waitForAnimationToEnd`                     | `await: { idle: true }`                                          |
-| `swipe` / `scroll`                          | `swipe:` / `scroll-to:`                                          |
-| `runFlow` without `env`                     | `run: <fragment>.yaml`                                           |
-| `runFlow` with `env`                        | test `vars:` + `run: <fragment>.yaml`, or inline the steps       |
-| `runFlow: when: platform`                   | `when: { platform }` + `steps:`                                  |
-| `takeScreenshot` / `assertScreenshot`       | `snapshot:` (+ `--update-baselines`)                             |
-| `addMedia`                                  | the device setup seeds `.argent/assets/sample_image.jpg`         |
-| launch argument `showScrollOffset`          | `run: ../../fragments/open_scroll_offset_test_screen.yaml`       |
-| tag `accessibility`                         | put the test in `<suite>/accessibility/`                         |
-| tags `android-only` / `ios-only`            | `requires: { platform }` (whole test) or `when: { platform }`    |
+| Maestro                                      | Argent                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| `launchApp`                                  | `launch: swmansion.enriched.example`                             |
+| `tapOn: { id }` / `{ text: 'regex' }`        | `tap: { id }` / `tap: { text: { matches: 'regex' } }`            |
+| `doubleTapOn`                                | `tap: { on: <selector>, times: 2 }`                              |
+| `longPressOn`                                | `long-press: <selector>`                                         |
+| `tapOn` with `point` relative to an element  | `script:` `fragments/scripts/gesture-at.mjs` (see Writing tests) |
+| `inputText`                                  | `tool: keyboard` + `args: { text }`                              |
+| `pressKey: Enter` / `Backspace`              | `tool: keyboard` + `args: { key: enter }` / `{ key: backspace }` |
+| `assertVisible`                              | `assert: { visible: <selector> }`                                |
+| `extendedWaitUntil`                          | `await: { visible: <selector>, timeout }`                        |
+| `waitForAnimationToEnd`                      | `await: { idle: true }`                                          |
+| `swipe` / `scroll`                           | `swipe:` / `scroll-to:`                                          |
+| `runFlow` without `env`                      | `run: <fragment>.yaml`                                           |
+| `runFlow` with `env`                         | test `vars:` + `run: <fragment>.yaml`, or inline the steps       |
+| `runFlow: when: platform`                    | `when: { platform }` + `steps:`                                  |
+| `takeScreenshot` / `assertScreenshot`        | `snapshot:` (+ `--update-baselines`)                             |
+| `addMedia`                                   | the device setup seeds `.argent/assets/sample_image.jpg`         |
+| launch argument `showScrollOffset`           | `run: ../../fragments/open_scroll_offset_test_screen.yaml`       |
+| `copyTextFrom` + `evalScript` + `assertTrue` | `script:` `fragments/scripts/read-number.mjs`                    |
+| tag `accessibility`                          | put the test in `<suite>/accessibility/`                         |
+| tags `android-only` / `ios-only`             | `requires: { platform }` (whole test) or `when: { platform }`    |
