@@ -1,0 +1,7 @@
+steps:
+  - echo: The editor shows its placeholder when empty
+  - run: ../../fragments/open_test_screen.yaml
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: initial_placeholder, cropOn: { id: editor-input } }

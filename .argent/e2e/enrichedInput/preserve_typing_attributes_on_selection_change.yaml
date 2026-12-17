@@ -1,0 +1,40 @@
+steps:
+  - echo: Typing attributes are preserved on selection changes
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-bold }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "bold text" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "another line" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Select a word on the last line, then put the caret at the end of the first line
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.75", GESTURE: double-tap } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.15" } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The typed text is still bold
+  - tool: keyboard
+    args: { text: "new" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: preserve_typing_attributes_on_selection_changes, cropOn: { id: editor-input } }

@@ -1,0 +1,112 @@
+steps:
+  - echo: Scrolling with mixed block formatting (lists, quotes)
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Unordered list
+  - scroll-to: { target: { id: toolbar-unordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-unordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Bullet item one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Bullet item two" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Bullet item three" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Quote
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Quoted line one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Quoted line two" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Quoted line three" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Ordered list
+  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-ordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Numbered item one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Numbered item two" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Numbered item three" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Plain text
+  - tool: keyboard
+    args: { text: "Plain text line one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Plain text final" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Scroll the editor to the top
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - swipe: { from: { id: editor-input }, direction: down }
+  - await: { idle: true }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: scrolling_paragraph_styles_top, cropOn: { id: editor-input } }
+
+  - echo: Put the caret at the start, then scroll the editor to the bottom
+  - tap: { id: focus-button }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0", Y: "0" } }
+  - await: { idle: true, stableFor: 500 }
+  - swipe: { from: { id: editor-input }, direction: up }
+  - await: { idle: true }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: scrolling_paragraph_styles_bottom, cropOn: { id: editor-input } }

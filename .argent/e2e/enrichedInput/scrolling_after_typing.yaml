@@ -1,0 +1,83 @@
+steps:
+  - echo: Basic scrollability of the editor after typing
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line two" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line three" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line four" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line five" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line six" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line seven" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line eight" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line nine" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Line ten" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The editor follows the caret to the bottom
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: scroll_after_typing_long_content_bottom, cropOn: { id: editor-input } }
+
+  - echo: Scroll the editor to the top
+  - tap: { id: focus-button }
+  - await: { idle: true, stableFor: 500 }
+  - swipe: { from: { id: editor-input }, direction: down }
+  - await: { idle: true }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: scroll_after_typing_long_content_top, cropOn: { id: editor-input } }
+
+  - echo: Put the caret at the start, then scroll the editor back to the bottom
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0", Y: "0" } }
+  - await: { idle: true, stableFor: 500 }
+  - swipe: { from: { id: editor-input }, direction: up }
+  - await: { idle: true }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: scroll_after_typing_long_content_bottom, cropOn: { id: editor-input } }
