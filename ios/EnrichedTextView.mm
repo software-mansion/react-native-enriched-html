@@ -794,7 +794,7 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
                                                            options:0
                                                              error:&error];
       if (error != nil) {
-        NSLog(@"[EnrichedTextView] Failed to parse mention attributes JSON: %@",
+        NSLog(@"[EnrichedHTML] Failed to parse mention attributes JSON: %@",
               error);
         return;
       }

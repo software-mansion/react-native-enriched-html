@@ -126,6 +126,26 @@ build:
 
 Nightlies are published to npm automatically and may contain breaking changes.
 
+## Hide warnings
+
+### iOS and Android
+
+To hide `[EnrichedHTML]` warnings in [LogBox](https://reactnative.dev/docs/debugging#console-errors-and-warnings),
+add this code to your app's entry file (usually `index.js`).
+
+```js
+import { LogBox } from 'react-native';
+
+LogBox.ignoreLogs(['[EnrichedHTML]']);
+```
+
+This only hides in-app notifications. You can still see the warnings in React Native DevTools.
+
+### Web
+
+In the Chrome DevTools **Console**, enter `-[EnrichedHTML]` in the **Filter** box
+to hide the library's warnings. Clear the filter to show them again.
+
 ---
 
 You're set up. Next, let's [build your first editor](/fundamentals/your-first-editor).

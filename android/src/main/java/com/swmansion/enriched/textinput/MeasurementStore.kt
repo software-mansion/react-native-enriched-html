@@ -10,7 +10,6 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.util.Log
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
@@ -18,6 +17,7 @@ import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.facebook.yoga.YogaMeasureMode
 import com.facebook.yoga.YogaMeasureOutput
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.allowFontScalingFromProps
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
@@ -144,7 +144,7 @@ object MeasurementStore {
       val parsed = EnrichedParser.fromHtml(defaultValue, htmlStyle, factory)
       return parsed.trimEnd('\n')
     } catch (e: Exception) {
-      Log.w("MeasurementStore", "Error parsing initial HTML text: ${e.message}")
+      EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}", context = defaultView.context)
       return defaultValue
     }
   }

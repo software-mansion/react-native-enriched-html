@@ -89,7 +89,7 @@ class AsyncDrawable(
 
         return drawable
       } catch (e: Exception) {
-        Log.w("AsyncDrawable", "ImageDecoder failed, falling back to Bitmap", e)
+        EnrichedLog.warn("AsyncDrawable", "ImageDecoder failed, falling back to Bitmap", e)
       }
     }
 

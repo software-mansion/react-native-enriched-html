@@ -47,7 +47,7 @@ static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
                          scaleMultiplier:1];
       resolvedFont = [resolvedFont withFontTraits:originalFont];
     } else {
-      NSLog(@"[EnrichedTextInput] Font family '%@' not found, keeping the "
+      NSLog(@"[EnrichedHTML] Font family '%@' not found, keeping the "
             @"current font.",
             data.fontFamily);
     }
