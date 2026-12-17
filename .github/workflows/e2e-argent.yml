@@ -315,7 +315,8 @@ jobs:
     # once); the environment holds the Argent Cloud key.
     environment: argent-cloud
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The whole ported suite takes about an hour per platform.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
