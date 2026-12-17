@@ -11,6 +11,7 @@ import {
 
 const VISIBILITY_TIMEOUT_MS = 15_000;
 
+// run ci
 test.describe('images', () => {
   test.beforeEach(async ({ page }) => {
     await gotoVisualRegression(page);
