@@ -398,7 +398,7 @@ class EnrichedTextInputView :
 
     val reactContext = context as? ReactContext ?: return
     val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
-    val dispatcher = UIManagerHelper.getEventDispatcher(reactContext)
+    val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
 
     val dipHorizontal = PixelUtil.toDIPFromPixel(horiz.toFloat())
     val dipVertical = PixelUtil.toDIPFromPixel(vert.toFloat())
