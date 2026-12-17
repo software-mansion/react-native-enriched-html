@@ -94,7 +94,7 @@ open class EnrichedImageSpan :
     if (maxWidth != null && targetWidth > maxWidth && maxWidth > 0) {
       val aspectRatio = targetHeight.toFloat() / targetWidth.toFloat()
       targetWidth = maxWidth
-      targetHeight = (targetWidth * aspectRatio).toInt()
+      targetHeight = if (targetHeight > 0) maxOf(1, (targetWidth * aspectRatio).toInt()) else 0
     }
 
     drawable.setBounds(0, 0, targetWidth, targetHeight)
