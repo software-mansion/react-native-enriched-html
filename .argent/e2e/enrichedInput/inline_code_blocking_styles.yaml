@@ -1,0 +1,23 @@
+version: 3
+steps:
+  - echo: When inline code typing is active, link, mention and image are blocked in the toolbar
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Type inline code
+  - scroll-to: { target: { id: toolbar-inline-code }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-inline-code }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "snippet" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Link, mention and image buttons are disabled
+  - scroll-to: { target: { id: toolbar-link }, direction: down, within: { id: full-screen } }
+  - assert: { visible: { id: toolbar-link, disabled: true } }
+  - scroll-to: { target: { id: toolbar-mention }, direction: down, within: { id: full-screen } }
+  - assert: { visible: { id: toolbar-mention, disabled: true } }
+  - scroll-to: { target: { id: toolbar-image }, direction: down, within: { id: full-screen } }
+  - assert: { visible: { id: toolbar-image, disabled: true } }

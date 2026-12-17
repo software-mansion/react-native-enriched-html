@@ -1,0 +1,32 @@
+steps:
+  - echo: "PR #370: fix: reapplying spans"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: A bold word followed by a regular one
+  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-bold }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Bold" }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-bold }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: " regular" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Toggle a quote on and off again
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: inline_styles_survive_block_toggle, cropOn: { id: editor-input } }

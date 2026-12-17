@@ -1,0 +1,15 @@
+vars:
+  VALUE: '<html><h1>Hello</h1><h2>World</h2><p>!!!</p></html>'
+steps:
+  - echo: "PR #462: fix(android): parsing initial HTML"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Show the whole editor
+  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: initial_html_parsing, cropOn: { id: editor-input } }
