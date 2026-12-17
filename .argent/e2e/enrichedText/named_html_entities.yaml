@@ -1,0 +1,21 @@
+version: 3
+vars:
+  VALUE: "<html><p>Hello&nbsp;world &quot;q&quot; &apos;a&apos; &mdash;</p></html>"
+steps:
+  - echo: "Issue #818: named character references (&nbsp;, &quot;, &apos;, ...) are decoded instead of being rendered literally"
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: The entities are decoded (a no-break space between Hello and world)
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 500 }
+  - when: { platform: android }
+    steps:
+      - await: { visible: { text: { equals: "Hello world \"q\" 'a' —" } } }
+      - assert: { hidden: { text: { matches: '&(nbsp|quot|apos|mdash);' } } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: "Hello world \"q\" 'a' —", NOT_CONTAINS: "&nbsp;" } }
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { NOT_CONTAINS: "&quot;", WAIT_MS: "0" } }
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { NOT_CONTAINS: "&apos;", WAIT_MS: "0" } }
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { NOT_CONTAINS: "&mdash;", WAIT_MS: "0" } }

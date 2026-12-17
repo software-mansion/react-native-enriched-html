@@ -1,0 +1,15 @@
+vars:
+  VALUE: '<html><p><a href="https://www.google.com">Link</a></p></html>'
+steps:
+  - echo: Validates that link press events are triggered correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Press the link (left edge of the text, where the link is)
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at-tree.mjs, env: { TARGET: enriched-text, X: "0.05", Y: "0.5" } }
+  - await: { idle: true, stableFor: 1000 }
+
+  - echo: Compare the press message with the baseline
+  - snapshot: { name: link_press, cropOn: { id: enriched-text } }

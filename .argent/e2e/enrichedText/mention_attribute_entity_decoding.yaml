@@ -1,0 +1,22 @@
+vars:
+  VALUE: '<html><p><mention text="@John Doe" indicator="@" id="1&amp;2">@John Doe</mention></p></html>'
+steps:
+  - echo: "Entities inside mention attributes (a JSON blob spliced into key=\"value\" pairs) must decode too: regression test for the mention attribute-escaping fix"
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Press the mention (left edge of the text, where the mention is)
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at-tree.mjs, env: { TARGET: enriched-text, X: "0.05", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The pressed mention's id attribute is decoded
+  - when: { platform: android }
+    steps:
+      - await: { visible: { text: { matches: 'You pressed the mention:.*"id":"1&2"' } } }
+      - assert: { hidden: { text: { matches: '&amp;' } } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: "You pressed the mention:", NOT_CONTAINS: "&amp;" } }
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: '"id":"1&2"', WAIT_MS: "0" } }
