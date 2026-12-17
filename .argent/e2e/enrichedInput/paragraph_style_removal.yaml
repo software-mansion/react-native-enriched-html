@@ -1,0 +1,43 @@
+steps:
+  - echo: "PR #430: fix(Android): removing paragraph styles"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Blockquote with three lines
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "A" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "B" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "C" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Tap the second line
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.4", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Clear the second line
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: paragraph_style_after_removal, cropOn: { id: editor-input } }

@@ -1,0 +1,96 @@
+steps:
+  - echo: "PR #450: fix(iOS): nil NSParagraphStyle crashes"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Unordered paragraph, then toggle it off
+  - scroll-to: { target: { id: toolbar-unordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-unordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Unordered" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-unordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-unordered-list }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Ordered paragraph, then toggle it off
+  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-ordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Ordered" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-ordered-list }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Checkbox paragraph, then toggle it off
+  - scroll-to: { target: { id: toolbar-checkbox-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-checkbox-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Checkbox" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-checkbox-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-checkbox-list }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Code paragraph, then toggle it off
+  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-code-block }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Code" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-code-block }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Quote paragraph, then toggle it off
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Quote" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-quote }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Heading 1
+  - scroll-to: { target: { id: toolbar-heading-1 }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-heading-1 }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Heading" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The editor is still there
+  - assert: { visible: { id: editor-input } }
+
+  - echo: Grow the editor to its max size
+  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: paragraph_styles_no_crash, cropOn: { id: editor-input } }
