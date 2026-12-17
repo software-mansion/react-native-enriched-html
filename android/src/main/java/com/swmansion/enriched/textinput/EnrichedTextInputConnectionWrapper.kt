@@ -98,6 +98,7 @@ class EnrichedTextInputConnectionWrapper(
 
     val oldText = editable.substring(start, end)
     val newText = text.toString()
+    val expectedLength = editable.length - oldText.length + newText.length
     val selectionStart = editText.selectionStart
     val selectionEnd = editText.selectionEnd
 
@@ -105,8 +106,8 @@ class EnrichedTextInputConnectionWrapper(
     if (!replace()) return false
 
     val newEnd = start + newText.length
-    // Some text watcher modified the text during the replacement, e.g. ShortcutHandler - we leave it
-    if (newEnd > editable.length || editable.substring(start, newEnd) != newText) return true
+    // Some text watcher modified the text during the replacement, e.g. ShortcutsHandler - we leave it
+    if (editable.length != expectedLength || editable.substring(start, newEnd) != newText) return true
 
     // We keep inline styles in the common prefix/suffix
     val prefix = oldText.commonPrefixWith(newText).length
