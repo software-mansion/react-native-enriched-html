@@ -1,105 +1,138 @@
-# Argent e2e tests on an Argent Cloud iOS simulator.
+# Argent e2e tests on Argent Cloud devices, in CI.
 #
-# This is the only place the Argent Cloud tests run: the repository has one API
-# key (the SIM_REMOTE_API_KEY secret), shared by every run. To test a change,
-# push the branch and run `yarn e2e` (.argent/scripts/e2e.mjs), or start this
-# workflow from the Actions tab or with gh workflow run e2e-argent.yml --ref <branch>
-# Only one run can hold the machine at a time. A run that finds it busy waits,
-# and its log names the run that most likely holds it.
+# The same runner as `yarn e2e` (.argent/scripts/e2e), on the same pinned
+# Argent Cloud devices (.argent/e2e.config.json), so a run here gives the same
+# screenshots as a run on your computer. Start it from the Actions tab (or
+# `gh workflow run e2e-argent.yml --ref <branch>`) to check a branch or PR
+# without checking it out. It only checks: baselines are recorded locally with
+# `yarn e2e --update-baselines` and committed.
 #
 # Flow (see .argent/README.md):
-#   app-cache    (ubuntu)  hash the native code, look for a cached Release .app
-#   build-ios-app (macos)  only on a cache miss: build the .app and cache it
-#   e2e-tests    (ubuntu)  restore the .app, repack it with this commit's JS,
-#                          run the tests
-# Repacking rebuilds only the JS bundle, so JS-only and test-only changes
-# reuse the cached .app and need no macOS runner.
+#   fingerprint     (ubuntu)  fingerprint the native code; look up the cached apps
+#   build-ios       (macOS)   only on a cache miss: build the iOS app, cache it
+#   build-android   (ubuntu)  only on a cache miss: build the Android APK, cache it
+#   e2e             (ubuntu)  per platform: restore the app, swap in this commit's
+#                             JS, run the tests on an Argent Cloud device
+#
+# The only secret is ARGENT_CLOUD_API_KEY (Settings > Secrets and variables >
+# Actions). Only the login step sees it.
 name: E2E (Argent Cloud)
 
 on:
   workflow_dispatch:
     inputs:
       tests:
-        description: 'Test files or directories, space separated (empty: every suite)'
+        description: 'Test files or directories under .argent/e2e, space separated (empty: every test)'
         required: false
         default: ''
-      update-baselines:
-        description: 'Write snapshot baselines instead of comparing them (download them from the run artifacts)'
-        type: boolean
-        default: false
-      max-wait-minutes:
-        description: 'How long to wait for a free Argent Cloud machine'
-        type: number
-        default: 30
-  # Keeps the cached .app of main fresh, so branches start with a cache hit.
+      platform:
+        description: 'Platforms to run'
+        type: choice
+        options: [both, ios, android]
+        default: both
+  # Keeps main's cached apps fresh, so branches start with a cache hit.
   # Builds only; the tests run on workflow_dispatch alone.
   push:
     branches: [main]
     paths:
+      # Everything the native fingerprint covers (.argent/scripts/e2e/core/fingerprint.mjs).
       - 'ios/**'
+      - 'android/**'
       - 'cpp/**'
       - '*.podspec'
       - 'Package.swift'
       - 'src/spec/**'
-      - 'package.json' # codegenConfig
-      - 'react-native.config.js'
+      - 'package.json'
       - 'yarn.lock'
+      - 'react-native.config.js'
       - 'apps/example/ios/**'
+      - 'apps/example/android/**'
       - 'apps/example/assets/**'
+      - 'apps/example/package.json'
+      - 'apps/example/app.json'
       - 'apps/example/react-native.config.js'
-      - '.argent/scripts/build-ios-app.sh'
+      - '.argent/e2e.config.json'
+      - '.argent/scripts/build-*-app.sh'
+      - '.argent/scripts/e2e/core/fingerprint.mjs'
       - '.github/workflows/e2e-argent.yml'
 
 permissions:
   contents: read
-  actions: read # lets the acquire step name the run that holds the machine
 
-env:
-  XCODE_VERSION: '26.3'
-  # Bump to throw away every cached .app (for example after a change to how it is built).
-  APP_CACHE_VERSION: 'v2'
-  # Where the cached .app lives in the workspace. Save and restore must use the same path.
-  APP_DIR: .argent/app
+# One run per branch at a time, so a branch holds at most one device per
+# platform. A newer run of the same branch replaces the older one.
+concurrency:
+  group: e2e-argent-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  app-cache:
-    name: Look up the cached app
+  fingerprint:
+    name: Fingerprint the native code
     runs-on: ubuntu-latest
     outputs:
-      key: ${{ steps.key.outputs.key }}
-      hit: ${{ steps.lookup.outputs.cache-hit }}
+      ios-key: ${{ steps.fp.outputs.ios-key }}
+      android-key: ${{ steps.fp.outputs.android-key }}
+      xcode-version: ${{ steps.fp.outputs.xcode-version }}
+      argent-version: ${{ steps.fp.outputs.argent-version }}
+      ios-hit: ${{ steps.ios.outputs.cache-hit }}
+      android-hit: ${{ steps.android.outputs.cache-hit }}
+      platforms: ${{ steps.platforms.outputs.list }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # Everything that changes the native build. Keep in sync with `paths` above.
-      - name: Fingerprint the native code
-        id: key
-        env:
-          NATIVE_HASH: ${{ hashFiles('ios/**', 'cpp/**', '*.podspec', 'Package.swift', 'src/spec/**', 'package.json', 'react-native.config.js', 'yarn.lock', 'apps/example/ios/**', '!apps/example/ios/Pods/**', '!apps/example/ios/build/**', 'apps/example/assets/**', 'apps/example/react-native.config.js', '.argent/scripts/build-ios-app.sh') }}
-        run: echo "key=argent-ios-app-${APP_CACHE_VERSION}-xcode${XCODE_VERSION}-${NATIVE_HASH}" >> "$GITHUB_OUTPUT"
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
 
-      - name: Look up the cache
-        id: lookup
+      - name: Fingerprint
+        id: fp
+        run: node .argent/scripts/e2e/index.mjs fingerprint | tee -a "$GITHUB_OUTPUT"
+
+      - name: Platforms
+        id: platforms
+        env:
+          PLATFORM: ${{ inputs.platform || 'both' }}
+        run: |
+          case "$PLATFORM" in
+            ios)     echo 'list=["ios"]' ;;
+            android) echo 'list=["android"]' ;;
+            *)       echo 'list=["ios","android"]' ;;
+          esac >> "$GITHUB_OUTPUT"
+
+      - name: Look up the cached iOS app
+        id: ios
         uses: actions/cache/restore@v5
         with:
-          path: ${{ env.APP_DIR }}
-          key: ${{ steps.key.outputs.key }}
+          path: .argent/cache/ios/${{ steps.fp.outputs.ios-key }}
+          key: ${{ steps.fp.outputs.ios-key }}
           lookup-only: true
           enableCrossOsArchive: true
 
+      - name: Look up the cached Android app
+        id: android
+        uses: actions/cache/restore@v5
+        with:
+          path: .argent/cache/android/${{ steps.fp.outputs.android-key }}
+          key: ${{ steps.fp.outputs.android-key }}
+          lookup-only: true
+
       - name: Report
         run: |
-          if [ "${{ steps.lookup.outputs.cache-hit }}" = "true" ]; then
-            echo "Native code unchanged: reusing the cached app (${{ steps.key.outputs.key }}). No macOS build." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "No cached app for this native code (${{ steps.key.outputs.key }}): building it on macOS." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          for p in ios android; do
+            hit=$([ "$p" = ios ] && echo "${{ steps.ios.outputs.cache-hit }}" || echo "${{ steps.android.outputs.cache-hit }}")
+            if [ "$hit" = "true" ]; then
+              echo "- $p: native code unchanged, reusing the cached app." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $p: no cached app for this native code, building it." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
 
-  build-ios-app:
-    name: Build the app (cache miss only)
-    needs: app-cache
-    if: needs.app-cache.outputs.hit != 'true'
+  build-ios:
+    name: Build the iOS app (cache miss only)
+    needs: fingerprint
+    if: needs.fingerprint.outputs.ios-hit != 'true' && contains(needs.fingerprint.outputs.platforms, 'ios')
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -112,126 +145,150 @@ jobs:
       - name: Set up Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: ${{ env.XCODE_VERSION }}
+          # Pinned in .argent/e2e.config.json: local and CI builds must use the same Xcode.
+          xcode-version: ${{ needs.fingerprint.outputs.xcode-version }}
 
       - name: Build the Release app for the simulator
-        run: |
-          APP_PATH=$(.argent/scripts/build-ios-app.sh | grep '^APP_PATH=' | cut -d= -f2-)
-          mkdir -p "$APP_DIR"
-          ditto "$APP_PATH" "$APP_DIR/EnrichedTextInputExample.app"
+        run: node .argent/scripts/e2e/index.mjs build --platform ios
 
       - name: Save the app to the cache
         uses: actions/cache/save@v5
         with:
-          path: ${{ env.APP_DIR }}
-          key: ${{ needs.app-cache.outputs.key }}
+          path: .argent/cache/ios/${{ needs.fingerprint.outputs.ios-key }}
+          key: ${{ needs.fingerprint.outputs.ios-key }}
           enableCrossOsArchive: true
 
-  e2e-tests:
-    name: Run the e2e tests on Argent Cloud
-    needs: [app-cache, build-ios-app]
-    if: >-
-      always() && github.event_name == 'workflow_dispatch' &&
-      needs.app-cache.result == 'success' &&
-      (needs.build-ios-app.result == 'success' || needs.build-ios-app.result == 'skipped')
+  build-android:
+    name: Build the Android app (cache miss only)
+    needs: fingerprint
+    if: needs.fingerprint.outputs.android-hit != 'true' && contains(needs.fingerprint.outputs.platforms, 'android')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      # Simulator on the Argent Cloud machine. Snapshot baselines belong to this
-      # runtime: when you change it, re-record them with update-baselines.
-      IOS_VERSION: '26.5'
-      IOS_DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.iPhone-17
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
       - name: Setup
         uses: ./.github/actions/setup
+
+      - name: Install JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        run: /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build the Release APK
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: node .argent/scripts/e2e/index.mjs build --platform android
+
+      - name: Save the APK to the cache
+        uses: actions/cache/save@v5
+        with:
+          path: .argent/cache/android/${{ needs.fingerprint.outputs.android-key }}
+          key: ${{ needs.fingerprint.outputs.android-key }}
+
+  e2e:
+    name: E2E tests (${{ matrix.platform }})
+    needs: [fingerprint, build-ios, build-android]
+    # Runs after the builds, also when one was skipped (cache hit). A failed
+    # build stops its own platform only (first step below).
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.fingerprint.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.fingerprint.outputs.platforms) }}
+    env:
+      APP_KEY: ${{ matrix.platform == 'ios' && needs.fingerprint.outputs.ios-key || needs.fingerprint.outputs.android-key }}
+    steps:
+      - name: Check the build
+        if: (matrix.platform == 'ios' && needs.build-ios.result == 'failure') || (matrix.platform == 'android' && needs.build-android.result == 'failure')
+        run: |
+          echo "::error::The ${{ matrix.platform }} build failed, so its tests cannot run. See the build job."
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # One Argent home for every argent step below (login, the runner,
+      # cleanup), so they share the login and the tool-server.
+      - name: Argent home
+        run: |
+          mkdir -m 700 -p "$RUNNER_TEMP/argent-home"
+          echo "ARGENT_HOME_DIR=$RUNNER_TEMP/argent-home" >> "$GITHUB_ENV"
+
+      # Dependencies for bundling the JS (the repository's Node, .nvmrc).
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      # Argent needs a newer Node than the repository (min-node in
+      # .argent/e2e.config.json). Only this job gets it.
+      - name: Setup Node.js for Argent
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Argent
+        run: npm install -g @swmansion/argent@${{ needs.fingerprint.outputs.argent-version }}
 
       - name: Restore the app from the cache
         uses: actions/cache/restore@v5
         with:
-          path: ${{ env.APP_DIR }}
-          key: ${{ needs.app-cache.outputs.key }}
-          enableCrossOsArchive: true
+          path: .argent/cache/${{ matrix.platform }}/${{ env.APP_KEY }}
+          key: ${{ env.APP_KEY }}
+          enableCrossOsArchive: ${{ matrix.platform == 'ios' }}
           fail-on-cache-miss: true
 
-      - name: Install Argent
-        run: npm install -g @swmansion/argent@0.31.0
-
-      - name: Install sim-remote
-        uses: software-mansion-labs/argent-cloud-actions/install@fa197d08fb72476f6a93d499ce3479b1f5bd7618 # v1.0.0
-
-      # The cached app holds the JS of the commit it was built from. Rebuild the
-      # bundle from this checkout and swap it in (Hermes bytecode, as Xcode does).
-      - name: Repack the app with this commit's JS
+      - name: Prepare adb
+        if: matrix.platform == 'android'
         run: |
-          .argent/scripts/repack-ios-app.sh "$APP_DIR/EnrichedTextInputExample.app" \
-            "$RUNNER_TEMP/repacked/EnrichedTextInputExample.app"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Creates ~/.android/adbkey, which Argent Cloud authorizes on the emulator.
+          "$ANDROID_HOME/platform-tools/adb" start-server
 
-      - name: Acquire the Argent Cloud machine
-        run: .argent/scripts/acquire-machine.sh
+      - name: Log in to Argent Cloud
+        run: argent cloud login --api-key
         env:
-          SIM_REMOTE_API_KEY: ${{ secrets.SIM_REMOTE_API_KEY }}
-          MAX_WAIT_MINUTES: ${{ inputs.max-wait-minutes }}
-          GH_TOKEN: ${{ github.token }}
+          ARGENT_CLOUD_API_KEY: ${{ secrets.ARGENT_CLOUD_API_KEY }}
 
-      - name: Run e2e tests
+      - name: Run the e2e tests
         env:
           TESTS: ${{ inputs.tests }}
-          UPDATE_BASELINES: ${{ inputs.update-baselines }}
         run: |
-          ARGS=(--app "$RUNNER_TEMP/repacked/EnrichedTextInputExample.app")
-          [ "$UPDATE_BASELINES" = "true" ] && ARGS+=(--update-baselines)
           read -r -a TEST_ARGS <<< "$TESTS"
-          .argent/scripts/run-tests.sh --platform ios-remote "${ARGS[@]}" ${TEST_ARGS[@]+"${TEST_ARGS[@]}"}
+          node .argent/scripts/e2e/index.mjs --ci --platform "${{ matrix.platform }}" ${TEST_ARGS[@]+"${TEST_ARGS[@]}"}
 
-      # Also runs when the job fails or is cancelled, so the machine goes back to the team.
-      - name: Release the Argent Cloud machine
+      # Also when the job fails or is cancelled, so no lease outlives the run.
+      - name: Release the Argent Cloud devices
         if: always()
         run: |
-          sim-remote logout || true
-          # Also stop the background daemon, so the runner has no orphan to kill.
-          sim-remote daemon stop || true
+          argent cloud release --all || true
+          argent cloud logout || true
+          argent cloud daemon stop || true
 
-      - name: Upload failure artifacts
-        if: failure()
+      - name: Upload the report
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: argent-e2e-artifacts
-          path: |
-            .argent/artifacts/
-            ~/.local/state/radon/logs/
+          name: argent-e2e-report-${{ matrix.platform }}-run${{ github.run_number }}
+          path: .argent/artifacts/
           if-no-files-found: ignore
-          retention-days: 7
-
-      # The artifact name always starts with argent-baselines-- and carries the
-      # UTC time, the branch and the run number, so `yarn e2e:update-baselines`
-      # can find it in Downloads and tell the downloads apart.
-      - name: Pack new baselines
-        id: baselines
-        if: always() && inputs.update-baselines
-        run: |
-          if [ -z "$(find .argent/e2e -path '*/__baselines__/*' -type f)" ]; then
-            echo "No baselines were written." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          find .argent/e2e -path '*/__baselines__/*' -type f -print0 \
-            | tar --null -czf argent-baselines.tgz -T -
-          STAMP=$(date -u +%Y%m%d-%H%M%S)
-          BRANCH=$(printf '%s' "$GITHUB_REF_NAME" | sed -e 's/[^A-Za-z0-9._-]/-/g' -e 's/--*/-/g' -e 's/^-//' -e 's/-$//' | cut -c1-60)
-          NAME="argent-baselines--${STAMP}Z--${BRANCH}--run${GITHUB_RUN_NUMBER}"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          {
-            echo "### New baselines"
-            echo
-            echo "Download the \`$NAME\` artifact, then run \`yarn e2e:update-baselines\` in the repo. Review the images before you commit them."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload new baselines
-        if: always() && steps.baselines.outputs.name != ''
-        uses: actions/upload-artifact@v6
-        with:
-          name: ${{ steps.baselines.outputs.name }}
-          path: argent-baselines.tgz
           retention-days: 14

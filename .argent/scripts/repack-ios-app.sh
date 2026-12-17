@@ -3,12 +3,14 @@
 #
 # Usage: repack-ios-app.sh <source.app> <output.app>
 #
-# The cached Release .app (build-ios-app.sh, cached by a hash of the native code)
-# carries the JS bundle of the commit it was built from. This script rebuilds
+# The cached Release .app (build-ios-app.sh, cached by a fingerprint of the
+# native code) carries the JS bundle of the checkout it was built from. This script rebuilds
 # the bundle from the current checkout and swaps it in, the way Xcode's "Bundle
 # React Native code and images" phase builds it, so JS-only changes need no
 # macOS build. The idea is Expo's repack (docs.expo.dev/build-reference/repack),
 # which needs an Expo project; this does the same with plain React Native.
+#
+# REPO_ROOT overrides the checkout whose JS goes in (the runner's --pr worktree).
 #
 # Runs on Linux and macOS. Refuses to produce an app that would not run:
 #   - the new Hermes bytecode must have the same version as the bundle Xcode
@@ -24,7 +26,7 @@ SRC_APP="$1"
 OUT_APP="$2"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="${REPO_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 PROJECT_ROOT="$REPO_ROOT/apps/example"
 
 die() { echo "Error: $*" >&2; exit 1; }
@@ -76,7 +78,7 @@ OLD_VERSION="$(hbc_version "$SRC_APP/main.jsbundle")"
 NEW_VERSION="$(hbc_version "$TMP/main.jsbundle")"
 [ "$OLD_VERSION" != "not-hbc" ] || die "the bundle in $SRC_APP is not Hermes bytecode. Is Hermes off?"
 if [ "$OLD_VERSION" != "$NEW_VERSION" ]; then
-  die "hermesc ($HERMESC) makes bytecode version $NEW_VERSION, but the app's Hermes engine expects $OLD_VERSION. The npm hermes-compiler and the app's hermes-engine differ: rebuild the app (bump APP_CACHE_VERSION in e2e-argent.yml)."
+  die "hermesc ($HERMESC) makes bytecode version $NEW_VERSION, but the app's Hermes engine expects $OLD_VERSION. The npm hermes-compiler and the app's hermes-engine differ: rebuild the app (yarn e2e --rebuild)."
 fi
 
 echo "=== Writing $OUT_APP (bytecode version $NEW_VERSION) ===" >&2

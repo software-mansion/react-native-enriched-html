@@ -1,16 +1,18 @@
 #!/bin/bash
 # build-ios-app.sh - build the example app for the iOS simulator.
 #
-# Release, unsigned. CI caches the result by a hash of the native code (see
-# e2e-argent.yml), and repack-ios-app.sh swaps in the JS of each commit, so one
-# build serves every JS change. Unsigned keeps the app's resources unsealed,
-# which the swap needs; a simulator runs unsigned apps. Needs macOS with Xcode.
-# Logs go to stderr; stdout gets `APP_PATH=<path>`.
+# Release, unsigned. The e2e runner (.argent/scripts/e2e) caches the result by a
+# fingerprint of the native code, and repack-ios-app.sh swaps in the JS of each
+# run, so one build serves every JS change. Unsigned keeps the app's resources
+# unsealed, which the swap needs; a simulator runs unsigned apps. Needs macOS
+# with Xcode. Logs go to stderr; stdout gets `APP_PATH=<path>`.
+#
+# REPO_ROOT overrides the checkout to build (the runner's --pr worktree).
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="${REPO_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 IOS_DIR="$REPO_ROOT/apps/example/ios"
 DERIVED_DATA="$IOS_DIR/build/argent"
 CONFIGURATION="${CONFIGURATION:-Release}"
@@ -27,7 +29,7 @@ if [ ! -d "$IOS_DIR/Pods" ]; then
 fi
 
 echo "=== Building EnrichedTextInputExample ($CONFIGURATION, iphonesimulator) ===" >&2
-# The hosted machines are Apple Silicon, so arm64 is the only slice we need.
+# Argent Cloud's machines are Apple Silicon, so arm64 is the only slice we need.
 xcodebuild \
   -workspace "$IOS_DIR/EnrichedTextInputExample.xcworkspace" \
   -scheme EnrichedTextInputExample \

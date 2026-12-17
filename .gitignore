@@ -92,9 +92,9 @@ nitrogen/
 # Maestro screenshot diffs
 .maestro/**/*_diff.png
 
-# Argent e2e: failure artifacts and the app restored from the CI cache
+# Argent e2e: run reports and the cached native builds
 .argent/artifacts/
-.argent/app/
+.argent/cache/
 
 # Claude skills
 .claude/skills/*-internal.md

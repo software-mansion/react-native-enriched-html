@@ -1,0 +1,488 @@
+#!/usr/bin/env node
+// Argent e2e tests on Argent Cloud devices.
+//
+// Usage:
+//   yarn e2e [test ...] [options]
+//
+//   test ...              Test files or directories under .argent/e2e (default: all).
+//   --platform <p>        ios or android. Default: both, at the same time.
+//   --update-baselines    Record snapshot baselines instead of comparing them.
+//   --rebuild             Full native build, even if a cached one fits.
+//   --pr <number>         Run a pull request's code from a temporary worktree,
+//                         without switching your checkout.
+//   --ci                  CI mode: plain output, GitHub job summary, and no
+//                         native builds (the workflow's build jobs make them).
+//   -h, --help            Show this help.
+//
+// Each run leases one iOS simulator and/or one Android emulator from Argent
+// Cloud (see .argent/e2e.config.json for the pinned versions), installs the
+// example app (a cached native build with this checkout's JS swapped in, or a
+// full build when the native code changed), runs the tests, and releases the
+// devices. The report goes to .argent/artifacts/<date>_<time>_<branch>_<sha>/.
+//
+// CI subcommands (used by .github/workflows/e2e-argent.yml):
+//   fingerprint           Print the native build cache keys and the pins, as
+//                         key=value lines for $GITHUB_OUTPUT.
+//   build --platform <p>  Build the native app into .argent/cache.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { buildIntoCache, prepareApp } from './core/app.mjs';
+import { Argent } from './core/argent.mjs';
+import { createDevice } from './core/devices.mjs';
+import { fingerprint } from './core/fingerprint.mjs';
+import { cleanupWorktree, preparePrWorktree } from './core/pr.mjs';
+import {
+  anchorOf,
+  counts,
+  createRunDir,
+  githubSummary,
+  pruneRuns,
+  writeReport,
+} from './core/report.mjs';
+import { collectArtifacts, discoverTests, runTest } from './core/tests.mjs';
+import { createReporter, platformLabel } from './core/ui.mjs';
+import {
+  PLATFORMS,
+  REPO_ROOT,
+  RunError,
+  UsageError,
+  c,
+  children,
+  compareVersions,
+  fileUrl,
+  formatDuration,
+  gitInfo,
+  link,
+  loadConfig,
+  run,
+  tailOfFile,
+} from './core/util.mjs';
+
+function help() {
+  const lines = fs
+    .readFileSync(fileURLToPath(import.meta.url), 'utf8')
+    .split('\n')
+    .slice(1);
+  const end = lines.findIndex((l) => !l.startsWith('//'));
+  console.log(
+    lines
+      .slice(0, end)
+      .map((l) => l.replace(/^\/\/ ?/, ''))
+      .join('\n')
+  );
+}
+
+function parseArgs(argv) {
+  const opts = {
+    command: 'run',
+    tests: [],
+    platform: null,
+    updateBaselines: false,
+    rebuild: false,
+    pr: null,
+    ci: false,
+  };
+  if (argv[0] === 'fingerprint' || argv[0] === 'build')
+    opts.command = argv.shift();
+  for (let i = 0; i < argv.length; i++) {
+    let a = argv[i];
+    let inline = null;
+    if (a.startsWith('--') && a.includes('='))
+      [a, inline] = [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)];
+    const value = () => {
+      const v = inline ?? argv[++i];
+      if (v == null) throw new UsageError(`${a} needs a value`);
+      return v;
+    };
+    switch (a) {
+      case '--platform':
+        opts.platform = value();
+        if (!PLATFORMS.includes(opts.platform))
+          throw new UsageError('--platform must be ios or android');
+        break;
+      case '--update-baselines':
+        opts.updateBaselines = true;
+        break;
+      case '--rebuild':
+        opts.rebuild = true;
+        break;
+      case '--pr':
+        opts.pr = value().replace(/^#/, '');
+        if (!/^\d+$/.test(opts.pr))
+          throw new UsageError('--pr takes a pull request number');
+        break;
+      case '--ci':
+        opts.ci = true;
+        break;
+      case '-h':
+      case '--help':
+        help();
+        process.exit(0);
+        break;
+      default:
+        if (a.startsWith('-')) throw new UsageError(`unknown option ${a}`);
+        opts.tests.push(a);
+    }
+  }
+  if (opts.pr && opts.updateBaselines)
+    throw new UsageError(
+      '--update-baselines cannot be used with --pr: the baselines would be written into a temporary worktree.'
+    );
+  if (opts.command === 'build' && !opts.platform)
+    throw new UsageError('build needs --platform');
+  return opts;
+}
+
+// --- CI subcommands ------------------------------------------------------------------
+
+async function cmdFingerprint() {
+  const config = loadConfig();
+  const out = {
+    'ios-key': await fingerprint('ios', config, REPO_ROOT),
+    'android-key': await fingerprint('android', config, REPO_ROOT),
+    'xcode-version': config.ios.xcodeVersion,
+    'argent-version': config.argent.version,
+    'min-node': config.argent.minNode,
+  };
+  for (const [k, v] of Object.entries(out)) console.log(`${k}=${v}`);
+}
+
+async function cmdBuild(opts) {
+  const config = loadConfig();
+  const res = await buildIntoCache(opts.platform, {
+    config,
+    root: REPO_ROOT,
+    stream: true,
+    onPhase: (t) => console.error(`=== ${t} ===`),
+    warn: (m) => console.error(`::warning::${m}`),
+  });
+  console.log(`Built ${res.path} (${res.key})`);
+}
+
+// --- the run --------------------------------------------------------------------
+
+async function cmdRun(opts) {
+  const config = loadConfig();
+  const startedAt = new Date();
+  const cwd = process.env.INIT_CWD || process.cwd();
+  const platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
+  const reporter = createReporter({ platforms });
+  const note = (p, text) => reporter.note(p, text);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-'));
+
+  let root = REPO_ROOT;
+  let prInfo = null;
+  const devices = new Set();
+  let aborting = false;
+  let runState = null;
+
+  const cleanup = async () => {
+    await Promise.all([...devices].map((d) => d.release().catch(() => {})));
+    devices.clear();
+    if (prInfo) await cleanupWorktree(prInfo.dir).catch(() => {});
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  };
+
+  const onSignal = async (signal) => {
+    if (aborting) process.exit(130);
+    aborting = true;
+    reporter.stop();
+    console.error(
+      c.yellow(
+        `\n${signal}: stopping the tests and releasing the devices (press again to quit now)…`
+      )
+    );
+    for (const child of children) child.kill('SIGTERM');
+    await cleanup();
+    if (runState) {
+      runState.ok = false;
+      runState.durationMs = Date.now() - startedAt.getTime();
+      const file = writeReport(runState);
+      console.error(`Partial report: ${link(fileUrl(file), file)}`);
+    }
+    process.exit(130);
+  };
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
+
+  try {
+    // --- preflight
+    reporter.phase('setup', 'checking argent and Argent Cloud');
+    const argent = await Argent.create({
+      config,
+      cwd: REPO_ROOT,
+      warn: (m) => note(null, m),
+    });
+    const version = await argent.version();
+    if (version !== config.argent.version) {
+      note(
+        null,
+        `argent ${version} is installed; the e2e setup is pinned to ${config.argent.version} (npm install -g @swmansion/argent@${config.argent.version}).`
+      );
+    }
+    if (compareVersions(version, '0.38.0') < 0)
+      throw new RunError(
+        `argent ${version} is too old for this runner (needs 0.38.0+).`
+      );
+    await argent.ensureToolServer(config.argent.minNode, (m) => note(null, m));
+    await argent.checkCloud(platforms);
+
+    if (opts.pr) {
+      prInfo = await preparePrWorktree(opts.pr, {
+        onPhase: (t) => reporter.phase('setup', t),
+        logFile: path.join(tmpDir, 'pr.log'),
+      });
+      root = prInfo.dir;
+      argent.cwd = root;
+    }
+
+    const git = prInfo
+      ? { branch: `pr${opts.pr}-${prInfo.branch}`, sha: prInfo.sha }
+      : await gitInfo(root);
+    const byPlatform = await discoverTests({
+      argent,
+      root,
+      cwd,
+      targets: opts.tests,
+      platforms,
+    });
+    const runDir = createRunDir({
+      branch: git.branch,
+      sha: git.sha,
+      startedAt,
+    });
+    reporter.platformDone('setup');
+
+    runState = {
+      startedAt,
+      branch: git.branch,
+      sha: git.sha,
+      pr: opts.pr,
+      updateBaselines: opts.updateBaselines,
+      runDir,
+      platforms: Object.fromEntries(
+        platforms.map((p) => [
+          p,
+          {
+            tests: byPlatform[p].map((t) => ({
+              id: t.id,
+              file: t.file,
+              accessibility: t.accessibility,
+              status: 'skipped',
+            })),
+            info: null,
+            app: null,
+            error: null,
+          },
+        ])
+      ),
+    };
+
+    const runPlatform = async (p) => {
+      const data = runState.platforms[p];
+      const tests = byPlatform[p];
+      const started = Date.now();
+      const onPhase = (t) => reporter.phase(p, t);
+      const logFile = path.join(runDir, p, 'run.log');
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      if (!tests.length) {
+        note(p, 'no tests for this platform');
+        reporter.platformDone(p);
+        return;
+      }
+      let device = null;
+      try {
+        const app = await prepareApp(p, {
+          config,
+          root,
+          rebuild: opts.rebuild,
+          ci: opts.ci,
+          workDir: tmpDir,
+          logFile,
+          onPhase,
+          warn: (m) => note(p, m),
+        });
+        data.app = { source: app.source, key: app.key };
+        if (aborting) return;
+        device = createDevice(p, {
+          argent,
+          config,
+          log: (m) => note(p, m),
+          logFile,
+        });
+        devices.add(device);
+        await device.acquire(onPhase);
+        data.info = device.info;
+        reporter.device(p, device.info);
+        await device.install(app.path, onPhase);
+        let scale = 'default';
+        await device.setFontScale(scale);
+        for (const [i, test] of tests.entries()) {
+          if (aborting) break;
+          if (test.accessibility && scale !== 'large') {
+            scale = 'large';
+            await device.setFontScale(scale);
+          }
+          reporter.testStart(p, test, i + 1, tests.length);
+          const r = await runTest({
+            argent,
+            root,
+            test,
+            device,
+            outDir: path.join(runDir, p, path.dirname(test.id)),
+            updateBaselines: opts.updateBaselines,
+            logFile,
+            onStep: (s) => reporter.step(p, test, s),
+          });
+          Object.assign(data.tests[i], {
+            status: r.status,
+            durationMs: r.durationMs,
+            failure: r.failure,
+            retried: r.retried ?? false,
+            baselineWrites: r.report?.baselineWrites ?? [],
+            artifacts: collectArtifacts(path.join(runDir, p, test.id)),
+          });
+          reporter.testEnd(p, test, r);
+        }
+      } catch (err) {
+        data.error = { message: err.message, hint: err.hint };
+        note(p, `✗ ${err.message}`);
+        if (err.hint) note(p, err.hint);
+        if (err.log) {
+          const tail = tailOfFile(err.log, 25);
+          if (tail)
+            reporter.note(
+              p,
+              `${c.dim(tail)}\n${c.dim(`full log: ${err.log}`)}`
+            );
+        }
+      } finally {
+        if (device) {
+          onPhase('releasing the device');
+          await device
+            .release()
+            .catch((e) =>
+              note(p, `could not release the device: ${e.message}`)
+            );
+          devices.delete(device);
+        }
+        data.durationMs = Date.now() - started;
+        reporter.platformDone(p);
+      }
+    };
+
+    await Promise.all(platforms.map(runPlatform));
+    reporter.stop();
+
+    const all = Object.values(runState.platforms).flatMap((d) => d.tests);
+    runState.ok =
+      all.length > 0 &&
+      all.every((t) => t.status === 'passed') &&
+      Object.values(runState.platforms).every((d) => !d.error);
+    runState.durationMs = Date.now() - startedAt.getTime();
+    const reportFile = writeReport(runState);
+    if (!opts.ci) pruneRuns(runDir);
+    if (process.env.GITHUB_STEP_SUMMARY)
+      fs.appendFileSync(
+        process.env.GITHUB_STEP_SUMMARY,
+        githubSummary(runState)
+      );
+
+    printSummary(runState, reportFile);
+    if (opts.updateBaselines) await printBaselineChanges(root);
+    return runState.ok ? 0 : 1;
+  } finally {
+    reporter.stop();
+    await cleanup();
+  }
+}
+
+function printSummary(run, reportFile) {
+  const url = fileUrl(reportFile);
+  console.log('');
+  console.log(
+    c.bold(
+      `${run.ok ? c.green('PASS') : c.red('FAIL')} · ${formatDuration(run.durationMs)}`
+    )
+  );
+  for (const [p, data] of Object.entries(run.platforms)) {
+    const n = counts(data.tests);
+    const parts = [
+      n.passed && c.green(`${n.passed} passed`),
+      n.failed + n.error && c.red(`${n.failed + n.error} failed`),
+      n.skipped && c.yellow(`${n.skipped} not run`),
+    ].filter(Boolean);
+    const info = data.info
+      ? c.dim(`  ${data.info.device} · ${data.info.runtime}`)
+      : '';
+    console.log(
+      `  ${c.bold(platformLabel(p).padEnd(8))} ${parts.join(', ') || c.dim('no tests')}${info}`
+    );
+    if (data.error)
+      console.log(`    ${c.red(data.error.message.split('\n')[0])}`);
+    for (const t of data.tests.filter(
+      (x) => x.status === 'failed' || x.status === 'error'
+    )) {
+      const why = t.failure
+        ? (t.failure.label
+            ? `${t.failure.label}: ${t.failure.message}`
+            : t.failure.message
+          ).split('\n')[0]
+        : '';
+      console.log(
+        `    ${c.red('✗')} ${link(`${url}#${anchorOf(p, t.id)}`, t.id)} ${c.dim(why)}`
+      );
+      const diff = t.artifacts?.snapshots?.find((s) => s.diff)?.diff;
+      if (diff)
+        console.log(`        ${c.dim('diff:')} ${link(fileUrl(diff), diff)}`);
+    }
+  }
+  console.log('');
+  console.log(`Report: ${link(url, reportFile)}`);
+}
+
+async function printBaselineChanges(root) {
+  const res = await run('git', ['status', '--porcelain', '--', '.argent/e2e'], {
+    cwd: root,
+  });
+  const changed = res.stdout
+    .split('\n')
+    .filter((l) => l.includes('__baselines__'))
+    .map((l) => l.slice(3));
+  if (!changed.length) {
+    console.log(c.dim('No baseline changed.'));
+    return;
+  }
+  console.log(`\nBaselines written (review them before committing):`);
+  for (const f of changed)
+    console.log(`  ${link(fileUrl(path.join(root, f)), f)}`);
+}
+
+// --- main ----------------------------------------------------------------------------
+
+try {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.command === 'fingerprint') await cmdFingerprint();
+  else if (opts.command === 'build') await cmdBuild(opts);
+  else process.exitCode = await cmdRun(opts);
+} catch (err) {
+  if (err instanceof UsageError) {
+    console.error(c.red(`Error: ${err.message}`));
+    console.error('Run `yarn e2e --help` for the options.');
+    process.exitCode = 2;
+  } else if (err instanceof RunError) {
+    console.error(c.red(`Error: ${err.message}`));
+    if (err.hint) console.error(err.hint);
+    if (err.log) console.error(c.dim(`log: ${err.log}`));
+    process.exitCode = 1;
+  } else {
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+// Leftover timers or a lingering child must not keep the process alive.
+setTimeout(() => process.exit(process.exitCode ?? 0), 200).unref();

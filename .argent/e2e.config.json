@@ -1,0 +1,28 @@
+{
+  "$comment": "Pins for the Argent Cloud e2e tests (yarn e2e and .github/workflows/e2e-argent.yml). Snapshot baselines belong to these devices: when a pin changes, re-record them with `yarn e2e --update-baselines`. A run fails when Argent Cloud no longer offers a pinned device, or offers it with another runtime build or system image.",
+  "argent": {
+    "version": "0.38.0",
+    "minNode": "22.18.0"
+  },
+  "ios": {
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+    "runtimeBuild": "24B8117",
+    "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "simulatorName": "Enriched-e2e-iPhone17-iOS27.2",
+    "bundleId": "swmansion.enriched.example",
+    "xcodeVersion": "27.2",
+    "acquireTimeoutMinutes": 30
+  },
+  "android": {
+    "device": "pixel_7",
+    "apiLevel": 36,
+    "buildFingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+    "abi": "x86_64",
+    "packageName": "swmansion.enriched.example",
+    "acquireTimeoutMinutes": 10
+  },
+  "fontScales": {
+    "default": { "ios": "large", "android": "1.0" },
+    "large": { "ios": "accessibility-large", "android": "1.5" }
+  }
+}
