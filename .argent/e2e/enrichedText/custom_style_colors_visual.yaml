@@ -1,0 +1,10 @@
+vars:
+  VALUE: '<html><p><span style="color: #FF5733;">Standard 6-digit Hex text</span></p><p><span style="background-color: #000000; color: #FFFFFF;">White text on black background</span></p><p><span style="background-color: #00FF0040;">25% transparent green background</span></p><p><span style="color: #0000FF80;">50% transparent blue text</span></p><p><span style="color: #F00;">Red 3-digit shorthand text</span></p><h6><span style="background-color: #0F0; color: #000;">Black text on green</span></h6></html>'
+steps:
+  - echo: Validates that custom style colors are displayed correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - snapshot: { name: custom_style_colors_visual, cropOn: { id: enriched-text } }

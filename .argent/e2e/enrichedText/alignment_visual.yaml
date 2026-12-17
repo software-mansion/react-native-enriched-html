@@ -1,0 +1,10 @@
+vars:
+  VALUE: '<html><p>Left aligned</p><p style="text-align: center">Centre aligned</p><h6 style="text-align: center">Heading 6</h6><p style="text-align: right">Right aligned</p><ol style="text-align: right"><li>Element 1</li><li>Element 2</li></ol></html>'
+steps:
+  - echo: Validates that text alignment is displayed correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - snapshot: { name: alignment_visual, cropOn: { id: enriched-text } }

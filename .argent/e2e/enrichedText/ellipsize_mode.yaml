@@ -1,0 +1,82 @@
+vars:
+  VALUE: '<html><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p></html>'
+steps:
+  - echo: Validates all ellipsizeMode and numberOfLines combinations.
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: "numberOfLines unset, ellipsizeMode head"
+  - tap: { id: number-of-lines-all-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: unset" } }
+  - tap: { id: ellipsize-head-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: head" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_head_all, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines unset, ellipsizeMode middle"
+  - tap: { id: number-of-lines-all-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: unset" } }
+  - tap: { id: ellipsize-middle-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: middle" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_middle_all, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines unset, ellipsizeMode tail"
+  - tap: { id: number-of-lines-all-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: unset" } }
+  - tap: { id: ellipsize-tail-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: tail" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_tail_all, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines 1, ellipsizeMode head"
+  - tap: { id: number-of-lines-1-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 1" } }
+  - tap: { id: ellipsize-head-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: head" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_head_1, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines 1, ellipsizeMode middle"
+  - tap: { id: number-of-lines-1-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 1" } }
+  - tap: { id: ellipsize-middle-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: middle" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_middle_1, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines 1, ellipsizeMode tail"
+  - tap: { id: number-of-lines-1-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 1" } }
+  - tap: { id: ellipsize-tail-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: tail" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_tail_1, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines 2, ellipsizeMode head (iOS only: Android ignores head with numberOfLines > 1)"
+  - when: { platform: ios }
+    steps:
+      - tap: { id: number-of-lines-2-button }
+      - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 2" } }
+      - tap: { id: ellipsize-head-button }
+      - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: head" } }
+      - await: { idle: true }
+      - snapshot: { name: ellipsize_head_2, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines 2, ellipsizeMode middle (iOS only: Android ignores middle with numberOfLines > 1)"
+  - when: { platform: ios }
+    steps:
+      - tap: { id: number-of-lines-2-button }
+      - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 2" } }
+      - tap: { id: ellipsize-middle-button }
+      - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: middle" } }
+      - await: { idle: true }
+      - snapshot: { name: ellipsize_middle_2, cropOn: { id: enriched-text } }
+
+  - echo: "numberOfLines 2, ellipsizeMode tail"
+  - tap: { id: number-of-lines-2-button }
+  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 2" } }
+  - tap: { id: ellipsize-tail-button }
+  - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: tail" } }
+  - await: { idle: true }
+  - snapshot: { name: ellipsize_tail_2, cropOn: { id: enriched-text } }

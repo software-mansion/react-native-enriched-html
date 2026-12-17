@@ -1,0 +1,10 @@
+vars:
+  VALUE: '<body><p><strong>Bold</strong> <em>it</em></p></body>'
+steps:
+  - echo: "fix(iOS): external HTML with a <body> skipped the normalizer"
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - snapshot: { name: external_html_full_document, cropOn: { id: enriched-text } }

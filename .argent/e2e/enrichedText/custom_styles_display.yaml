@@ -1,0 +1,11 @@
+vars:
+  VALUE: '<html><p><a href="https://www.google.com">Link</a></p><p><mention text="@John Doe" indicator="@" id="1" type="user">@John Doe</mention> </p><p><img src="https://picsum.photos/id/1/200/200" width="80" height="80"/></p></html>'
+steps:
+  - echo: Validates that custom styles are displayed correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 1000 }
+  - snapshot: { name: custom_styles_display, cropOn: { id: enriched-text } }

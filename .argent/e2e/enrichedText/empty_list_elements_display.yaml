@@ -1,0 +1,10 @@
+vars:
+  VALUE: '<html><ol><li>First</li><li></li><li>Third</li></ol><ul><li>First</li><li></li><li>Third</li></ul><ul data-type="checkbox"><li>First</li><li></li><li>Third</li></ul></html>'
+steps:
+  - echo: Validates that lists with empty items are parsed and displayed correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - snapshot: { name: empty_list_elements_display, cropOn: { id: enriched-text } }
