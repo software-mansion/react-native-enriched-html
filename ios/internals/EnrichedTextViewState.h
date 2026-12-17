@@ -2,15 +2,12 @@
 #include <memory>
 
 namespace facebook::react {
-class ContextContainer;
 
 class EnrichedTextViewState {
 public:
   EnrichedTextViewState() : measurementSnapshot_(nullptr) {}
   EnrichedTextViewState(std::shared_ptr<void> snapshot,
-                        int maximumNumberOfLines, int lineBreakMode,
-                        const std::weak_ptr<const ContextContainer> &context)
-      : contextContainer(context) {
+                        int maximumNumberOfLines, int lineBreakMode) {
     measurementSnapshot_ = snapshot;
     maximumNumberOfLines_ = maximumNumberOfLines;
     lineBreakMode_ = lineBreakMode;
@@ -18,9 +15,6 @@ public:
   std::shared_ptr<void> getMeasurementSnapshot() const;
   int getMaximumNumberOfLines() const;
   int getLineBreakMode() const;
-
-  // Keep the owner available if Fabric remounts this state in a new view.
-  std::weak_ptr<const ContextContainer> contextContainer;
 
 private:
   std::shared_ptr<void> measurementSnapshot_{};

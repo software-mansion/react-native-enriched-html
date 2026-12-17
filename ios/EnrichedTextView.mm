@@ -720,11 +720,7 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
       std::static_pointer_cast<const EnrichedTextViewShadowNode::ConcreteState>(
           state);
 
-  if (_state && oldState == nullptr) {
-    if (auto context = _state->getData().contextContainer.lock()) {
-      CustomStyle *style = stylesDict[@(Custom)];
-      [style attachFontWarningsToContext:*context];
-    }
+  if (oldState == nullptr) {
     [self tryUpdatingHeight];
   }
 }
@@ -738,8 +734,7 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   _state->updateState(
       EnrichedTextViewState(wrapManagedObject([self measurementSnapshot]),
                             (int)textView.textContainer.maximumNumberOfLines,
-                            (int)textView.textContainer.lineBreakMode,
-                            _state->getData().contextContainer));
+                            (int)textView.textContainer.lineBreakMode));
 }
 
 /**

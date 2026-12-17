@@ -6,43 +6,34 @@
 #import "utils/RangeUtils.h"
 #import <React/RCTFont.h>
 #import <React/RCTLog.h>
-#import <react/utils/ContextContainer.h>
-#import <react/utils/ManagedObjectWrapper.h>
 
 static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
 
-@implementation CustomStyle {
-  NSMutableSet<NSString *> *_reportedFonts;
-  NSMutableSet<NSString *> *_pendingFonts;
-}
-
-// Fabric applies the initial props before the state. Measurement-only views
-// never receive state and must not emit warnings.
-- (void)attachFontWarningsToContext:
-    (const facebook::react::ContextContainer &)context {
-  static const std::string key = "EnrichedHTMLReportedFonts";
-  // ContextContainer keeps the first set inserted by either text component.
-  context.insert(key, facebook::react::wrapManagedObject([NSMutableSet new]));
-  _reportedFonts = facebook::react::unwrapManagedObject(
-      context.at<std::shared_ptr<void>>(key));
-  for (NSString *family in _pendingFonts) {
-    [self warnMissingFont:family];
-  }
-  _pendingFonts = nil;
-}
+@implementation CustomStyle
 
 - (void)warnMissingFont:(NSString *)family {
-  if (!_reportedFonts) {
-    if (!_pendingFonts) {
-      _pendingFonts = [NSMutableSet new];
+  static NSMutableSet<NSString *> *reportedFonts;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    reportedFonts = [NSMutableSet new];
+    // React Native posts this on the JS thread after each bundle load.
+    [[NSNotificationCenter defaultCenter]
+        addObserverForName:@"RCTInstanceDidLoadBundle"
+                    object:nil
+                     queue:nil
+                usingBlock:^(NSNotification *note) {
+                  @synchronized(reportedFonts) {
+                    [reportedFonts removeAllObjects];
+                  }
+                }];
+  });
+
+  @synchronized(reportedFonts) {
+    if ([reportedFonts containsObject:family]) {
+      return;
     }
-    [_pendingFonts addObject:family];
-    return;
+    [reportedFonts addObject:family];
   }
-  if ([_reportedFonts containsObject:family]) {
-    return;
-  }
-  [_reportedFonts addObject:family];
   RCTLogWarn(@"[EnrichedHTML] Font family '%@' not found, keeping the "
              @"current font.",
              family);

@@ -144,7 +144,9 @@ LogBox does not change the native logs.
 <details>
 <summary>Native warnings</summary>
 
-In development, the library warns once per missing font family per React context.
+In development, Android warns once per missing font family per React context.
+On iOS, the app warns once per family until React reloads.
+
 If `linkRegex` fails to compile, the editor warns you and uses the default pattern.
 
 React Native DevTools may omit these warnings.
