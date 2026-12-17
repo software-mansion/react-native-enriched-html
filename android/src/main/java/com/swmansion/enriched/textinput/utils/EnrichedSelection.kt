@@ -123,11 +123,6 @@ class EnrichedSelection(
     return Pair(finalStart, finalEnd)
   }
 
-  fun getInlineStyleStart(name: String): Int? {
-    val config = EnrichedSpans.inlineSpans[name] ?: return null
-    return getInlineStyleStart(config.clazz)
-  }
-
   private fun <T> getInlineStyleStart(type: Class<T>): Int? {
     val (start, end) = getInlineSelection()
     val spannable = view.text as Spannable
