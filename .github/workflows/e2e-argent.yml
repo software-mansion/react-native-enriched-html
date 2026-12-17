@@ -371,7 +371,9 @@ jobs:
           "$ANDROID_HOME/platform-tools/adb" start-server
 
       - name: Log in to Argent Cloud
-        run: argent cloud login --api-key
+        # argent 0.39 asks for the key in a terminal when --api-key has no value,
+        # even with ARGENT_CLOUD_API_KEY set; pass it explicitly (masked in logs).
+        run: argent cloud login --api-key "$ARGENT_CLOUD_API_KEY"
         env:
           ARGENT_CLOUD_API_KEY: ${{ secrets.ARGENT_CLOUD_API_KEY }}
 
