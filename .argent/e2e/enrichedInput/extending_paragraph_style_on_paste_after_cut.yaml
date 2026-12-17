@@ -1,0 +1,36 @@
+version: 3
+requires: { platform: [android] }
+steps:
+  - echo: Pasting cut plain text into a heading extends the heading style to it
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: focus-button }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "EADING" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Select the word and cut it
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5", GESTURE: double-tap } }
+  - await: { visible: { text: { equals: Cut } } }
+  - tap: { text: { equals: Cut } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Type the first letter of a heading
+  - scroll-to: { target: { id: toolbar-heading-1 }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-heading-1 }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "H" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Paste the cut text after it
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5", GESTURE: long-press } }
+  - await: { visible: { text: { equals: Paste } } }
+  - tap: { text: { equals: Paste } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: extending_paragraph_style_on_paste_after_cut, cropOn: { id: editor-input } }

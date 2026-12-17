@@ -1,0 +1,44 @@
+steps:
+  - echo: "PR #424: fix(iOS): drawing image in proper place"
+  - echo: Verifies that an image inserted between paragraphs stays in the correct position and does not shift when text is typed around it.
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Paragraph one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Paragraph two" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Tap the middle of the editor, on the blank second line
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - run: ../../fragments/insert_image.yaml
+
+  - echo: Compare the editor with the baseline before typing
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: image_position_stability_before_typing, cropOn: { id: editor-input } }
+
+  - echo: Type next to the image
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Paragraph in the middle" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline after typing
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: image_position_stability_after_typing, cropOn: { id: editor-input } }

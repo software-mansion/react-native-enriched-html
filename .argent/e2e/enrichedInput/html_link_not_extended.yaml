@@ -1,0 +1,20 @@
+vars:
+  VALUE: '<a href="https://swmansion.com">link</a>'
+steps:
+  - echo: "Regression test: a link loaded from HTML must not be destroyed when the user types immediately after it."
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Put the caret right after the link
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.95", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: " extra" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: html_link_not_extended, cropOn: { id: editor-input } }

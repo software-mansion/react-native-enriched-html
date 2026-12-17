@@ -1,0 +1,14 @@
+vars:
+  VALUE: '<html><ul><li><img src="https://picsum.photos/id/1/200/200" width="80" height="80"/></li><li>A</li><li>B</li></ul></html>'
+steps:
+  - echo: Validates that images inside empty <li></li> elements are parsed and displayed correctly
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: image_inside_list_parsing, cropOn: { id: editor-input } }
