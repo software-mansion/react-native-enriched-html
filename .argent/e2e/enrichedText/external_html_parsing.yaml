@@ -1,0 +1,11 @@
+vars:
+  VALUE: 'Hello<pre>code</pre><span>span paragraph</span><blockquote>blockquote</blockquote>'
+steps:
+  - echo: Validates that external HTML is parsed correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 1000 }
+  - snapshot: { name: external_html_parsing, cropOn: { id: enriched-text } }

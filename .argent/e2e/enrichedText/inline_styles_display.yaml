@@ -1,0 +1,11 @@
+vars:
+  VALUE: '<html><p>Plain text</p><p><b>Bold</b> <i>Italic</i> <u>Underline</u> <s>Strike</s> <code>Code</code> </p><p><b><i><u><s>Combined</s></u></i></b></p></html>'
+steps:
+  - echo: Validates that inline styles are displayed correctly
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 1000 }
+  - snapshot: { name: inline_styles_display, cropOn: { id: enriched-text } }

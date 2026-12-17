@@ -1,0 +1,11 @@
+vars:
+  VALUE: '<b>hi</b>'
+steps:
+  - echo: "Issue #811: fix(iOS): external HTML shorter than 13 characters wasn't parsed"
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Compare the text with the baseline
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 1000 }
+  - snapshot: { name: external_html_short, cropOn: { id: enriched-text } }

@@ -1,0 +1,22 @@
+vars:
+  VALUE: '<html><p><a href="https://example.com/a&amp;b&quot;c">link</a></p></html>'
+steps:
+  - echo: "Entities inside href=\"...\" must decode too, not just inside text content: regression test for the href attribute-escaping fix"
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Press the link (left edge of the text, where the link is)
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at-tree.mjs, env: { TARGET: enriched-text, X: "0.05", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The pressed link's href is decoded
+  - when: { platform: android }
+    steps:
+      - await: { visible: { text: 'You pressed the link: https://example.com/a&b"c' } }
+      - assert: { hidden: { text: { matches: '&(amp|quot);' } } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: 'You pressed the link: https://example.com/a&b"c', NOT_CONTAINS: "&amp;" } }
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { NOT_CONTAINS: "&quot;", WAIT_MS: "0" } }

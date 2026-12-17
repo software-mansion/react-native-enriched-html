@@ -1,0 +1,21 @@
+vars:
+  VALUE: '<html><img src="https://example.com/img&amp;x.png" width="100" height="100"/></html>'
+steps:
+  - echo: "Entities inside src=\"...\" must decode too: regression test for the src attribute-escaping fix"
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+
+  - echo: Press the image (left edge of the text, where the image is)
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at-tree.mjs, env: { TARGET: enriched-text, X: "0.05", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: The pressed image's src is decoded
+  - when: { platform: android }
+    steps:
+      - await: { visible: { text: { matches: 'You pressed the image:.*img&x\.png' } } }
+      - assert: { hidden: { text: "&amp;" } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: 'You pressed the image: {"uri":"https://example.com/img&x.png"', NOT_CONTAINS: "&amp;" } }

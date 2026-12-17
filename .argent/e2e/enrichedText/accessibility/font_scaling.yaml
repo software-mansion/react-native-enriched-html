@@ -1,0 +1,14 @@
+vars:
+  VALUE: '<html><p>Example</p><p>Text</p><h6>Heading 6</h6><ol><li>Element 1</li><li>Element 2</li></ol></html>'
+steps:
+  - echo: EnrichedText with a large system text size
+  - run: ../../../fragments/open_enriched_text_screen.yaml
+  - run: ../../../fragments/set_enriched_text_value.yaml
+
+  - echo: Scroll the text fully into view
+  - await: { visible: { id: enriched-text } }
+  - swipe: { direction: up }
+  - await: { idle: true, stableFor: 1000 }
+
+  - echo: Compare the text with the baseline
+  - snapshot: { name: font_scaling, cropOn: { id: enriched-text } }
