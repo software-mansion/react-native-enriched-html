@@ -102,9 +102,23 @@ static void const *kInputKey = &kInputKey;
                                     effectiveRange:nullptr];
     MentionStyleProps *props =
         [host.config mentionStylePropsForIndicator:params.indicator];
-    UIFont *font = [textStorage attribute:NSFontAttributeName
-                                  atIndex:range.location
-                           effectiveRange:nullptr];
+    // parts of a mention can use different fonts (e.g. a custom font size on
+    // part of it), so take the highest top and the lowest bottom among them,
+    // so that the background properly covers every part of the mention
+    __block CGFloat ascender = 0;
+    __block CGFloat belowAscender = 0;
+    [textStorage enumerateAttribute:NSFontAttributeName
+                            inRange:range
+                            options:0
+                         usingBlock:^(UIFont *_Nullable font, NSRange fontRange,
+                                      BOOL *_Nonnull stop) {
+                           if (font == nullptr) {
+                             return;
+                           }
+                           ascender = MAX(ascender, font.ascender);
+                           belowAscender = MAX(belowAscender,
+                                               font.lineHeight - font.ascender);
+                         }];
     [bgColor setFill];
 
     NSMutableArray<NSValue *> *lineRects = [[NSMutableArray alloc] init];
@@ -139,6 +153,23 @@ static void const *kInputKey = &kInputKey;
                                      CGRect lineRect = [self
                                          boundingRectForGlyphRange:lineRange
                                                    inTextContainer:container];
+                                     // place the background around the
+                                     // line's baseline, as taller content on
+                                     // the line can add space both above and
+                                     // below the mention; limit it to the
+                                     // line so that it doesn't overlap others
+                                     CGFloat baseline =
+                                         rect.origin.y +
+                                         [self locationForGlyphAtIndex:
+                                                   lineRange.location]
+                                             .y;
+                                     CGFloat top = MAX(baseline - ascender,
+                                                       CGRectGetMinY(lineRect));
+                                     CGFloat bottom =
+                                         MIN(baseline + belowAscender,
+                                             CGRectGetMaxY(lineRect));
+                                     lineRect.origin.y = top;
+                                     lineRect.size.height = bottom - top;
                                      [lineRects
                                          addObject:[NSValue valueWithCGRect:
                                                                 lineRect]];
@@ -148,8 +179,7 @@ static void const *kInputKey = &kInputKey;
     // only the mention's start and end get rounded, so a wrapped mention
     // still has 4 rounded corners in total
     for (NSUInteger i = 0; i < lineRects.count; i++) {
-      CGRect bgRect = [self getTextAlignedUsedRect:[lineRects[i] CGRectValue]
-                                              font:font];
+      CGRect bgRect = [lineRects[i] CGRectValue];
       bgRect.origin.x += origin.x;
       bgRect.origin.y += origin.y;
 

@@ -73,6 +73,10 @@ static NSString *const MentionBackgroundAttributeName =
   }
 
   [self.host.textView.textStorage addAttributes:newAttrs range:range];
+  // the mention draws its own background, so drop any plain background (e.g.
+  // from a custom style) that would otherwise be drawn under or around it
+  [self.host.textView.textStorage removeAttribute:NSBackgroundColorAttributeName
+                                            range:range];
 }
 
 - (void)reapplyFromStylePair:(StylePair *)pair {
