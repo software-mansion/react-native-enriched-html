@@ -30,6 +30,7 @@ import com.swmansion.enriched.common.MentionBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.text.spans.EnrichedTextImageSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextSpan
@@ -107,21 +108,10 @@ class EnrichedTextView : AppCompatTextView {
     if (widthMode != MeasureSpec.UNSPECIFIED) {
       // we need to update the image bounds, potentially clamping
       // the width to the available one
-      setImagesContainerWidth(text, widthSize - totalPaddingLeft - totalPaddingRight)
+      text.setImagesContainerWidth(widthSize - totalPaddingLeft - totalPaddingRight)
     }
 
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-  }
-
-  private fun setImagesContainerWidth(
-    text: CharSequence?,
-    containerWidth: Int,
-  ) {
-    if (containerWidth <= 0 || text !is Spanned) return
-
-    text
-      .getSpans(0, text.length, EnrichedTextImageSpan::class.java)
-      .forEach { it.containerWidth = containerWidth }
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -243,7 +233,7 @@ class EnrichedTextView : AppCompatTextView {
       parsedText = parsed
       // New images have to be clamped before setText lays them out,
       // onMeasure isn't called if the view's frame doesn't change
-      setImagesContainerWidth(parsed, width - totalPaddingLeft - totalPaddingRight)
+      parsed.setImagesContainerWidth(width - totalPaddingLeft - totalPaddingRight)
       setText(parsed, BufferType.NORMAL)
       observeAsyncImages()
     } else {

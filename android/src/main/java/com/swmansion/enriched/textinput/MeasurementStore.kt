@@ -8,7 +8,6 @@ import android.graphics.text.LineBreaker
 import android.os.Build
 import android.text.Spannable
 import android.text.SpannableString
-import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.Log
@@ -23,7 +22,7 @@ import com.swmansion.enriched.common.allowFontScalingFromProps
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
-import com.swmansion.enriched.textinput.spans.EnrichedInputImageSpan
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.spans.EnrichedLineHeightSpan
 import com.swmansion.enriched.textinput.styles.HtmlStyle
 import java.util.concurrent.ConcurrentHashMap
@@ -97,11 +96,7 @@ object MeasurementStore {
 
     // we need to update the image bounds, potentially clamping
     // the width to the available one
-    if (text is Spanned && maxWidth > 0f) {
-      text
-        .getSpans(0, textLength, EnrichedInputImageSpan::class.java)
-        .forEach { it.containerWidth = maxWidth.toInt() }
-    }
+    text.setImagesContainerWidth(maxWidth.toInt())
 
     val builder =
       StaticLayout.Builder

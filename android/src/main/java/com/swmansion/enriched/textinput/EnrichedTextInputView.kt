@@ -14,7 +14,6 @@ import android.text.Editable
 import android.text.InputType
 import android.text.Spannable
 import android.text.SpannableString
-import android.text.Spanned
 import android.util.AttributeSet
 import android.util.Log
 import android.util.TypedValue
@@ -48,6 +47,7 @@ import com.swmansion.enriched.common.MentionBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.events.MentionHandler
 import com.swmansion.enriched.textinput.events.OnContextMenuItemPressEvent
 import com.swmansion.enriched.textinput.events.OnInputBlurEvent
@@ -223,7 +223,7 @@ class EnrichedTextInputView :
     if (widthMode != MeasureSpec.UNSPECIFIED) {
       // we need to update the image bounds, potentially clamping
       // the width to the available one
-      setImagesContainerWidth(text, widthSize - totalPaddingLeft - totalPaddingRight)
+      text.setImagesContainerWidth(widthSize - totalPaddingLeft - totalPaddingRight)
     }
 
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
@@ -231,17 +231,6 @@ class EnrichedTextInputView :
 
   // The width images are clamped down to, 0 before the first layout
   internal fun getImagesContainerWidth(): Int = (width - totalPaddingLeft - totalPaddingRight).coerceAtLeast(0)
-
-  private fun setImagesContainerWidth(
-    text: CharSequence?,
-    containerWidth: Int,
-  ) {
-    if (containerWidth <= 0 || text !is Spanned) return
-
-    text
-      .getSpans(0, text.length, EnrichedInputImageSpan::class.java)
-      .forEach { it.containerWidth = containerWidth }
-  }
 
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     var inputConnection = super.onCreateInputConnection(outAttrs)
@@ -577,7 +566,7 @@ class EnrichedTextInputView :
     runAsATransaction {
       val newText = if (shouldParseHtml) parseText(value) else value
       // New images have to be clamped before setText lays them out
-      setImagesContainerWidth(newText, getImagesContainerWidth())
+      newText.setImagesContainerWidth(getImagesContainerWidth())
       setText(newText)
       applyLineSpacing()
 
