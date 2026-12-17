@@ -229,7 +229,8 @@ jobs:
     name: Build the iOS app (cache miss only)
     needs: prepare
     if: (needs.prepare.outputs.run-tests == 'true' || github.event_name == 'push') && needs.prepare.outputs.ios-hit != 'true' && contains(needs.prepare.outputs.platforms, 'ios')
-    runs-on: macos-26
+    # The Xcode 27 image: macos-26 has no Xcode 27, which .argent/e2e.config.json pins.
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - name: Checkout
