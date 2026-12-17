@@ -1,0 +1,11 @@
+vars:
+  VALUE: '<html><p>hello</p><ul></ul><ol></ol><codeblock></codeblock><blockquote></blockquote><ul data-type="checkbox"></ul></html>'
+steps:
+  - echo: "PR #504: fix(iOS): empty html blocks parsing"
+  - echo: Verifies that empty html blocks are parsed correctly
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: empty_html_block_parsing, cropOn: { id: editor-input } }

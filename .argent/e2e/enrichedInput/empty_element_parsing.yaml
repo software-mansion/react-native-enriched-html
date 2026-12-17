@@ -1,0 +1,15 @@
+vars:
+  VALUE: '<html><p>A</p><p>B</p><p><b>A</b></p><p><b>B</b></p><ul><li><b>A</b></li><li><b>B</b></li><li><b>C</b></li><li><b></b></li></ul><br></html>'
+steps:
+  - echo: "PR #284: fix: parsing empty elements"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Show the whole editor
+  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: empty_element_parsing, cropOn: { id: editor-input } }

@@ -1,0 +1,72 @@
+steps:
+  - echo: "PR #306: fix: handle conflicts between paragraphs"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Code block line, then an H1 line
+  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-code-block }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Code text" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-code-block }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-heading-1 }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-heading-1 }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "H1" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Caret at the start of the H1 line, merge it into the code block
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.75" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: " " }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: New line at the end, inline code in a plain paragraph
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.75", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-code-block }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: toolbar-inline-code }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-inline-code }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Inline code" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Caret at the start of the second line, merge it into the code block
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.75" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: " " }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: conflicting_paragraph_merge, cropOn: { id: editor-input } }

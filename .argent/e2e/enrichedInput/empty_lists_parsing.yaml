@@ -1,0 +1,16 @@
+vars:
+  VALUE: '<html><ol><li>First</li><li> </li><li>Third</li></ol><ul><li>First</li><li> </li><li>Third</li></ul><ul data-type="checkbox"><li>First</li><li> </li><li>Third</li></ul></html>'
+steps:
+  - echo: "PR #542: fix(android): parsing empty lists"
+  - echo: Validates that lists with empty and whitespace-only items are parsed and displayed correctly
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Show the whole editor
+  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: empty_lists_parsing, cropOn: { id: editor-input } }
