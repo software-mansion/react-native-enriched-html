@@ -10,9 +10,18 @@
 //   --rebuild             Full native build, even if a cached one fits.
 //   --pr <number>         Run a pull request's code from a temporary worktree,
 //                         without switching your checkout.
+//   --held                Run on the devices `yarn e2e hold` holds, instead of
+//                         leasing new ones (the app is reinstalled each run).
 //   --ci                  CI mode: plain output, GitHub job summary, and no
 //                         native builds (the workflow's build jobs make them).
 //   -h, --help            Show this help.
+//
+// Writing tests:
+//   yarn e2e hold [--platform <p>]
+//                         Lease and prepare the devices once and keep them (up
+//                         to 3 h) until you press Ctrl-C. Meanwhile, run
+//                         `yarn e2e --held <test>` as often as you like: no
+//                         leasing or device setup per run.
 //
 // Each run leases one iOS simulator and/or one Android emulator from Argent
 // Cloud (see .argent/e2e.config.json for the pinned versions), installs the
@@ -46,6 +55,7 @@ import {
 import { collectArtifacts, discoverTests, runTest } from './core/tests.mjs';
 import { createReporter, platformLabel } from './core/ui.mjs';
 import {
+  CACHE_DIR,
   PLATFORMS,
   REPO_ROOT,
   RunError,
@@ -85,8 +95,9 @@ function parseArgs(argv) {
     rebuild: false,
     pr: null,
     ci: false,
+    held: false,
   };
-  if (argv[0] === 'fingerprint' || argv[0] === 'build')
+  if (['fingerprint', 'build', 'hold'].includes(argv[0]))
     opts.command = argv.shift();
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i];
@@ -118,6 +129,9 @@ function parseArgs(argv) {
       case '--ci':
         opts.ci = true;
         break;
+      case '--held':
+        opts.held = true;
+        break;
       case '-h':
       case '--help':
         help();
@@ -134,6 +148,8 @@ function parseArgs(argv) {
     );
   if (opts.command === 'build' && !opts.platform)
     throw new UsageError('build needs --platform');
+  if (opts.held && (opts.pr || opts.ci))
+    throw new UsageError('--held cannot be used with --pr or --ci.');
   return opts;
 }
 
@@ -163,13 +179,141 @@ async function cmdBuild(opts) {
   console.log(`Built ${res.path} (${res.key})`);
 }
 
+// --- held devices (`yarn e2e hold`) ---------------------------------------------------
+
+const HELD_DIR = path.join(CACHE_DIR, 'held');
+const HOLD_MAX_MS = 3 * 60 * 60 * 1000;
+
+function heldFile(p) {
+  return path.join(HELD_DIR, `${p}.json`);
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The device `yarn e2e hold` holds for this platform, or null. */
+function readHeld(p) {
+  try {
+    const state = JSON.parse(fs.readFileSync(heldFile(p), 'utf8'));
+    if (isAlive(state.pid)) return state;
+  } catch {
+    /* none */
+  }
+  fs.rmSync(heldFile(p), { force: true });
+  return null;
+}
+
+async function preflight(config, platforms, note) {
+  const argent = await Argent.create({
+    config,
+    cwd: REPO_ROOT,
+    warn: (m) => note(null, m),
+  });
+  const version = await argent.version();
+  if (version !== config.argent.version) {
+    note(
+      null,
+      `argent ${version} is installed; the e2e setup is pinned to ${config.argent.version} (npm install -g @swmansion/argent@${config.argent.version}).`
+    );
+  }
+  if (compareVersions(version, '0.38.0') < 0)
+    throw new RunError(
+      `argent ${version} is too old for this runner (needs 0.38.0+).`
+    );
+  await argent.ensureToolServer(config.argent.minNode, (m) => note(null, m));
+  await argent.checkCloud(platforms);
+  return argent;
+}
+
+async function cmdHold(opts) {
+  const config = loadConfig();
+  const platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
+  for (const p of platforms)
+    if (readHeld(p))
+      throw new UsageError(
+        `${platformLabel(p)} is already held by another \`yarn e2e hold\`.`
+      );
+  const say = (p, m) => console.log(`${p ? `[${platformLabel(p)}] ` : ''}${m}`);
+  const argent = await preflight(config, platforms, say);
+  fs.mkdirSync(HELD_DIR, { recursive: true });
+  const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-hold-'));
+  const devices = [];
+  let done = false;
+  const releaseAll = async () => {
+    if (done) return;
+    done = true;
+    clearInterval(pinger);
+    for (const d of devices) fs.rmSync(heldFile(d.platform), { force: true });
+    await Promise.all(devices.map((d) => d.release().catch(() => {})));
+    console.log('Released the devices.');
+  };
+  let pinger = null;
+  const onSignal = async () => {
+    await releaseAll();
+    process.exit(0);
+  };
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
+  try {
+    await Promise.all(
+      platforms.map(async (p) => {
+        const logFile = path.join(logDir, `${p}.log`);
+        const device = createDevice(p, {
+          argent,
+          config,
+          log: (m) => say(p, m),
+          logFile,
+        });
+        devices.push(device);
+        await device.acquire((t) => say(p, t));
+        fs.writeFileSync(
+          heldFile(p),
+          JSON.stringify({ ...device.toState(), pid: process.pid }, null, 2)
+        );
+        say(p, `holding ${device.info.device} · ${device.info.runtime}`);
+      })
+    );
+  } catch (err) {
+    await releaseAll();
+    throw err;
+  }
+  console.log(
+    `\nHolding the devices for up to ${HOLD_MAX_MS / 3600000} h. Run tests with \`yarn e2e --held <test>\`; press Ctrl-C here to release them.`
+  );
+  pinger = setInterval(
+    () => devices.forEach((d) => d.ping().catch(() => {})),
+    4 * 60 * 1000
+  );
+  await new Promise((resolve) => setTimeout(resolve, HOLD_MAX_MS));
+  await releaseAll();
+}
+
 // --- the run --------------------------------------------------------------------
 
 async function cmdRun(opts) {
   const config = loadConfig();
   const startedAt = new Date();
   const cwd = process.env.INIT_CWD || process.cwd();
-  const platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
+  let platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
+  const held = {};
+  if (opts.held) {
+    for (const p of platforms) held[p] = readHeld(p);
+    if (opts.platform && !held[opts.platform])
+      throw new UsageError(
+        `No ${platformLabel(opts.platform)} device is held. Start \`yarn e2e hold --platform ${opts.platform}\` first.`
+      );
+    platforms = platforms.filter((p) => held[p]);
+    if (!platforms.length)
+      throw new UsageError(
+        'No device is held. Start `yarn e2e hold` in another terminal first.'
+      );
+  }
   const reporter = createReporter({ platforms });
   const note = (p, text) => reporter.note(p, text);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-'));
@@ -212,24 +356,7 @@ async function cmdRun(opts) {
   try {
     // --- preflight
     reporter.phase('setup', 'checking argent and Argent Cloud');
-    const argent = await Argent.create({
-      config,
-      cwd: REPO_ROOT,
-      warn: (m) => note(null, m),
-    });
-    const version = await argent.version();
-    if (version !== config.argent.version) {
-      note(
-        null,
-        `argent ${version} is installed; the e2e setup is pinned to ${config.argent.version} (npm install -g @swmansion/argent@${config.argent.version}).`
-      );
-    }
-    if (compareVersions(version, '0.38.0') < 0)
-      throw new RunError(
-        `argent ${version} is too old for this runner (needs 0.38.0+).`
-      );
-    await argent.ensureToolServer(config.argent.minNode, (m) => note(null, m));
-    await argent.checkCloud(platforms);
+    const argent = await preflight(config, platforms, note);
 
     if (opts.pr) {
       prInfo = await preparePrWorktree(opts.pr, {
@@ -314,8 +441,13 @@ async function cmdRun(opts) {
           log: (m) => note(p, m),
           logFile,
         });
-        devices.add(device);
-        await device.acquire(onPhase);
+        if (held[p]) {
+          // `yarn e2e hold` owns the lease and releases it.
+          device.restore(held[p]);
+        } else {
+          devices.add(device);
+          await device.acquire(onPhase);
+        }
         data.info = device.info;
         reporter.device(p, device.info);
         await device.install(app.path, onPhase);
@@ -361,7 +493,7 @@ async function cmdRun(opts) {
             );
         }
       } finally {
-        if (device) {
+        if (device && !held[p]) {
           onPhase('releasing the device');
           await device
             .release()
@@ -468,6 +600,7 @@ try {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.command === 'fingerprint') await cmdFingerprint();
   else if (opts.command === 'build') await cmdBuild(opts);
+  else if (opts.command === 'hold') await cmdHold(opts);
   else process.exitCode = await cmdRun(opts);
 } catch (err) {
   if (err instanceof UsageError) {

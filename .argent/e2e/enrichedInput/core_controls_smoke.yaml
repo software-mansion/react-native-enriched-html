@@ -1,9 +1,5 @@
 steps:
-  - echo: Open the EnrichedTextInput test screen
-  - launch: swmansion.enriched.example
-  - tap: { id: toggle-screen-button }
-  - await: { visible: { id: blur-button } }
-  - await: { idle: true }
+  - run: ../../fragments/open_test_screen.yaml
 
   - echo: Editor controls are on screen
   - assert: { visible: { id: editor-input } }

@@ -18,9 +18,10 @@ import { TextRenderer } from '../components/TextRenderer';
 
 interface DevScreenProps {
   onSwitch: () => void;
+  onSwitchScrollOffset: () => void;
 }
 
-export function DevScreen({ onSwitch }: DevScreenProps) {
+export function DevScreen({ onSwitch, onSwitchScrollOffset }: DevScreenProps) {
   const editor = useEditorState();
   const [textNodes, setTextNodes] = useState<Array<string>>([]);
 
@@ -102,6 +103,12 @@ export function DevScreen({ onSwitch }: DevScreenProps) {
           onPress={onSwitch}
           style={styles.valueButton}
           testID="toggle-screen-button"
+        />
+        <Button
+          title="Test Screen (scroll offset)"
+          onPress={onSwitchScrollOffset}
+          style={styles.valueButton}
+          testID="toggle-scroll-offset-screen-button"
         />
         <TextRenderer nodes={textNodes} />
       </ScrollView>

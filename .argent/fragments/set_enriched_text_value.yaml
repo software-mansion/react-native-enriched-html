@@ -1,0 +1,8 @@
+steps:
+  - echo: Set the EnrichedText value
+  - tap: { id: set-enriched-text-button }
+  - await: { visible: { id: value-modal-input } }
+  - type: { into: { id: value-modal-input }, text: "{{var:VALUE}}", submit: false }
+  - tap: { id: value-modal-submit-button }
+  - await: { hidden: { id: value-modal-input } }
+  - await: { idle: true, stableFor: 500 }

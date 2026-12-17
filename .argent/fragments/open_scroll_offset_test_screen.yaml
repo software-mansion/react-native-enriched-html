@@ -1,0 +1,9 @@
+steps:
+  - echo: Open the EnrichedTextInput test screen with the scroll offset shown
+  - launch: swmansion.enriched.example
+  - await: { visible: { id: toggle-screen-button }, timeout: 20000 }
+  - await: { idle: true }
+  - scroll-to: { target: { id: toggle-scroll-offset-screen-button }, direction: down }
+  - tap: { id: toggle-scroll-offset-screen-button }
+  - await: { visible: { id: scroll-offset-output } }
+  - await: { idle: true }

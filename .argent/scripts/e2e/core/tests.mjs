@@ -157,6 +157,11 @@ export async function runTest({
       '--output',
       outDir,
       '--json-stream',
+      // Step scripts (.argent/fragments/scripts) drive the device through the
+      // argent CLI, which has to reach this run's tool-server. Argent leaves
+      // ARGENT_HOME_DIR out of a script's environment; test vars get in.
+      '--var',
+      `ARGENT_E2E_HOME=${argent.env.ARGENT_HOME_DIR}`,
     ];
     if (updateBaselines) args.push('--update-baselines');
     let report = null;

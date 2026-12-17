@@ -1,0 +1,8 @@
+steps:
+  - echo: Open the EnrichedTextInput test screen
+  - launch: swmansion.enriched.example
+  - await: { visible: { id: toggle-screen-button }, timeout: 20000 }
+  - await: { idle: true }
+  - tap: { id: toggle-screen-button }
+  - await: { visible: { id: blur-button } }
+  - await: { idle: true }

@@ -1,0 +1,10 @@
+steps:
+  - echo: Insert a link
+  - scroll-to: { target: { id: toolbar-link }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-link }
+  - await: { visible: { id: link-modal-submit-button } }
+  - type: { into: { id: link-modal-text-input }, text: "{{var:LINK_TEXT}}", clear: true, submit: false }
+  - type: { into: { id: link-modal-url-input }, text: "{{var:LINK_URL}}", submit: false }
+  - tap: { id: link-modal-submit-button }
+  - await: { hidden: { id: link-modal-submit-button } }
+  - await: { idle: true, stableFor: 500 }

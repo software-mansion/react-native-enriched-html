@@ -1,0 +1,20 @@
+steps:
+  - echo: Insert the sample image from the photo library
+  - scroll-to: { target: { id: toolbar-image }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-image }
+  - await: { visible: { id: image-modal-submit-button } }
+  - tap: { id: image-modal-submit-button }
+  - when: { platform: android }
+    steps:
+      - await: { visible: { text: Photo taken }, timeout: 30000 }
+      - tap: { text: Photo taken }
+  - when: { platform: ios }
+    steps:
+      - script:
+          path: scripts/gesture-at.mjs
+          env: { TARGET: PXGGridLayout-Info, WAIT_MS: "30000", SETTLE_MS: "1500" }
+          timeout: 60000
+      - tool: await-ui-element
+        args: { condition: hidden, selector: { identifier: PXGGridLayout-Group }, timeoutMs: 15000 }
+  - await: { visible: { id: blur-button }, timeout: 15000 }
+  - await: { idle: true, stableFor: 500 }

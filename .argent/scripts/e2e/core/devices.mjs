@@ -43,6 +43,16 @@ class CloudDevice {
     this.leaseId = null;
     await this.argent.run(['cloud', 'release', '--lease', id]);
   }
+
+  /** What `yarn e2e hold` saves, so later runs can use the held device. */
+  toState() {
+    return { platform: this.platform, leaseId: this.leaseId, info: this.info };
+  }
+
+  restore(state) {
+    Object.assign(this, state);
+    return this;
+  }
 }
 
 export class IosDevice extends CloudDevice {
@@ -142,12 +152,20 @@ export class IosDevice extends CloudDevice {
 
     onPhase('preparing the simulator');
     // Same keyboard settings as the Maestro setup: no autocorrection, spell
-    // checking or auto-capitalization. Written through `defaults` inside the
-    // simulator, as a hosted machine's files are out of reach.
+    // checking or auto-capitalization. Argent types with key events (Maestro
+    // used XCUITest), so also no smart quotes or dashes (they would turn the
+    // quotes of a typed HTML attribute into curly ones) and no ". " for a
+    // double space. No predictive text bar either, so the keyboard looks the
+    // same on every run. Written through `defaults` inside the simulator, as a
+    // hosted machine's files are out of reach.
     for (const key of [
       'KeyboardAutocorrection',
       'KeyboardCheckSpelling',
       'KeyboardAutocapitalization',
+      'KeyboardPrediction',
+      'KeyboardPeriodShortcut',
+      'SmartQuotesEnabled',
+      'SmartDashesEnabled',
     ]) {
       await this.simctl([
         'spawn',
@@ -203,6 +221,15 @@ export class IosDevice extends CloudDevice {
   async release() {
     this.keepalive?.kill();
     await super.release();
+  }
+
+  toState() {
+    return { ...super.toState(), udid: this.udid, machine: this.machine };
+  }
+
+  /** Resets the idle timeout of the lease (hold mode pings now and then). */
+  async ping() {
+    await this.argent.run(['cloud', 'keepalive']);
   }
 }
 
@@ -375,6 +402,15 @@ export class AndroidDevice extends CloudDevice {
     const serial = this.serial;
     await super.release();
     if (serial) await run(adbBin(), ['disconnect', serial]).catch(() => {});
+  }
+
+  toState() {
+    return { ...super.toState(), serial: this.serial };
+  }
+
+  async ping() {
+    await this.argent.run(['cloud', 'keepalive']);
+    await run(adbBin(), ['-s', this.serial, 'shell', 'true']);
   }
 }
 

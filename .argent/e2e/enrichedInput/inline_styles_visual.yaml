@@ -1,9 +1,5 @@
 steps:
-  - echo: Open the EnrichedTextInput test screen
-  - launch: swmansion.enriched.example
-  - tap: { id: toggle-screen-button }
-  - await: { visible: { id: blur-button } }
-  - await: { idle: true }
+  - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
   - await: { idle: true, stableFor: 500 }
@@ -79,7 +75,5 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Compare the editor with the baseline
-  - tap: { id: blur-button }
-  - await: { idle: true }
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - run: ../../fragments/blur_editor.yaml
   - snapshot: { name: inline_styles, cropOn: { id: editor-input } }

@@ -13,7 +13,8 @@ PR without checking it out.
 ## Running the tests: `yarn e2e`
 
 ```
-yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [--pr <number>]
+yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [--pr <number>] [--held]
+yarn e2e hold [--platform ios|android]
 ```
 
 | Argument / option    | Effect                                                                                                                                      |
@@ -23,6 +24,7 @@ yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [-
 | `--update-baselines` | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
 | `--rebuild`          | Full native build, even if a cached one fits.                                                                                               |
 | `--pr <number>`      | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`).           |
+| `--held`             | Run on the devices `yarn e2e hold` holds instead of leasing new ones (see below).                                                           |
 | `-h`, `--help`       | Show the help.                                                                                                                              |
 
 Examples:
@@ -33,6 +35,14 @@ yarn e2e --platform android .argent/e2e/enrichedInput      # one directory, Andr
 yarn e2e --update-baselines .argent/e2e/enrichedInput/inline_styles_visual.yaml
 yarn e2e --pr 912                                          # check a PR
 ```
+
+**Writing tests: `yarn e2e hold`.** Leasing and setting up a device takes a minute or two
+per run. While you write tests, run `yarn e2e hold` in a second terminal: it leases one
+device per platform, sets it up and keeps it until you press Ctrl-C (at most 3 hours). Then
+`yarn e2e --held <test>` runs on those devices straight away; it still installs this
+checkout's app every time. A held device keeps state between runs (the photo picker's last
+scroll position, a keyboard left open), so run the whole suite without `--held` before
+you commit.
 
 While it runs, finished tests scroll by and a live line per platform shows the test and
 step in progress. At the end you get a summary per platform with a link to each failed test
@@ -197,6 +207,8 @@ test that fails for any other reason is never retried.
   e2e/<suite>/*.yaml                 tests that run with the default text size
   e2e/<suite>/accessibility/*.yaml   tests that run with a large text size
   e2e/<suite>/__baselines__/<test>/  snapshot baselines (written by Argent)
+  fragments/*.yaml                   shared steps the tests `run:` (open a screen, set a value…)
+  fragments/scripts/                 step scripts for what the YAML steps cannot do
   assets/                            files the device setup puts on the device
   scripts/e2e/index.mjs              the runner (`yarn e2e`, and CI)
   scripts/e2e/core/                  app cache, devices, tests, terminal output, report
@@ -211,19 +223,54 @@ test that fails for any other reason is never retried.
 ## Writing tests
 
 See the [E2E YAML reference](https://docs.swmansion.com/argent/docs/reference/e2e-yaml).
-Test files hold steps and `echo` labels only. How to run, record or port them belongs in
+Test files and fragments hold steps and `echo` labels only. How to run, record or port them belongs in
 this README, not in comments in the YAML.
 
 Rules for this repo:
 
-- **Opening the test screen.** Start with `launch: swmansion.enriched.example`, then
-  `tap: { id: toggle-screen-button }`, then `await: { visible: { id: blur-button } }` and
-  `await: { idle: true }`. Prove the screen with `blur-button`, not `editor-input`: the
-  start screen (DevScreen) has an `editor-input` too, so it proves nothing.
+- **Opening a screen.** Start every test with a fragment from `.argent/fragments/`:
+  `run: ../../fragments/open_test_screen.yaml` (the EnrichedTextInput test screen),
+  `open_scroll_offset_test_screen.yaml` (the same with the editor's scroll offset shown) or
+  `open_enriched_text_screen.yaml` (the EnrichedText test screen). They launch the app,
+  wait for the start screen (a tap during app start-up goes nowhere) and prove the screen
+  they open by a control only it has: the start screen (DevScreen) has an `editor-input` too.
+- **Fragments.** `run:` paths are relative to the file that has the step; from a test in
+  `<suite>/` that is `../../fragments/…`, from `<suite>/accessibility/` `../../../fragments/…`.
+  A fragment sees the test's `vars:`, which is how the fragments below take their input; a
+  test that needs two different values inlines the fragment's steps for the second one.
+
+  | Fragment                       | Does                                                             | Vars                    |
+  | ------------------------------ | ---------------------------------------------------------------- | ----------------------- |
+  | `set_editor_value.yaml`        | Set Value modal on the test screen: sets the editor's HTML       | `VALUE`                 |
+  | `set_enriched_text_value.yaml` | the same on the EnrichedText screen                              | `VALUE`                 |
+  | `insert_link.yaml`             | toolbar link button, fills the link modal and submits            | `LINK_TEXT`, `LINK_URL` |
+  | `insert_image.yaml`            | toolbar image button, picks the sample image in the photo picker | none                    |
+  | `blur_editor.yaml`             | taps Blur and scrolls the editor into view, ready for a snapshot | none                    |
+
+  The photo picker: the device setup adds `.argent/assets/sample_image.jpg` to the library.
+  On Android the fragment taps the photo by its label (`Photo taken on …`). On iOS the
+  picker runs out of the app's process, where the e2e selectors do not see it, so a step
+  script finds it with `describe`. The iOS library also has the simulator's stock photos;
+  the sample image sorts first once the grid has finished sliding in.
+
 - **Typing into the editor.** Use `tool: keyboard` with `args: { text: ... }` or
   `args: { key: enter }` / `{ key: backspace }`. It types into whatever has focus, like
-  Maestro's `inputText`. Do not use `type:`: it taps the centre of its target first, which
-  moves the caret inside the editor.
+  Maestro's `inputText`. Do not use `type:` on the editor: it taps the centre of its target
+  first, which moves the caret inside the editor. `type:` is right for the modals' text
+  fields (the fragments use it).
+- **No on-screen keyboard tricks.** Argent cannot tell whether a keyboard is up, so a test
+  never depends on it. Tap `blur-button` (top of the test screen) before a snapshot. The
+  device setup turns off autocorrection, spell checking, auto-capitalization, predictive
+  text, the ". " shortcut and smart quotes and dashes on iOS (the Android emulator has no
+  on-screen keyboard at all): typed text arrives exactly as written, quotes in HTML included.
+- **A point inside an element.** Maestro's `tapOn: { id, point: "x%,y%" }` (placing the
+  caret, tapping a checkbox inside the editor) has no YAML form. Use the step script:
+  `script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.5" } }`.
+  `X` and `Y` are fractions of the element's width and height; `GESTURE` is `tap` (default),
+  `double-tap` or `long-press` (`HOLD_MS`). Use it only where the point is what the test is
+  about; a plain `tap: { id }` hits the centre. Step scripts run on the computer that runs
+  the tool-server and drive the device through the argent CLI (`fragments/scripts/lib.mjs`);
+  the runner passes them its Argent home as the `ARGENT_E2E_HOME` test var.
 - **Let the editor catch up.** Put `await: { idle: true, stableFor: 500 }` after every tap
   on the editor or a toolbar button, and after every `tool: keyboard` step. On an Argent Cloud
   simulator the keyboard step returns once the keystrokes are sent, not once the app has
@@ -238,10 +285,10 @@ Rules for this repo:
   `scroll-to: { target: { id: toolbar-… }, direction: down, within: { id: full-screen } }`
   before every toolbar tap; it does nothing when the button is already visible. To only
   check that buttons are rendered, use `assert: { exists: ... }`.
-- **Snapshots.** Tap `blur-button`, wait with `await: { idle: true }`, bring the editor back
-  with `scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }`,
-  then `snapshot: { name: ..., cropOn: { id: editor-input } }`. That is what Maestro's
-  `capture_or_assert_screenshot` subflow did. Baselines are written to
+- **Snapshots.** `run: ../../fragments/blur_editor.yaml`, then
+  `snapshot: { name: ..., cropOn: { id: editor-input } }`. That is what Maestro's
+  `capture_or_assert_screenshot` subflow did. On the EnrichedText screen crop on
+  `enriched-text`. Always crop: a whole-screen snapshot has the status bar clock in it. Baselines are written to
   `<suite>/__baselines__/<test>/` and belong to the pinned devices
   (`.argent/e2e.config.json`). Argent names and finds them itself, so do not rename
   the folder or the files: `<snapshot name>__<platform>-<width>x<height>.png`, plus
@@ -252,6 +299,8 @@ Rules for this repo:
   screenshot of the same name in `.maestro/<suite>/screenshots/ios/`: the text and styles
   must match (the rendering may differ slightly, the device does). Commit the images,
   then run the test normally once to see it pass.
+- **Comments.** A Maestro flow's `# PR #… – …` header becomes the test's first step,
+  `echo: "PR #421: fix(iOS): prevent extending link styles"`, so it shows in the report.
 - **Platform-only steps** go in `when: { platform: ios }` / `when: { platform: android }`.
   A test for one platform only gets a top-level `requires: { platform: ios }`; the runner
   skips it on the other platform.
@@ -264,7 +313,7 @@ Rules for this repo:
 | `enrichedInput/inline_styles_visual.yaml`           | `.maestro/enrichedInput/flows/inline_styles_visual.yaml`           | wrong, re-record (styles landed on the wrong words) |
 | `enrichedInput/paragraph_styles_blocks_visual.yaml` | `.maestro/enrichedInput/flows/paragraph_styles_blocks_visual.yaml` | not recorded yet                                    |
 
-Add a row for each test you port, and remove the Maestro flow once its Argent test passes on both platforms.
+Add a row for each test you port. The Maestro suite stays until the port is reviewed; it goes in a separate change.
 
 ## Porting Maestro flows
 
@@ -274,7 +323,7 @@ Add a row for each test you port, and remove the Maestro flow once its Argent te
 | `tapOn: { id }` / `{ text: 'regex' }`       | `tap: { id }` / `tap: { text: { matches: 'regex' } }`            |
 | `doubleTapOn`                               | `tap: { on: <selector>, times: 2 }`                              |
 | `longPressOn`                               | `long-press: <selector>`                                         |
-| `tapOn` with `point` relative to an element | no direct form; add a test hook to the example app               |
+| `tapOn` with `point` relative to an element | `script:` `fragments/scripts/gesture-at.mjs` (see Writing tests) |
 | `inputText`                                 | `tool: keyboard` + `args: { text }`                              |
 | `pressKey: Enter` / `Backspace`             | `tool: keyboard` + `args: { key: enter }` / `{ key: backspace }` |
 | `assertVisible`                             | `assert: { visible: <selector> }`                                |
@@ -282,9 +331,10 @@ Add a row for each test you port, and remove the Maestro flow once its Argent te
 | `waitForAnimationToEnd`                     | `await: { idle: true }`                                          |
 | `swipe` / `scroll`                          | `swipe:` / `scroll-to:`                                          |
 | `runFlow` without `env`                     | `run: <fragment>.yaml`                                           |
-| `runFlow` with `env`                        | inline the steps (Argent fragments take no parameters)           |
+| `runFlow` with `env`                        | test `vars:` + `run: <fragment>.yaml`, or inline the steps       |
 | `runFlow: when: platform`                   | `when: { platform }` + `steps:`                                  |
 | `takeScreenshot` / `assertScreenshot`       | `snapshot:` (+ `--update-baselines`)                             |
 | `addMedia`                                  | the device setup seeds `.argent/assets/sample_image.jpg`         |
+| launch argument `showScrollOffset`          | `run: ../../fragments/open_scroll_offset_test_screen.yaml`       |
 | tag `accessibility`                         | put the test in `<suite>/accessibility/`                         |
 | tags `android-only` / `ios-only`            | `requires: { platform }` (whole test) or `when: { platform }`    |

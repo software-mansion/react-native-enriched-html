@@ -164,7 +164,12 @@ export class Argent {
     const ps = await run('ps', ['-o', 'command=', '-p', String(status.pid)]);
     const bin = ps.stdout.trim().split(/\s+/)[0];
     const v = bin ? await nodeVersion(bin) : null;
-    if (v && compareVersions(v, minNode) < 0) {
+    // Only when a restart helps: the new one runs on this.node.
+    if (
+      v &&
+      compareVersions(v, minNode) < 0 &&
+      compareVersions(v, this.node.version) < 0
+    ) {
       note(
         `Restarting argent's tool-server: it runs on Node ${v}, and argent needs ${minNode}+.`
       );
