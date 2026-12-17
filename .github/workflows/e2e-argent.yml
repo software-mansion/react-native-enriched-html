@@ -1,26 +1,47 @@
-# Argent e2e tests on Argent Cloud devices, in CI.
+# Mobile (iOS and Android) e2e tests with Argent, on Argent Cloud devices, in CI.
 #
 # The same runner as `yarn e2e` (.argent/scripts/e2e), on the same pinned
 # Argent Cloud devices (.argent/e2e.config.json), so a run here gives the same
-# screenshots as a run on your computer. Start it from the Actions tab (or
-# `gh workflow run e2e-argent.yml --ref <branch>`) to check a branch or PR
-# without checking it out. It only checks: baselines are recorded locally with
-# `yarn e2e --update-baselines` and committed.
+# screenshots as a run on your computer. It only checks: baselines are recorded
+# locally with `yarn e2e --update-baselines` and committed.
+#
+# On a pull request the tests wait for a maintainer: the run builds what it
+# needs, then the test jobs wait in the `argent-cloud` environment until one of
+# its reviewers approves them (Review deployments, on the run's page). The
+# result is the PR's "Mobile E2E (Argent Cloud)" commit status, required for merging.
+# Every push starts a new run that needs a new approval. A PR whose changes the
+# tests do not cover (docs, the web example, ...) passes without a run.
+#
+# PRs from forks get no secrets, so nothing runs for them. A maintainer reviews
+# the code (also .argent/ and .github/) and then runs it on the PR's commit:
+#   gh workflow run e2e-argent.yml -f pr=<number>
+#
+# Started by hand (Actions tab or `gh workflow run e2e-argent.yml --ref <branch>`)
+# it runs any branch, also a subset of tests; that does not set a PR's status
+# unless it is a full run with `pr`.
 #
 # Flow (see .argent/README.md):
-#   fingerprint     (ubuntu)  fingerprint the native code; look up the cached apps
+#   prepare         (ubuntu)  what to test; pending status; fingerprint the native
+#                             code; look up the cached apps
 #   build-ios       (macOS)   only on a cache miss: build the iOS app, cache it
 #   build-android   (ubuntu)  only on a cache miss: build the Android APK, cache it
-#   e2e             (ubuntu)  per platform: restore the app, swap in this commit's
-#                             JS, run the tests on an Argent Cloud device
+#   e2e             (ubuntu)  per platform, after approval: restore the app, swap
+#                             in this commit's JS, run the tests on a cloud device
+#   report          (ubuntu)  set the PR's commit status
 #
-# The only secret is ARGENT_CLOUD_API_KEY (Settings > Secrets and variables >
-# Actions). Only the login step sees it.
-name: E2E (Argent Cloud)
+# The only secret is ARGENT_CLOUD_API_KEY, an environment secret of
+# `argent-cloud` (Settings > Environments). Only the login step sees it.
+name: Mobile E2E (Argent Cloud)
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
+      pr:
+        description: 'Pull request number: run its head commit and set its e2e status (full runs only). For PRs from forks.'
+        required: false
+        default: ''
       tests:
         description: 'Test files or directories under .argent/e2e, space separated (empty: every test)'
         required: false
@@ -31,7 +52,7 @@ on:
         options: [both, ios, android]
         default: both
   # Keeps main's cached apps fresh, so branches start with a cache hit.
-  # Builds only; the tests run on workflow_dispatch alone.
+  # Builds only, no tests.
   push:
     branches: [main]
     paths:
@@ -59,17 +80,31 @@ on:
 permissions:
   contents: read
 
-# One run per branch at a time, so a branch holds at most one device per
-# platform. A newer run of the same branch replaces the older one.
+# One run per PR (or branch) at a time, so it holds at most one device per
+# platform. A newer run replaces the older one, also one still waiting for
+# approval.
 concurrency:
-  group: e2e-argent-${{ github.event_name }}-${{ github.ref }}
+  group: e2e-argent-${{ (github.event.pull_request.number || inputs.pr) && format('pr-{0}', github.event.pull_request.number || inputs.pr) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: true
 
+env:
+  STATUS_CONTEXT: Mobile E2E (Argent Cloud)
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
 jobs:
-  fingerprint:
-    name: Fingerprint the native code
+  prepare:
+    name: Prepare
+    # PRs from forks get no secrets: see the top of this file.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
     outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      report: ${{ steps.target.outputs.report }}
+      run-tests: ${{ steps.target.outputs.run-tests }}
       ios-key: ${{ steps.fp.outputs.ios-key }}
       android-key: ${{ steps.fp.outputs.android-key }}
       xcode-version: ${{ steps.fp.outputs.xcode-version }}
@@ -78,8 +113,69 @@ jobs:
       android-hit: ${{ steps.android.outputs.cache-hit }}
       platforms: ${{ steps.platforms.outputs.list }}
     steps:
+      # sha: the commit to test (a PR's head commit). report: whether this run
+      # sets that commit's e2e status. run-tests: whether the changes are
+      # covered by the e2e tests (pushes to main only build).
+      - name: What to test
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          EVENT_PR_SHA: ${{ github.event.pull_request.head.sha }}
+          INPUT_PR: ${{ inputs.pr }}
+          TESTS: ${{ inputs.tests }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          pr=""; sha="$GITHUB_SHA"; report=false; run_tests=true
+          if [ "$EVENT" = pull_request ]; then
+            pr="$EVENT_PR"; sha="$EVENT_PR_SHA"; report=true
+          elif [ "$EVENT" = workflow_dispatch ] && [ -n "$INPUT_PR" ]; then
+            [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a PR number, got '$INPUT_PR'."; exit 1; }
+            pr="$INPUT_PR"
+            info=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"')
+            state=${info%% *}; sha=${info#* }
+            [ "$state" = OPEN ] || { echo "::error::PR #$pr is $state."; exit 1; }
+            # Only a full run counts as the PR's e2e check.
+            if [ -z "$TESTS" ] && [ "${PLATFORM:-both}" = both ]; then report=true; fi
+          fi
+          if [ "$EVENT" = push ]; then
+            run_tests=false
+          elif [ -n "$pr" ]; then
+            # The same areas as the ios/android filters in ci.yml, plus the
+            # e2e setup itself.
+            files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --paginate --jq '.[].filename')
+            run_tests=false
+            while IFS= read -r f; do
+              case "$f" in
+                src/*|android/*|ios/*|cpp/*|apps/example/*|*.podspec|Package.swift|package.json|yarn.lock|react-native.config.js|babel.config.js|.argent/*|.github/workflows/e2e-argent.yml|.github/actions/*)
+                  run_tests=true; break ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "PR: ${pr:-none}, commit: $sha, sets the e2e status: $report, runs the tests: $run_tests"
+          { echo "sha=$sha"; echo "report=$report"; echo "run-tests=$run_tests"; } >> "$GITHUB_OUTPUT"
+
+      - name: Set the e2e status
+        if: steps.target.outputs.report == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.target.outputs.sha }}
+          RUN_TESTS: ${{ steps.target.outputs.run-tests }}
+        run: |
+          if [ "$RUN_TESTS" = true ]; then
+            state=pending; desc="Waiting for a maintainer: open the run, Review deployments"
+          else
+            state=success; desc="Not needed: no changes the e2e tests cover"
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state="$state" -f context="$STATUS_CONTEXT" -f description="$desc" -f target_url="$RUN_URL" > /dev/null
+
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.target.outputs.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -131,13 +227,15 @@ jobs:
 
   build-ios:
     name: Build the iOS app (cache miss only)
-    needs: fingerprint
-    if: needs.fingerprint.outputs.ios-hit != 'true' && contains(needs.fingerprint.outputs.platforms, 'ios')
+    needs: prepare
+    if: (needs.prepare.outputs.run-tests == 'true' || github.event_name == 'push') && needs.prepare.outputs.ios-hit != 'true' && contains(needs.prepare.outputs.platforms, 'ios')
     runs-on: macos-26
     timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - name: Setup
         uses: ./.github/actions/setup
@@ -146,7 +244,7 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           # Pinned in .argent/e2e.config.json: local and CI builds must use the same Xcode.
-          xcode-version: ${{ needs.fingerprint.outputs.xcode-version }}
+          xcode-version: ${{ needs.prepare.outputs.xcode-version }}
 
       - name: Build the Release app for the simulator
         run: node .argent/scripts/e2e/index.mjs build --platform ios
@@ -154,19 +252,21 @@ jobs:
       - name: Save the app to the cache
         uses: actions/cache/save@v5
         with:
-          path: .argent/cache/ios/${{ needs.fingerprint.outputs.ios-key }}
-          key: ${{ needs.fingerprint.outputs.ios-key }}
+          path: .argent/cache/ios/${{ needs.prepare.outputs.ios-key }}
+          key: ${{ needs.prepare.outputs.ios-key }}
           enableCrossOsArchive: true
 
   build-android:
     name: Build the Android app (cache miss only)
-    needs: fingerprint
-    if: needs.fingerprint.outputs.android-hit != 'true' && contains(needs.fingerprint.outputs.platforms, 'android')
+    needs: prepare
+    if: (needs.prepare.outputs.run-tests == 'true' || github.event_name == 'push') && needs.prepare.outputs.android-hit != 'true' && contains(needs.prepare.outputs.platforms, 'android')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
@@ -201,23 +301,26 @@ jobs:
       - name: Save the APK to the cache
         uses: actions/cache/save@v5
         with:
-          path: .argent/cache/android/${{ needs.fingerprint.outputs.android-key }}
-          key: ${{ needs.fingerprint.outputs.android-key }}
+          path: .argent/cache/android/${{ needs.prepare.outputs.android-key }}
+          key: ${{ needs.prepare.outputs.android-key }}
 
   e2e:
     name: E2E tests (${{ matrix.platform }})
-    needs: [fingerprint, build-ios, build-android]
+    needs: [prepare, build-ios, build-android]
     # Runs after the builds, also when one was skipped (cache hit). A failed
     # build stops its own platform only (first step below).
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.fingerprint.result == 'success' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run-tests == 'true' }}
+    # Waits for a reviewer of the environment to approve it (both platforms at
+    # once); the environment holds the Argent Cloud key.
+    environment: argent-cloud
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(needs.fingerprint.outputs.platforms) }}
+        platform: ${{ fromJSON(needs.prepare.outputs.platforms) }}
     env:
-      APP_KEY: ${{ matrix.platform == 'ios' && needs.fingerprint.outputs.ios-key || needs.fingerprint.outputs.android-key }}
+      APP_KEY: ${{ matrix.platform == 'ios' && needs.prepare.outputs.ios-key || needs.prepare.outputs.android-key }}
     steps:
       - name: Check the build
         if: (matrix.platform == 'ios' && needs.build-ios.result == 'failure') || (matrix.platform == 'android' && needs.build-android.result == 'failure')
@@ -227,6 +330,8 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       # One Argent home for every argent step below (login, the runner,
       # cleanup), so they share the login and the tool-server.
@@ -247,7 +352,7 @@ jobs:
           node-version: '22'
 
       - name: Install Argent
-        run: npm install -g @swmansion/argent@${{ needs.fingerprint.outputs.argent-version }}
+        run: npm install -g @swmansion/argent@${{ needs.prepare.outputs.argent-version }}
 
       - name: Restore the app from the cache
         uses: actions/cache/restore@v5
@@ -292,3 +397,26 @@ jobs:
           path: .argent/artifacts/
           if-no-files-found: ignore
           retention-days: 14
+
+  report:
+    name: Set the e2e status
+    needs: [prepare, build-ios, build-android, e2e]
+    # Not when the run was cancelled: a newer run of the same PR sets it.
+    if: ${{ !cancelled() && needs.prepare.outputs.report == 'true' && needs.prepare.outputs.run-tests == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Set the e2e status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            state=success; desc="Passed"
+          else
+            state=failure; desc="Failed ($RESULT): open the run for the report"
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state="$state" -f context="$STATUS_CONTEXT" -f description="$desc" -f target_url="$RUN_URL" > /dev/null

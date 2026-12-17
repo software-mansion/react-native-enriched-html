@@ -1,4 +1,4 @@
-# Argent e2e tests
+# Argent mobile e2e tests
 
 Mobile e2e tests that run with [Argent](https://docs.swmansion.com/argent/docs/features/e2e)
 on iOS simulators and Android emulators from
@@ -16,14 +16,14 @@ PR without checking it out.
 yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [--pr <number>]
 ```
 
-| Argument / option     | Effect |
-| --------------------- | ------ |
-| `test ...`            | Test files or directories under `.argent/e2e/`, relative to where you run `yarn`. Default: every test. |
-| `--platform <p>`      | Only `ios` or only `android`. Default: both, at the same time (one device each). |
-| `--update-baselines`  | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
-| `--rebuild`           | Full native build, even if a cached one fits. |
-| `--pr <number>`       | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`). |
-| `-h`, `--help`        | Show the help. |
+| Argument / option    | Effect                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test ...`           | Test files or directories under `.argent/e2e/`, relative to where you run `yarn`. Default: every test.                                      |
+| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (one device each).                                                            |
+| `--update-baselines` | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
+| `--rebuild`          | Full native build, even if a cached one fits.                                                                                               |
+| `--pr <number>`      | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`).           |
+| `-h`, `--help`       | Show the help.                                                                                                                              |
 
 Examples:
 
@@ -62,27 +62,72 @@ Each run writes `.argent/artifacts/<date>_<time>_<branch>_<sha>/` (gitignored):
 
 The newest 10 runs are kept; `.argent/artifacts/latest` points at the newest.
 
-## CI: the E2E (Argent Cloud) workflow
+## CI: the Mobile E2E (Argent Cloud) workflow
 
-`.github/workflows/e2e-argent.yml` runs the same runner on the same devices. Start it from
-the Actions tab (**E2E (Argent Cloud)** → **Run workflow**, pick the branch) or with
-`gh workflow run e2e-argent.yml --ref <branch> -f platform=both -f tests=...`.
+`.github/workflows/e2e-argent.yml` runs the same runner on the same devices. It only
+checks: baselines are recorded locally and committed.
 
-| Input      | Default | Meaning |
-| ---------- | ------- | ------- |
-| `tests`    | empty   | Test files or directories, space separated. Empty runs every test. |
-| `platform` | `both`  | `both`, `ios` or `android`. |
+### On a pull request
 
-It only checks: baselines are recorded locally and committed. Each platform gets a job
-summary with a table of the tests, and an `argent-e2e-report-<platform>-run<n>` artifact
-with the HTML report (download it and open `index.html`).
+Every PR gets a **Mobile E2E (Argent Cloud)** status, and `main` requires it to pass.
+
+1. On every push the workflow starts, builds the apps it has no cached build for, and sets
+   the status to pending.
+2. The test jobs then wait for approval, so the Argent Cloud devices are only used when
+   someone decides the PR is ready. Open the run from the PR's checks, click
+   **Review deployments**, tick `argent-cloud` and approve. One approval starts both
+   platforms; the author may approve their own PR.
+3. When the tests finish, the status turns green or red and links to the run.
+
+A new push cancels the waiting run and starts a new one, which needs a new approval: an
+approval covers exactly the commit it was given for. You do not have to approve every
+push, only the one you want tested.
+
+A PR that changes nothing the tests cover (docs, the web example, `.maestro/`, GitHub
+templates, ...) gets a passing status straight away, without a run. The covered paths are
+the ones `ci.yml` uses for its iOS and Android builds, plus `.argent/` and this workflow.
+
+The reviewers are the people listed in the `argent-cloud` environment (Settings →
+Environments); repository admins can approve too. Add new maintainers there. It holds at
+most six reviewers.
+
+### PRs from forks
+
+A fork's PR gets no secrets, so nothing runs for it and its e2e status never appears:
+it cannot be merged yet. A maintainer reviews its code first, including `.argent/` and
+`.github/`, because that code then runs with the Argent Cloud key. Then:
+
+```sh
+gh workflow run e2e-argent.yml -f pr=<number>
+```
+
+That run uses `main`'s workflow, tests the PR's head commit, waits for the same approval and
+sets the PR's status. A new push to the PR needs a new run.
+
+### Running it by hand
+
+From the Actions tab (**Mobile E2E (Argent Cloud)** → **Run workflow**, pick the branch) or with
+`gh workflow run e2e-argent.yml --ref <branch> -f platform=both -f tests=...`. It also waits
+for approval.
+
+| Input      | Default | Meaning                                                                |
+| ---------- | ------- | ---------------------------------------------------------------------- |
+| `pr`       | empty   | A PR number: test its head commit and, for a full run, set its status. |
+| `tests`    | empty   | Test files or directories, space separated. Empty runs every test.     |
+| `platform` | `both`  | `both`, `ios` or `android`.                                            |
+
+### Results, caching and the key
+
+Each platform gets a job summary with a table of the tests, and an
+`argent-e2e-report-<platform>-run<n>` artifact with the HTML report (download it and open
+`index.html`).
 
 A push to `main` that changes native code only builds and caches the apps, so branches
 start with a cache hit.
 
-The Argent Cloud API key is the `ARGENT_CLOUD_API_KEY` Actions secret (Settings → Secrets
-and variables → Actions). Only the workflow's login step sees it; it is not in the
-repository and nobody needs it locally.
+The Argent Cloud API key is the `ARGENT_CLOUD_API_KEY` secret of the `argent-cloud`
+environment, so only an approved test job can read it, and only its login step gets it.
+It is not in the repository and nobody needs it locally.
 
 ## How it works
 
@@ -213,33 +258,33 @@ Rules for this repo:
 
 ## Ported tests
 
-| Argent test                                  | Maestro source                                        | Baseline |
-| -------------------------------------------- | ----------------------------------------------------- | -------- |
-| `enrichedInput/core_controls_smoke.yaml`     | `.maestro/enrichedInput/flows/core_controls_smoke.yaml` | none needed |
-| `enrichedInput/inline_styles_visual.yaml`    | `.maestro/enrichedInput/flows/inline_styles_visual.yaml` | wrong, re-record (styles landed on the wrong words) |
-| `enrichedInput/paragraph_styles_blocks_visual.yaml` | `.maestro/enrichedInput/flows/paragraph_styles_blocks_visual.yaml` | not recorded yet |
+| Argent test                                         | Maestro source                                                     | Baseline                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
+| `enrichedInput/core_controls_smoke.yaml`            | `.maestro/enrichedInput/flows/core_controls_smoke.yaml`            | none needed                                         |
+| `enrichedInput/inline_styles_visual.yaml`           | `.maestro/enrichedInput/flows/inline_styles_visual.yaml`           | wrong, re-record (styles landed on the wrong words) |
+| `enrichedInput/paragraph_styles_blocks_visual.yaml` | `.maestro/enrichedInput/flows/paragraph_styles_blocks_visual.yaml` | not recorded yet                                    |
 
 Add a row for each test you port, and remove the Maestro flow once its Argent test passes on both platforms.
 
 ## Porting Maestro flows
 
-| Maestro                                      | Argent                                                        |
-| -------------------------------------------- | ------------------------------------------------------------- |
-| `launchApp`                                  | `launch: swmansion.enriched.example`                          |
-| `tapOn: { id }` / `{ text: 'regex' }`        | `tap: { id }` / `tap: { text: { matches: 'regex' } }`         |
-| `doubleTapOn`                                | `tap: { on: <selector>, times: 2 }`                           |
-| `longPressOn`                                | `long-press: <selector>`                                      |
-| `tapOn` with `point` relative to an element  | no direct form; add a test hook to the example app            |
-| `inputText`                                  | `tool: keyboard` + `args: { text }`                           |
-| `pressKey: Enter` / `Backspace`              | `tool: keyboard` + `args: { key: enter }` / `{ key: backspace }` |
-| `assertVisible`                              | `assert: { visible: <selector> }`                             |
-| `extendedWaitUntil`                          | `await: { visible: <selector>, timeout }`                     |
-| `waitForAnimationToEnd`                      | `await: { idle: true }`                                       |
-| `swipe` / `scroll`                           | `swipe:` / `scroll-to:`                                       |
-| `runFlow` without `env`                      | `run: <fragment>.yaml`                                        |
-| `runFlow` with `env`                         | inline the steps (Argent fragments take no parameters)        |
-| `runFlow: when: platform`                    | `when: { platform }` + `steps:`                               |
-| `takeScreenshot` / `assertScreenshot`        | `snapshot:` (+ `--update-baselines`)                          |
-| `addMedia`                                   | the device setup seeds `.argent/assets/sample_image.jpg`      |
-| tag `accessibility`                          | put the test in `<suite>/accessibility/`                      |
-| tags `android-only` / `ios-only`             | `requires: { platform }` (whole test) or `when: { platform }` |
+| Maestro                                     | Argent                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `launchApp`                                 | `launch: swmansion.enriched.example`                             |
+| `tapOn: { id }` / `{ text: 'regex' }`       | `tap: { id }` / `tap: { text: { matches: 'regex' } }`            |
+| `doubleTapOn`                               | `tap: { on: <selector>, times: 2 }`                              |
+| `longPressOn`                               | `long-press: <selector>`                                         |
+| `tapOn` with `point` relative to an element | no direct form; add a test hook to the example app               |
+| `inputText`                                 | `tool: keyboard` + `args: { text }`                              |
+| `pressKey: Enter` / `Backspace`             | `tool: keyboard` + `args: { key: enter }` / `{ key: backspace }` |
+| `assertVisible`                             | `assert: { visible: <selector> }`                                |
+| `extendedWaitUntil`                         | `await: { visible: <selector>, timeout }`                        |
+| `waitForAnimationToEnd`                     | `await: { idle: true }`                                          |
+| `swipe` / `scroll`                          | `swipe:` / `scroll-to:`                                          |
+| `runFlow` without `env`                     | `run: <fragment>.yaml`                                           |
+| `runFlow` with `env`                        | inline the steps (Argent fragments take no parameters)           |
+| `runFlow: when: platform`                   | `when: { platform }` + `steps:`                                  |
+| `takeScreenshot` / `assertScreenshot`       | `snapshot:` (+ `--update-baselines`)                             |
+| `addMedia`                                  | the device setup seeds `.argent/assets/sample_image.jpg`         |
+| tag `accessibility`                         | put the test in `<suite>/accessibility/`                         |
+| tags `android-only` / `ios-only`            | `requires: { platform }` (whole test) or `when: { platform }`    |
