@@ -276,6 +276,21 @@ Rules for this repo:
   element's text, saves it (`SAVE_AS`) and checks it against a number or an earlier saved one
   (`GREATER_THAN`, `LESS_THAN`, `EQUALS`), reading again for up to `WAIT_MS` until the check
   holds.
+- **Text the selectors cannot read.** On iOS the e2e selectors read the test screen's
+  `html-output` as empty, and they do not match the EnrichedText's text (it is in the
+  element's value). There, check text with `fragments/scripts/assert-screen-text.mjs`
+  (`CONTAINS`, `NOT_CONTAINS`, `WAIT_MS`), which reads the screen through `describe`; on
+  Android use the normal selectors, in `when: { platform }` blocks. Blur the editor first so
+  the keyboard does not cover `html-output`. Prove an absence check once with an inverted
+  probe, so it cannot pass vacuously.
+- **Points inside elements `describe` does not list.** `enriched-text` is a plain View that
+  only the e2e selectors see; `fragments/scripts/gesture-at-tree.mjs` takes the same env as
+  `gesture-at.mjs` and finds the element in their tree instead.
+- **Scrolling back to a known offset.** `fragments/scripts/swipe-until-number.mjs` swipes
+  inside an element until a number on screen (the scroll offset) reaches a value, like
+  Maestro's `repeat` / `while`. On Android a swipe with nothing left to scroll acts as a tap
+  and moves the caret, so a fixed number of swipes is flaky.
+- **`disabled` and `equals` selectors** need `version: 3` at the top of the test file.
 - **Let the editor catch up.** Put `await: { idle: true, stableFor: 500 }` after every tap
   on the editor or a toolbar button, and after every `tool: keyboard` step. On an Argent Cloud
   simulator the keyboard step returns once the keystrokes are sent, not once the app has
@@ -312,13 +327,87 @@ Rules for this repo:
 
 ## Ported tests
 
-| Argent test                                         | Maestro source                                                     | Baseline                                            |
-| --------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| `enrichedInput/core_controls_smoke.yaml`            | `.maestro/enrichedInput/flows/core_controls_smoke.yaml`            | none needed                                         |
-| `enrichedInput/inline_styles_visual.yaml`           | `.maestro/enrichedInput/flows/inline_styles_visual.yaml`           | wrong, re-record (styles landed on the wrong words) |
-| `enrichedInput/paragraph_styles_blocks_visual.yaml` | `.maestro/enrichedInput/flows/paragraph_styles_blocks_visual.yaml` | not recorded yet                                    |
+All 71 Maestro flows are ported, one Argent test per flow with the same name, and
+every snapshot keeps the Maestro screenshot's name. Each baseline was compared with the
+Maestro screenshot of the same name and platform when it was recorded. A test for one platform
+only is one whose Maestro flow was tagged that way, or only checked something on that
+platform.
 
-Add a row for each test you port. The Maestro suite stays until the port is reviewed; it goes in a separate change.
+| Argent test                                                           | Maestro source                                                                       | Platforms    |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------ |
+| `enrichedInput/accessibility/font_scaling.yaml`                       | `.maestro/enrichedInput/flows/font_scaling.yaml`                                     | both         |
+| `enrichedInput/adjacent_links_kept.yaml`                              | `.maestro/enrichedInput/flows/adjacent_links_kept.yaml`                              | both         |
+| `enrichedInput/checkbox_after_images.yaml`                            | `.maestro/enrichedInput/flows/checkbox_after_images.yaml`                            | iOS only     |
+| `enrichedInput/checkbox_toggle.yaml`                                  | `.maestro/enrichedInput/flows/checkbox_toggle.yaml`                                  | both         |
+| `enrichedInput/codeblock_br_preservation.yaml`                        | `.maestro/enrichedInput/flows/codeblock_br_preservation.yaml`                        | iOS only     |
+| `enrichedInput/codeblock_no_link_detection.yaml`                      | `.maestro/enrichedInput/flows/codeblock_no_link_detection.yaml`                      | both         |
+| `enrichedInput/codeblock_style_blocking.yaml`                         | `.maestro/enrichedInput/flows/codeblock_style_blocking.yaml`                         | both         |
+| `enrichedInput/conflicting_paragraph_merge.yaml`                      | `.maestro/enrichedInput/flows/conflicting_paragraph_merge.yaml`                      | both         |
+| `enrichedInput/core_controls_smoke.yaml`                              | `.maestro/enrichedInput/flows/core_controls_smoke.yaml`                              | both         |
+| `enrichedInput/custom_style_colors_visual.yaml`                       | `.maestro/enrichedInput/flows/custom_style_colors_visual.yaml`                       | both         |
+| `enrichedInput/custom_style_fonts_visual.yaml`                        | `.maestro/enrichedInput/flows/custom_style_fonts_visual.yaml`                        | both         |
+| `enrichedInput/empty_element_parsing.yaml`                            | `.maestro/enrichedInput/flows/empty_element_parsing.yaml`                            | both         |
+| `enrichedInput/empty_html_block_parsing.yaml`                         | `.maestro/enrichedInput/flows/empty_html_block_parsing.yaml`                         | both         |
+| `enrichedInput/empty_lists_parsing.yaml`                              | `.maestro/enrichedInput/flows/empty_lists_parsing.yaml`                              | both         |
+| `enrichedInput/extending_paragraph_style_on_paste_after_copy.yaml`    | `.maestro/enrichedInput/flows/extending_paragraph_style_on_paste_after_copy.yaml`    | Android only |
+| `enrichedInput/extending_paragraph_style_on_paste_after_cut.yaml`     | `.maestro/enrichedInput/flows/extending_paragraph_style_on_paste_after_cut.yaml`     | Android only |
+| `enrichedInput/html_link_not_extended.yaml`                           | `.maestro/enrichedInput/flows/html_link_not_extended.yaml`                           | both         |
+| `enrichedInput/image_inside_list_parsing.yaml`                        | `.maestro/enrichedInput/flows/image_inside_list_parsing.yaml`                        | both         |
+| `enrichedInput/image_position_stability.yaml`                         | `.maestro/enrichedInput/flows/image_position_stability.yaml`                         | both         |
+| `enrichedInput/initial_html_parsing.yaml`                             | `.maestro/enrichedInput/flows/initial_html_parsing.yaml`                             | both         |
+| `enrichedInput/inline_code_blocking_styles.yaml`                      | `.maestro/enrichedInput/flows/inline_code_blocking_styles.yaml`                      | both         |
+| `enrichedInput/inline_code_paste_into_codeblock.yaml`                 | `.maestro/enrichedInput/flows/inline_code_paste_into_codeblock.yaml`                 | both         |
+| `enrichedInput/inline_styles_merge.yaml`                              | `.maestro/enrichedInput/flows/inline_styles_merge.yaml`                              | both         |
+| `enrichedInput/inline_styles_removal.yaml`                            | `.maestro/enrichedInput/flows/inline_styles_removal.yaml`                            | both         |
+| `enrichedInput/inline_styles_survive_block_toggle.yaml`               | `.maestro/enrichedInput/flows/inline_styles_survive_block_toggle.yaml`               | both         |
+| `enrichedInput/inline_styles_visual.yaml`                             | `.maestro/enrichedInput/flows/inline_styles_visual.yaml`                             | both         |
+| `enrichedInput/line_overlapping.yaml`                                 | `.maestro/enrichedInput/flows/line_overlapping.yaml`                                 | both         |
+| `enrichedInput/link_href_attribute_escaping.yaml`                     | `.maestro/enrichedInput/flows/link_href_attribute_escaping.yaml`                     | both         |
+| `enrichedInput/link_not_extended.yaml`                                | `.maestro/enrichedInput/flows/link_not_extended.yaml`                                | both         |
+| `enrichedInput/links_visual.yaml`                                     | `.maestro/enrichedInput/flows/links_visual.yaml`                                     | both         |
+| `enrichedInput/list_enter_at_item_start.yaml`                         | `.maestro/enrichedInput/flows/list_enter_at_item_start.yaml`                         | Android only |
+| `enrichedInput/list_newline_insertion.yaml`                           | `.maestro/enrichedInput/flows/list_newline_insertion.yaml`                           | both         |
+| `enrichedInput/mention_background_mixed_fonts.yaml`                   | `.maestro/enrichedInput/flows/mention_background_mixed_fonts.yaml`                   | both         |
+| `enrichedInput/mention_parsing_handles_single_quoted_attributes.yaml` | `.maestro/enrichedInput/flows/mention_parsing_handles_single_quoted_attributes.yaml` | both         |
+| `enrichedInput/mention_parsing_keeps_hyphenated_attribute_names.yaml` | `.maestro/enrichedInput/flows/mention_parsing_keeps_hyphenated_attribute_names.yaml` | both         |
+| `enrichedInput/mention_popup_closing_on_cursor_travel.yaml`           | `.maestro/enrichedInput/flows/mention_popup_closing_on_cursor_travel.yaml`           | both         |
+| `enrichedInput/on_scroll_event.yaml`                                  | `.maestro/enrichedInput/flows/on_scroll_event.yaml`                                  | both         |
+| `enrichedInput/ordered_list_renumbering.yaml`                         | `.maestro/enrichedInput/flows/ordered_list_renumbering.yaml`                         | both         |
+| `enrichedInput/paragraph_style_removal.yaml`                          | `.maestro/enrichedInput/flows/paragraph_style_removal.yaml`                          | both         |
+| `enrichedInput/paragraph_style_toggle.yaml`                           | `.maestro/enrichedInput/flows/paragraph_style_toggle.yaml`                           | both         |
+| `enrichedInput/paragraph_styles_alignment_visual.yaml`                | `.maestro/enrichedInput/flows/paragraph_styles_alignment_visual.yaml`                | both         |
+| `enrichedInput/paragraph_styles_blocks_visual.yaml`                   | `.maestro/enrichedInput/flows/paragraph_styles_blocks_visual.yaml`                   | both         |
+| `enrichedInput/paragraph_styles_headings_visual.yaml`                 | `.maestro/enrichedInput/flows/paragraph_styles_headings_visual.yaml`                 | both         |
+| `enrichedInput/paragraph_styles_lists_visual.yaml`                    | `.maestro/enrichedInput/flows/paragraph_styles_lists_visual.yaml`                    | both         |
+| `enrichedInput/paragraph_styles_no_crash.yaml`                        | `.maestro/enrichedInput/flows/paragraph_styles_no_crash.yaml`                        | both         |
+| `enrichedInput/placeholder_visual.yaml`                               | `.maestro/enrichedInput/flows/placeholder_visual.yaml`                               | both         |
+| `enrichedInput/preserve_typing_attributes_on_selection_change.yaml`   | `.maestro/enrichedInput/flows/preserve_typing_attributes_on_selection_change.yaml`   | both         |
+| `enrichedInput/scrolling_after_typing.yaml`                           | `.maestro/enrichedInput/flows/scrolling_after_typing.yaml`                           | both         |
+| `enrichedInput/scrolling_set_value.yaml`                              | `.maestro/enrichedInput/flows/scrolling_set_value.yaml`                              | both         |
+| `enrichedInput/scrolling_with_paragraph_styles.yaml`                  | `.maestro/enrichedInput/flows/scrolling_with_paragraph_styles.yaml`                  | both         |
+| `enrichedInput/set_value_detects_links.yaml`                          | `.maestro/enrichedInput/flows/set_value_detects_links.yaml`                          | both         |
+| `enrichedText/accessibility/font_scaling.yaml`                        | `.maestro/enrichedText/flows/font_scaling.yaml`                                      | both         |
+| `enrichedText/alignment_visual.yaml`                                  | `.maestro/enrichedText/flows/alignment_visual.yaml`                                  | both         |
+| `enrichedText/custom_style_colors_visual.yaml`                        | `.maestro/enrichedText/flows/custom_style_colors_visual.yaml`                        | both         |
+| `enrichedText/custom_style_fonts_visual.yaml`                         | `.maestro/enrichedText/flows/custom_style_fonts_visual.yaml`                         | both         |
+| `enrichedText/custom_styles_display.yaml`                             | `.maestro/enrichedText/flows/custom_styles_display.yaml`                             | both         |
+| `enrichedText/ellipsize_mode.yaml`                                    | `.maestro/enrichedText/flows/ellipsize_mode.yaml`                                    | both         |
+| `enrichedText/empty_list_elements_display.yaml`                       | `.maestro/enrichedText/flows/empty_list_elements_display.yaml`                       | both         |
+| `enrichedText/external_html_full_document.yaml`                       | `.maestro/enrichedText/flows/external_html_full_document.yaml`                       | both         |
+| `enrichedText/external_html_parsing.yaml`                             | `.maestro/enrichedText/flows/external_html_parsing.yaml`                             | both         |
+| `enrichedText/external_html_short.yaml`                               | `.maestro/enrichedText/flows/external_html_short.yaml`                               | both         |
+| `enrichedText/image_attribute_entity_decoding.yaml`                   | `.maestro/enrichedText/flows/image_attribute_entity_decoding.yaml`                   | both         |
+| `enrichedText/image_press.yaml`                                       | `.maestro/enrichedText/flows/image_press.yaml`                                       | both         |
+| `enrichedText/inline_styles_display.yaml`                             | `.maestro/enrichedText/flows/inline_styles_display.yaml`                             | both         |
+| `enrichedText/link_attribute_entity_decoding.yaml`                    | `.maestro/enrichedText/flows/link_attribute_entity_decoding.yaml`                    | both         |
+| `enrichedText/link_press.yaml`                                        | `.maestro/enrichedText/flows/link_press.yaml`                                        | both         |
+| `enrichedText/mention_attribute_entity_decoding.yaml`                 | `.maestro/enrichedText/flows/mention_attribute_entity_decoding.yaml`                 | both         |
+| `enrichedText/mention_background_mixed_fonts.yaml`                    | `.maestro/enrichedText/flows/mention_background_mixed_fonts.yaml`                    | both         |
+| `enrichedText/mention_press.yaml`                                     | `.maestro/enrichedText/flows/mention_press.yaml`                                     | both         |
+| `enrichedText/named_html_entities.yaml`                               | `.maestro/enrichedText/flows/named_html_entities.yaml`                               | both         |
+| `enrichedText/paragraph_styles_display.yaml`                          | `.maestro/enrichedText/flows/paragraph_styles_display.yaml`                          | both         |
+
+The Maestro suite stays until the port is reviewed; it goes in a separate change.
 
 ## Porting Maestro flows
 

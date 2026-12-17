@@ -356,7 +356,8 @@ async function cmdRun(opts) {
   try {
     // --- preflight
     reporter.phase('setup', 'checking argent and Argent Cloud');
-    const argent = await preflight(config, platforms, note);
+    // Held devices are leased already: only the login matters for them.
+    const argent = await preflight(config, opts.held ? [] : platforms, note);
 
     if (opts.pr) {
       prInfo = await preparePrWorktree(opts.pr, {

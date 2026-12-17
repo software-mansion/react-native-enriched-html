@@ -178,7 +178,7 @@ export class Argent {
   }
 
   /** Checks the Argent Cloud login and that it may lease these platforms. */
-  async checkCloud(platforms) {
+  async checkCloud(platforms, attempt = 1) {
     const res = await this.run(['cloud', 'status', '--json']);
     if (res.code !== 0) {
       const msg = (res.stderr || res.stdout).trim();
@@ -195,6 +195,12 @@ export class Argent {
     const status = parseJson(res.stdout, 'argent cloud status');
     const allowed = status.platforms ?? [];
     const missing = platforms.filter((p) => !allowed.includes(p));
+    // Argent Cloud has now and then left a platform out of the list for a
+    // moment; ask again before giving up.
+    if (missing.length && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 3000 * attempt));
+      return this.checkCloud(platforms, attempt + 1);
+    }
     if (missing.length) {
       throw new RunError(
         `This Argent Cloud login may not lease ${missing.join(' or ')} devices (it may lease: ${allowed.join(', ') || 'none'}).`,
