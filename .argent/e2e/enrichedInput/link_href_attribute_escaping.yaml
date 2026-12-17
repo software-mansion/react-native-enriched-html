@@ -1,0 +1,45 @@
+vars:
+  LINK_TEXT: test
+  LINK_URL: 'https://example.com/a&b"c'
+  VALUE: '<html><p><a href="https://example.com/a&amp;b&quot;c">test</a></p></html>'
+steps:
+  - echo: "Regression test for href attribute injection: a link URL with \" or & is escaped in the HTML and decoded back when parsed"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Hello " }
+  - await: { idle: true, stableFor: 500 }
+  - run: ../../fragments/insert_link.yaml
+
+  - echo: The HTML output has the URL escaped, never raw
+  - run: ../../fragments/blur_editor.yaml
+  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
+  - tap: { id: toggle-html-button }
+  - await: { visible: { id: html-output } }
+  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
+  - when: { platform: android }
+    steps:
+      - assert: { text: { in: { id: html-output }, contains: 'href="https://example.com/a&amp;b&quot;c"' } }
+      - assert: { hidden: { id: html-output, text: 'href="https://example.com/a&b"c"' } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: 'href="https://example.com/a&amp;b&quot;c"', NOT_CONTAINS: 'href="https://example.com/a&b"c"' } }
+
+  - echo: Relaunch and load the escaped HTML back into the editor
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: The re-serialized HTML is escaped once, not twice
+  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
+  - tap: { id: toggle-html-button }
+  - await: { visible: { id: html-output } }
+  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
+  - when: { platform: android }
+    steps:
+      - assert: { text: { in: { id: html-output }, contains: 'href="https://example.com/a&amp;b&quot;c"' } }
+      - assert: { hidden: { id: html-output, text: 'href="https://example.com/a&amp;amp;' } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: 'href="https://example.com/a&amp;b&quot;c"', NOT_CONTAINS: 'href="https://example.com/a&amp;amp;' } }

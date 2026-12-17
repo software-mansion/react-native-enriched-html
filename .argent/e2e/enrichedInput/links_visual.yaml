@@ -1,0 +1,77 @@
+version: 3
+vars:
+  VALUE: '<html><p><a href="example.com">example.com</a></p></html>'
+steps:
+  - echo: Verifies typing a URL directly into the editor
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "swmansion.com" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: "Copy the automatic link: pasting it breaks the automatic link"
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap } }
+  - await: { visible: { text: { equals: Copy } } }
+  - tap: { text: { equals: Copy } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Paste it on a new line and type after it
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.7", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.7", GESTURE: long-press } }
+  - await: { visible: { text: { equals: Paste } } }
+  - tap: { text: { equals: Paste } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "m" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Type on a new line and paste after it
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "swm" }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.75", GESTURE: long-press } }
+  - await: { visible: { text: { equals: Paste } } }
+  - tap: { text: { equals: Paste } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: links_visual_auto, cropOn: { id: editor-input } }
+
+  - echo: A manual link whose href equals its text but does not match the link regex
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Copy the manual link
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap } }
+  - await: { visible: { text: { equals: Copy } } }
+  - tap: { text: { equals: Copy } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Paste it on a new line and delete its last letter
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.7", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.7", GESTURE: long-press } }
+  - await: { visible: { text: { equals: Paste } } }
+  - tap: { text: { equals: Paste } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: links_visual_manual, cropOn: { id: editor-input } }

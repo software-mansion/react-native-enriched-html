@@ -1,0 +1,27 @@
+requires: { platform: [android] }
+steps:
+  - echo: "Issue #810: Enter at the start of a populated list item splits it instead of ending the list"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: An ordered list item with text
+  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-ordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Item" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Move the caret to the start of the item and press Enter
+  - tool: keyboard
+    args: { key: arrow-left, repeat: 4 }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: list_enter_at_item_start, cropOn: { id: editor-input } }

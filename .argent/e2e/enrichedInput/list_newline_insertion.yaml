@@ -1,0 +1,39 @@
+steps:
+  - echo: "PR #401: fix(Android): newline insertion in lists"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: An ordered list item with the caret in the middle of a long word
+  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-ordered-list }
+  - await: { idle: true, stableFor: 500 }
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - when: { platform: android }
+    steps:
+      - tool: keyboard
+        args: { text: "XXXXXXXXXXXXXXXXXXXXXXXX" }
+      - await: { idle: true, stableFor: 500 }
+      - tap: { id: editor-input }
+      - await: { idle: true, stableFor: 500 }
+  - when: { platform: ios }
+    steps:
+      - echo: "iOS puts the caret on a word boundary: type two words, tap between them and delete the space"
+      - tool: keyboard
+        args: { text: "XXXXXXXXXXX XXXXXXXXXXXXX" }
+      - await: { idle: true, stableFor: 500 }
+      - tap: { id: editor-input }
+      - await: { idle: true, stableFor: 500 }
+      - tool: keyboard
+        args: { key: backspace }
+      - await: { idle: true, stableFor: 500 }
+
+  - echo: Split the item with Enter
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: list_newline_insertion, cropOn: { id: editor-input } }

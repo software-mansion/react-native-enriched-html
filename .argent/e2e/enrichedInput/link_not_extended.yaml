@@ -1,0 +1,28 @@
+vars:
+  LINK_TEXT: test
+  LINK_URL: "https://swmansion.com"
+steps:
+  - echo: "PR #421: fix(iOS): prevent extending link styles"
+  - echo: "PR #502: fix(android): link turns into plain text"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Hello " }
+  - await: { idle: true, stableFor: 500 }
+  - run: ../../fragments/insert_link.yaml
+
+  - echo: Put the caret right after the link
+  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.95", Y: "0.5" } }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "ing" }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: link_not_extended, cropOn: { id: editor-input } }
