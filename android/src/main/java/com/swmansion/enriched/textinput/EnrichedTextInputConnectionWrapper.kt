@@ -1,9 +1,12 @@
 package com.swmansion.enriched.textinput
 
+import android.os.Build
 import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.TextAttribute
+import androidx.annotation.RequiresApi
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.swmansion.enriched.textinput.events.OnInputKeyPressEvent
@@ -34,6 +37,21 @@ class EnrichedTextInputConnectionWrapper(
     }
     return super.endBatchEdit()
   }
+
+  // Some keyboards may use the three-argument setComposingText method, so we just forward it back to our logic.
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  override fun setComposingText(
+    text: CharSequence,
+    newCursorPosition: Int,
+    textAttribute: TextAttribute?,
+  ): Boolean = setComposingText(text, newCursorPosition)
+
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  override fun commitText(
+    text: CharSequence,
+    newCursorPosition: Int,
+    textAttribute: TextAttribute?,
+  ): Boolean = commitText(text, newCursorPosition)
 
   override fun setComposingText(
     text: CharSequence,
