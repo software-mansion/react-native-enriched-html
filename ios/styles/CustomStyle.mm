@@ -5,10 +5,48 @@
 #import "interfaces/StyleHeaders.h"
 #import "utils/RangeUtils.h"
 #import <React/RCTFont.h>
+#import <React/RCTLog.h>
+#import <react/utils/ContextContainer.h>
+#import <react/utils/ManagedObjectWrapper.h>
 
 static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
 
-@implementation CustomStyle
+@implementation CustomStyle {
+  NSMutableSet<NSString *> *_reportedFonts;
+  NSMutableSet<NSString *> *_pendingFonts;
+}
+
+// Fabric applies the initial props before the state. Measurement-only views
+// never receive state and must not emit warnings.
+- (void)attachFontWarningsToContext:
+    (const facebook::react::ContextContainer &)context {
+  static const std::string key = "EnrichedHTMLReportedFonts";
+  // ContextContainer keeps the first set inserted by either text component.
+  context.insert(key, facebook::react::wrapManagedObject([NSMutableSet new]));
+  _reportedFonts = facebook::react::unwrapManagedObject(
+      context.at<std::shared_ptr<void>>(key));
+  for (NSString *family in _pendingFonts) {
+    [self warnMissingFont:family];
+  }
+  _pendingFonts = nil;
+}
+
+- (void)warnMissingFont:(NSString *)family {
+  if (!_reportedFonts) {
+    if (!_pendingFonts) {
+      _pendingFonts = [NSMutableSet new];
+    }
+    [_pendingFonts addObject:family];
+    return;
+  }
+  if ([_reportedFonts containsObject:family]) {
+    return;
+  }
+  [_reportedFonts addObject:family];
+  RCTLogWarn(@"[EnrichedHTML] Font family '%@' not found, keeping the "
+             @"current font.",
+             family);
+}
 
 + (StyleType)getType {
   return Custom;
@@ -47,9 +85,7 @@ static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
                          scaleMultiplier:1];
       resolvedFont = [resolvedFont withFontTraits:originalFont];
     } else {
-      NSLog(@"[EnrichedTextInput] Font family '%@' not found, keeping the "
-            @"current font.",
-            data.fontFamily);
+      [self warnMissingFont:data.fontFamily];
     }
   }
 

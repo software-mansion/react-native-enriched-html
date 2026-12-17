@@ -4,6 +4,7 @@
 #include "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
 #include <jsi/jsi.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
+#include <react/renderer/core/ComponentDescriptor.h>
 #include <react/renderer/core/LayoutConstraints.h>
 
 namespace facebook::react {
@@ -28,6 +29,14 @@ public:
   Size
   measureContent(const LayoutContext &layoutContext,
                  const LayoutConstraints &layoutConstraints) const override;
+
+  static ConcreteStateData
+  initialStateData(const Props::Shared &, const ShadowNodeFamily::Shared &,
+                   const ComponentDescriptor &descriptor) {
+    ConcreteStateData state;
+    state.contextContainer = descriptor.getContextContainer();
+    return state;
+  }
 
   static ShadowNodeTraits BaseTraits() {
     auto traits = ConcreteViewShadowNode::BaseTraits();

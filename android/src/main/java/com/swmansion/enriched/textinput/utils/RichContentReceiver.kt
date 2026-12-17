@@ -98,7 +98,7 @@ class RichContentReceiver(
       val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeFile(file.absolutePath, options)
       if (options.outWidth <= 0 || options.outHeight <= 0) {
-        warnOnUnsupportedImage(file)
+        warnOnUnsupportedImage(file, context)
       }
 
       OnPasteImagesEvent.Companion.PastedImage(

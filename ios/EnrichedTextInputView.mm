@@ -1008,7 +1008,11 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   // first render with all the needed stuff already defined (state and
   // componentView) so we need to run a single height calculation for any
   // initial values
-  if (oldState == nullptr) {
+  if (_state && oldState == nullptr) {
+    if (auto context = _state->getData().contextContainer.lock()) {
+      CustomStyle *style = stylesDict[@(Custom)];
+      [style attachFontWarningsToContext:*context];
+    }
     [self tryUpdatingHeight];
   }
 }
@@ -1020,9 +1024,10 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   _componentViewHeightUpdateCounter++;
   // Hand the shadow node an immutable snapshot of the content, so that
   // measureContent never has to touch this view or the main thread.
-  _state->updateState(EnrichedTextInputViewState(
-      _componentViewHeightUpdateCounter,
-      wrapManagedObject([self measurementSnapshot])));
+  _state->updateState(
+      EnrichedTextInputViewState(_componentViewHeightUpdateCounter,
+                                 wrapManagedObject([self measurementSnapshot]),
+                                 _state->getData().contextContainer));
 }
 
 // MARK: - Active styles

@@ -7,7 +7,17 @@
 
 @class EnrichedConfig;
 
+#ifdef __cplusplus
+namespace facebook::react {
+class ContextContainer;
+}
+#endif
+
 @interface CustomStyle : StyleBase
+#ifdef __cplusplus
+- (void)attachFontWarningsToContext:
+    (const facebook::react::ContextContainer &)context;
+#endif
 - (void)applyStyleFromDict:(NSDictionary *)dict selectedRange:(NSRange)range;
 - (void)setCustomStyleData:(CustomStyleData *)data
                      range:(NSRange)range

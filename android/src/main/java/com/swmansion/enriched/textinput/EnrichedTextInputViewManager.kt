@@ -486,8 +486,9 @@ class EnrichedTextInputViewManager :
     text: String,
     payload: String,
   ) {
-    val attributes = jsonStringToStringMap(payload)
-    view?.addMention(text, indicator, attributes)
+    view ?: return
+    val attributes = jsonStringToStringMap(payload, view.context)
+    view.addMention(text, indicator, attributes)
   }
 
   override fun requestHTML(

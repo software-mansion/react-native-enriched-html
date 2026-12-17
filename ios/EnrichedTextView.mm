@@ -720,7 +720,11 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
       std::static_pointer_cast<const EnrichedTextViewShadowNode::ConcreteState>(
           state);
 
-  if (oldState == nullptr) {
+  if (_state && oldState == nullptr) {
+    if (auto context = _state->getData().contextContainer.lock()) {
+      CustomStyle *style = stylesDict[@(Custom)];
+      [style attachFontWarningsToContext:*context];
+    }
     [self tryUpdatingHeight];
   }
 }
@@ -734,7 +738,8 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   _state->updateState(
       EnrichedTextViewState(wrapManagedObject([self measurementSnapshot]),
                             (int)textView.textContainer.maximumNumberOfLines,
-                            (int)textView.textContainer.lineBreakMode));
+                            (int)textView.textContainer.lineBreakMode,
+                            _state->getData().contextContainer));
 }
 
 /**
@@ -794,7 +799,7 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
                                                            options:0
                                                              error:&error];
       if (error != nil) {
-        NSLog(@"[EnrichedTextView] Failed to parse mention attributes JSON: %@",
+        NSLog(@"[EnrichedHTML] Failed to parse mention attributes JSON: %@",
               error);
         return;
       }

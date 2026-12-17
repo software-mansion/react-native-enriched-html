@@ -1,17 +1,19 @@
 package com.swmansion.enriched.common.spans
 
+import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
-import android.util.Log
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.swmansion.enriched.common.CustomStyle
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.pixelFromSpOrDp
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
 import com.swmansion.enriched.common.withOpacity
+import java.lang.ref.WeakReference
 
 open class EnrichedCustomStyleSpan(
   private val foregroundColor: Int?,
@@ -20,14 +22,16 @@ open class EnrichedCustomStyleSpan(
   private val fontFamily: String?,
   private val assets: AssetManager,
   private val allowFontScaling: Boolean,
+  context: Context?,
 ) : MetricAffectingSpan(),
   EnrichedInlineSpan {
+  protected val warningContext = WeakReference(EnrichedLog.owner(context))
   private val resolvedFontFamily: String? =
     fontFamily?.trim()?.takeIf { it.isNotEmpty() }?.let { family ->
       if (isFontFamilyAvailable(family)) {
         family
       } else {
-        Log.w(TAG, "Font family '$family' not found, keeping the current font.")
+        EnrichedLog.warn(TAG, "Font family '$family' not found, keeping the current font.", context = context, oncePerContext = true)
         null
       }
     }

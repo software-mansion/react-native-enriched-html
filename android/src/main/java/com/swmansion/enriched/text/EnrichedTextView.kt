@@ -64,7 +64,7 @@ class EnrichedTextView : AppCompatTextView {
   private val spannableFactory: EnrichedTextSpanFactory
     get() =
       cachedSpannableFactory
-        ?: EnrichedTextSpanFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
+        ?: EnrichedTextSpanFactory(context, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   // We keep the parsedText around so that when an async image finishes loading we can re-call
   // setText with the same instance and force the TextView to rebuild its layout.

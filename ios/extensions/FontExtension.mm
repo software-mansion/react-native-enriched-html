@@ -20,7 +20,7 @@
   if (fontDescriptor != nullptr) {
     return [UIFont fontWithDescriptor:fontDescriptor size:0];
   } else {
-    RCTLogWarn(@"[EnrichedTextInput]: Couldn't apply bold trait to the font.");
+    RCTLogWarn(@"[EnrichedHTML] Couldn't apply bold trait to the font.");
     return self;
   }
 }
@@ -62,8 +62,7 @@
   if (newFontDescriptor != nullptr) {
     return [UIFont fontWithDescriptor:newFontDescriptor size:0];
   } else {
-    RCTLogWarn(
-        @"[EnrichedTextInput]: Couldn't apply heading style to the font.");
+    RCTLogWarn(@"[EnrichedHTML] Couldn't apply heading style to the font.");
     return self;
   }
 }

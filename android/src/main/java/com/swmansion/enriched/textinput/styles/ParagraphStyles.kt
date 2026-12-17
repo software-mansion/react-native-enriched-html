@@ -3,7 +3,7 @@ package com.swmansion.enriched.textinput.styles
 import android.text.Editable
 import android.text.Spannable
 import android.text.SpannableStringBuilder
-import android.util.Log
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.textinput.EnrichedTextInputView
 import com.swmansion.enriched.textinput.spans.EnrichedSpans
@@ -29,7 +29,7 @@ class ParagraphStyles(
     // A paragraph implies a single cohesive style. having multiple spans of the
     // same type (e.g., two codeblock spans) in one paragraph is an invalid state in current library logic
     if (spans.size > 1) {
-      Log.w("ParagraphStyles", "getPreviousParagraphSpan(): Found more than one span in the paragraph!")
+      EnrichedLog.warn("ParagraphStyles", "getPreviousParagraphSpan(): Found more than one span in the paragraph!", context = view.context)
     }
 
     if (spans.isNotEmpty()) {
@@ -53,7 +53,7 @@ class ParagraphStyles(
     // A paragraph implies a single cohesive style. having multiple spans of the
     // same type (e.g., two codeblock spans) in one paragraph is an invalid state in current library logic
     if (spans.size > 1) {
-      Log.w("ParagraphStyles", "getNextParagraphSpan(): Found more than one span in the paragraph!")
+      EnrichedLog.warn("ParagraphStyles", "getNextParagraphSpan(): Found more than one span in the paragraph!", context = view.context)
     }
 
     if (spans.isNotEmpty()) {

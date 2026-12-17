@@ -222,6 +222,7 @@ class CustomStyles(
         style.fontFamily,
         view.context.assets,
         view.allowFontScaling,
+        view.context,
       )
     spannable.setSpan(
       span,
