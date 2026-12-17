@@ -105,21 +105,23 @@ class EnrichedTextView : AppCompatTextView {
     val widthSize = MeasureSpec.getSize(widthMeasureSpec)
 
     if (widthMode != MeasureSpec.UNSPECIFIED) {
-      val availableWidth = widthSize - totalPaddingLeft - totalPaddingRight
-
-      if (availableWidth > 0) {
-        val spanned = text as? Spanned
-        val spans = spanned?.getSpans(0, spanned.length, EnrichedTextImageSpan::class.java)
-
-        // we need to update the image bounds, potentially clamping
-        // the width to the available one
-        spans?.forEach {
-          it.containerWidth = availableWidth
-        }
-      }
+      // we need to update the image bounds, potentially clamping
+      // the width to the available one
+      setImagesContainerWidth(text, widthSize - totalPaddingLeft - totalPaddingRight)
     }
 
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+  }
+
+  private fun setImagesContainerWidth(
+    text: CharSequence?,
+    containerWidth: Int,
+  ) {
+    if (containerWidth <= 0 || text !is Spanned) return
+
+    text
+      .getSpans(0, text.length, EnrichedTextImageSpan::class.java)
+      .forEach { it.containerWidth = containerWidth }
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -239,6 +241,9 @@ class EnrichedTextView : AppCompatTextView {
     val parsed = parseText(text, style)
     if (parsed != null) {
       parsedText = parsed
+      // New images have to be clamped before setText lays them out,
+      // onMeasure isn't called if the view's frame doesn't change
+      setImagesContainerWidth(parsed, width - totalPaddingLeft - totalPaddingRight)
       setText(parsed, BufferType.NORMAL)
       observeAsyncImages()
     } else {
