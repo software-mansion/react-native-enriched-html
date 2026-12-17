@@ -36,8 +36,10 @@ echo "=== Building EnrichedTextInputExample (Release, $ABI) ===" >&2
 
 [ -f "$APK_PATH" ] || { echo "Error: build finished but $APK_PATH is missing" >&2; exit 1; }
 
+# An empty or missing directory hashes like no files at all. (GNU xargs, on
+# Linux, runs shasum on empty stdin when find lists nothing; BSD xargs does not.)
 hash_dir() {
-  if [ -d "$1" ]; then
+  if [ -d "$1" ] && [ -n "$(find "$1" -type f -print -quit)" ]; then
     (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 2>/dev/null) | shasum -a 256 | cut -d' ' -f1
   else
     printf '' | shasum -a 256 | cut -d' ' -f1
