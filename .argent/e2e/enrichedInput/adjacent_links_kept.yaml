@@ -1,0 +1,41 @@
+vars:
+  VALUE: '<html><p>Start <a href="https://x.com">First</a><a href="https://y.com">Second</a> end</p></html>'
+steps:
+  - echo: "Regression test: two adjacent links loaded from HTML keep their own hrefs"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Both links are in the HTML output
+  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
+  - tap: { id: toggle-html-button }
+  - await: { visible: { id: html-output } }
+  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
+  - when: { platform: android }
+    steps:
+      - assert: { text: { in: { id: html-output }, contains: '<a href="https://x.com">First</a><a href="https://y.com">Second</a> end' } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: '<a href="https://x.com">First</a><a href="https://y.com">Second</a> end' } }
+
+  - echo: Relaunch and load two adjacent links that the link regex would match as one
+  - run: ../../fragments/open_test_screen.yaml
+  - scroll-to: { target: { id: set-value-button }, direction: down, within: { id: full-screen } }
+  - tap: { id: set-value-button }
+  - await: { visible: { id: value-modal-input } }
+  - type: { into: { id: value-modal-input }, text: '<html><p><a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end</p></html>', submit: false }
+  - tap: { id: value-modal-submit-button }
+  - await: { hidden: { id: value-modal-input } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Both links are kept, not merged into one automatic link
+  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
+  - tap: { id: toggle-html-button }
+  - await: { visible: { id: html-output } }
+  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
+  - when: { platform: android }
+    steps:
+      - assert: { text: { in: { id: html-output }, contains: '<a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end' } }
+      - assert: { hidden: { id: html-output, text: "enriched://aenriched://b" } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: '<a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end', NOT_CONTAINS: "enriched://aenriched://b" } }

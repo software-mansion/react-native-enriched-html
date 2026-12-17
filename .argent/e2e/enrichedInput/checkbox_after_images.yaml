@@ -1,0 +1,11 @@
+requires: { platform: [ios] }
+vars:
+  VALUE: '<html><p><img src="placeholder" width="80" height="80"/></p><ul data-type="checkbox"><li checked>B</li></ul></html>'
+steps:
+  - echo: "PR #820: fix(iOS): keep checkbox states after inline images"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: checkbox_after_images, cropOn: { id: editor-input } }

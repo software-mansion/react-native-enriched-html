@@ -1,0 +1,42 @@
+steps:
+  - echo: "PR #410: fix: remove applying typing attr when toggling checkbox"
+  - run: ../../fragments/open_test_screen.yaml
+
+  - tap: { id: editor-input }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Checkbox list with two items
+  - scroll-to: { target: { id: toolbar-checkbox-list }, direction: down, within: { id: full-screen } }
+  - tap: { id: toolbar-checkbox-list }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Item one" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Item two" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Leave the list and type a plain paragraph
+  - tool: keyboard
+    args: { key: backspace }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { text: "Plain text" }
+  - await: { idle: true, stableFor: 500 }
+  - tool: keyboard
+    args: { key: enter }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Toggle a checkbox by tapping it inside the editor
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.14", Y: "0.37" } }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: checkbox_toggle, cropOn: { id: editor-input } }

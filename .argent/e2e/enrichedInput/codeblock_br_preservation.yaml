@@ -1,0 +1,16 @@
+requires: { platform: [ios] }
+vars:
+  VALUE: "<html><codeblock><p>Code</p><br><br><br></codeblock><h3>H3</h3></html>"
+steps:
+  - echo: "PR #500: fix: handling of zero-width space (ZWS) offset inside parser (issue #419)"
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+
+  - echo: Grow the editor to its max size
+  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
+  - tap: { id: size-max-button }
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Compare the editor with the baseline
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: codeblock_br_preservation, cropOn: { id: editor-input } }
