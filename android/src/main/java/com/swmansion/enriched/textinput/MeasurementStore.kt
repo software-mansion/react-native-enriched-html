@@ -8,6 +8,7 @@ import android.graphics.text.LineBreaker
 import android.os.Build
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.Log
@@ -90,7 +91,7 @@ object MeasurementStore {
     paint: TextPaint,
     useLocalePreferredLineHeight: Boolean,
   ): Long {
-    val text = spannable ?: ""
+    val text = withLineHeightIfEmpty(spannable ?: "")
     val textLength = text.length
     val builder =
       StaticLayout.Builder
@@ -117,6 +118,17 @@ object MeasurementStore {
     val heightInSP = PixelUtil.toDIPFromPixel(staticLayout.height.toFloat())
     val widthInSP = PixelUtil.toDIPFromPixel(maxWidth)
     return YogaMeasureOutput.make(widthInSP, heightInSP)
+  }
+
+  // The line height comes from a span, and a span has no effect on a text without characters.
+  // An empty text is measured as one line of that height, the same as in the initial measure.
+  private fun withLineHeightIfEmpty(text: CharSequence): CharSequence {
+    if (text.isNotEmpty() || text !is Spanned) return text
+
+    val lineHeightSpan = text.getSpans(0, 0, EnrichedLineHeightSpan::class.java).firstOrNull() ?: return text
+    val spannable = SpannableString("I")
+    spannable.setSpan(lineHeightSpan, 0, spannable.length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
+    return spannable
   }
 
   // Returns either: Spannable parsed from HTML defaultValue, or plain text defaultValue, or "I" if no defaultValue
