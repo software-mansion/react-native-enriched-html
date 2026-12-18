@@ -385,12 +385,21 @@ async function cmdRun(opts) {
   // Argent Cloud lets the project hold maxDevices at once, across every run
   // (CI runs one job per platform at a time). A platform never leases more
   // devices than it has tests.
-  const perPlatform = opts.held ? 1 : (config.devicesPerPlatform ?? 1);
-  if (perPlatform * platforms.length > config.maxDevices)
+  const devicesFor = (p) =>
+    opts.held
+      ? 1
+      : typeof config.devicesPerPlatform === 'object'
+        ? (config.devicesPerPlatform[p] ?? 1)
+        : (config.devicesPerPlatform ?? 1);
+  const total = platforms.reduce((n, p) => n + devicesFor(p), 0);
+  if (total > config.maxDevices)
     throw new UsageError(
-      `${perPlatform} devices for each of ${platforms.length} platforms is more than the ${config.maxDevices} Argent Cloud devices this project may hold at once (maxDevices in .argent/e2e.config.json).`
+      `devicesPerPlatform asks for ${total} devices, more than the ${config.maxDevices} Argent Cloud devices this project may hold at once (maxDevices in .argent/e2e.config.json).`
     );
-  const reporter = createReporter({ platforms, lanes: perPlatform });
+  const reporter = createReporter({
+    platforms,
+    lanes: Math.max(...platforms.map(devicesFor)),
+  });
   const note = (p, text) => reporter.note(p, text);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-'));
 
@@ -507,7 +516,7 @@ async function cmdRun(opts) {
       }
       // One lane per device: `ios`, or `ios#1`, `ios#2`, … with more devices,
       // each with its own log (the app build logs to run.log).
-      const count = Math.min(perPlatform, tests.length);
+      const count = Math.min(devicesFor(p), tests.length);
       const lanes = Array.from({ length: count }, (_, i) => ({
         n: i + 1,
         key: count > 1 ? `${p}#${i + 1}` : p,
@@ -646,7 +655,7 @@ async function cmdRun(opts) {
                 await sleep(pause);
                 continue;
               }
-              pauses = 0;
+              if (!isInfraFailure(r)) pauses = 0;
               Object.assign(data.tests[i], {
                 status: r.status,
                 durationMs: r.durationMs,

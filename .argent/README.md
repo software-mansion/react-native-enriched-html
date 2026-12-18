@@ -20,7 +20,7 @@ yarn e2e hold [--platform ios|android]
 | Argument / option    | Effect                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `test ...`           | Test files or directories under `.argent/e2e/`, relative to where you run `yarn`. Default: every test.                                      |
-| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (two devices each).                                                           |
+| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (Android on two devices, iOS on one).                                         |
 | `--update-baselines` | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
 | `--rebuild`          | Full native build, even if a cached one fits.                                                                                               |
 | `--pr <number>`      | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`).           |
@@ -163,19 +163,29 @@ fails and says what it found. That is on purpose: snapshot baselines belong to t
 devices. To move to a new device, update the pin and re-record the baselines with
 `yarn e2e --update-baselines`.
 
-A run uses two devices per platform (`devicesPerPlatform`; there is no option for more, so
-nobody fills Argent Cloud's queue by accident), and never more than it has tests (one test:
-one device): two Android emulators, each its own lease, and two iOS simulators, booted on one leased iOS
-machine. The tests are shared out as they go: each device takes the next test when it is
-free, longest first (a test file's size goes with its running time), and the
-`accessibility/` tests last, as a device that switches to the large text size stays there.
-The whole suite takes about half an hour per platform this way, instead of about an hour on
-one device. Each device has its own log in the run's folder (`device-1.log`, …), and the
-report says which device ran each test.
+A run uses the number of devices `devicesPerPlatform` gives per platform (there is no
+option for more, so nobody fills Argent Cloud's queue by accident), and never more than it
+has tests (one test: one device). Android uses two emulators, each its own lease: the suite
+takes about 32 min instead of about 70. iOS uses one simulator (about 45 min). It can boot
+several on its leased machine, but with two, Argent Cloud's remote app restarts started
+failing on both simulators after about 8 minutes, in both CI runs that tried it; set it to 2
+again once that is fixed on Argent Cloud's side.
+
+With more than one device, the tests are shared out as they go: each device takes the next
+test when it is free, longest first (a test file's size goes with its running time), and
+the `accessibility/` tests last, as a device that switches to the large text size stays
+there. Each device has its own log in the run's folder (`device-1.log`, …), and the report
+says which device ran each test.
+
+When a test fails with an Argent Cloud error (not the app's), it runs once more at once. If
+that fails too, it goes back in the queue (at most twice) and the device pauses, 30 s
+doubling to 4 min, so a device with a broken connection does not fail the rest of the queue
+in seconds. After 10 min of such errors the device is given up and the others take its
+tests.
 
 The project may hold at most 4 Argent Cloud devices at once (`maxDevices`), across every run
 by anyone. Nothing on Argent Cloud enforces that, so the runs take turns through GitHub:
-CI's e2e jobs queue (one per platform at a time, so 2 + 2; see the CI section), and a local
+CI's e2e jobs queue (one per platform at a time; see the CI section), and a local
 run or `yarn e2e hold` first waits while a CI job holds devices for its platforms, saying
 which run (this needs the GitHub CLI, logged in; without it the run goes ahead and says
 so). CI cannot see local runs, so a CI job started during your run does not wait for it:
