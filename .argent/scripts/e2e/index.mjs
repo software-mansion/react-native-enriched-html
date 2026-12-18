@@ -33,6 +33,8 @@
 //   fingerprint           Print the native build cache keys and the pins, as
 //                         key=value lines for $GITHUB_OUTPUT.
 //   build --platform <p>  Build the native app into .argent/cache.
+//   wait --platform <p>   Wait until no other run's e2e job holds Argent Cloud
+//                         devices for the platform (see core/queue.mjs).
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -44,6 +46,7 @@ import { Argent } from './core/argent.mjs';
 import { createDevice } from './core/devices.mjs';
 import { fingerprint } from './core/fingerprint.mjs';
 import { cleanupWorktree, preparePrWorktree } from './core/pr.mjs';
+import { waitForCi, waitForTurnInCi } from './core/queue.mjs';
 import {
   anchorOf,
   counts,
@@ -97,7 +100,7 @@ function parseArgs(argv) {
     ci: false,
     held: false,
   };
-  if (['fingerprint', 'build', 'hold'].includes(argv[0]))
+  if (['fingerprint', 'build', 'hold', 'wait'].includes(argv[0]))
     opts.command = argv.shift();
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i];
@@ -146,8 +149,8 @@ function parseArgs(argv) {
     throw new UsageError(
       '--update-baselines cannot be used with --pr: the baselines would be written into a temporary worktree.'
     );
-  if (opts.command === 'build' && !opts.platform)
-    throw new UsageError('build needs --platform');
+  if (['build', 'wait'].includes(opts.command) && !opts.platform)
+    throw new UsageError(`${opts.command} needs --platform`);
   if (opts.held && (opts.pr || opts.ci))
     throw new UsageError('--held cannot be used with --pr or --ci.');
   return opts;
@@ -177,6 +180,57 @@ async function cmdBuild(opts) {
     warn: (m) => console.error(`::warning::${m}`),
   });
   console.log(`Built ${res.path} (${res.key})`);
+}
+
+/**
+ * CI: the e2e job's first step. Waits for its turn for Argent Cloud devices,
+ * and, on a PR run, shows the run it waits for in the e2e status (its Details
+ * link opens that run).
+ */
+async function cmdWait(opts) {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const runId = process.env.GITHUB_RUN_ID;
+  if (!repo || !runId)
+    throw new UsageError('wait runs in GitHub Actions (the e2e workflow).');
+  const sha = process.env.STATUS_SHA; // set on runs that report a PR status
+  const label = platformLabel(opts.platform);
+  const setStatus = async (description, url) => {
+    if (!sha) return;
+    const res = await run('gh', [
+      'api',
+      '-X',
+      'POST',
+      `repos/${repo}/statuses/${sha}`,
+      '-f',
+      'state=pending',
+      '-f',
+      `context=${process.env.STATUS_CONTEXT}`,
+      '-f',
+      `description=${description.slice(0, 140)}`,
+      '-f',
+      `target_url=${url}`,
+    ]);
+    if (res.code !== 0)
+      console.log(
+        `::warning::Could not set the e2e status: ${res.stderr.trim()}`
+      );
+  };
+  await waitForTurnInCi({
+    repo,
+    runId,
+    platform: opts.platform,
+    maxMinutes: Number(process.env.WAIT_MAX_MINUTES || 120),
+    onWait: (blocker) =>
+      blocker
+        ? setStatus(
+            `${label} queued behind the e2e run of ${blocker.what}: Details opens that run`,
+            blocker.url
+          )
+        : setStatus(
+            `Running the tests (${label} got its turn)`,
+            process.env.RUN_URL
+          ),
+  });
 }
 
 // --- held devices (`yarn e2e hold`) ---------------------------------------------------
@@ -241,6 +295,12 @@ async function cmdHold(opts) {
       );
   const say = (p, m) => console.log(`${p ? `[${platformLabel(p)}] ` : ''}${m}`);
   const argent = await preflight(config, platforms, say);
+  let lastPhase = null;
+  await waitForCi({
+    platforms,
+    onPhase: (t) => t !== lastPhase && say(null, (lastPhase = t)),
+    note: say,
+  });
   fs.mkdirSync(HELD_DIR, { recursive: true });
   const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-hold-'));
   const devices = [];
@@ -368,6 +428,13 @@ async function cmdRun(opts) {
     reporter.phase('setup', 'checking argent and Argent Cloud');
     // Held devices are leased already: only the login matters for them.
     const argent = await preflight(config, opts.held ? [] : platforms, note);
+    // Take turns with CI for Argent Cloud's devices (held ones are leased).
+    if (!opts.held && !opts.ci)
+      await waitForCi({
+        platforms,
+        onPhase: (t) => reporter.phase('setup', t),
+        note,
+      });
 
     if (opts.pr) {
       prInfo = await preparePrWorktree(opts.pr, {
@@ -686,6 +753,7 @@ try {
   if (opts.command === 'fingerprint') await cmdFingerprint();
   else if (opts.command === 'build') await cmdBuild(opts);
   else if (opts.command === 'hold') await cmdHold(opts);
+  else if (opts.command === 'wait') await cmdWait(opts);
   else process.exitCode = await cmdRun(opts);
 } catch (err) {
   if (err instanceof UsageError) {

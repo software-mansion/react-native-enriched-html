@@ -80,9 +80,9 @@ on:
 permissions:
   contents: read
 
-# One run per PR (or branch) at a time, so it holds at most one device per
-# platform. A newer run replaces the older one, also one still waiting for
-# approval.
+# One run per PR (or branch) at a time. A newer run replaces the older one,
+# also one still waiting for approval. Runs of different PRs take turns for
+# the Argent Cloud devices in the e2e job's first step.
 concurrency:
   group: e2e-argent-${{ (github.event.pull_request.number || inputs.pr) && format('pr-{0}', github.event.pull_request.number || inputs.pr) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: true
@@ -321,16 +321,13 @@ jobs:
     # slightly (text edges) from the macOS one's that recorded the baselines.
     # iOS screenshots come from the simulator and match on Linux.
     runs-on: ${{ matrix.platform == 'android' && 'macos-26' || 'ubuntu-latest' }}
-    # Argent Cloud lets the project hold 4 devices at once, and a job uses 2
-    # (maxDevices and devicesPerPlatform in .argent/e2e.config.json). So across
-    # the repository one job per platform runs at a time, and the others wait.
-    # GitHub keeps one waiting job per group: a newer one cancels an older
-    # waiting one (re-run that one later).
-    concurrency:
-      group: argent-cloud-devices-${{ matrix.platform }}
-      cancel-in-progress: false
-    # The whole suite takes about half an hour per platform on 2 devices.
-    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read # the queue step looks at other runs' e2e jobs
+      statuses: write # and shows the run it waits for in the e2e status
+    # The whole suite takes about half an hour per platform on 2 devices, plus
+    # up to 2 h waiting for another run's turn (the queue step).
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -348,6 +345,20 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+
+      # Argent Cloud lets the project hold 4 devices at once and a job uses 2
+      # (maxDevices and devicesPerPlatform in .argent/e2e.config.json), so
+      # across the repository one e2e job per platform holds devices at a time.
+      # This step waits while another run's job for this platform is past this
+      # step, or waits here from an older run (first come, first served). It
+      # logs the run it waits for, and on a PR shows it in the e2e status. The
+      # name is what other runs look for (WAIT_STEP in core/queue.mjs).
+      - name: Wait for Argent Cloud devices
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS_SHA: ${{ needs.prepare.outputs.report == 'true' && needs.prepare.outputs.sha || '' }}
+          WAIT_MAX_MINUTES: '120'
+        run: node .argent/scripts/e2e/index.mjs wait --platform "${{ matrix.platform }}"
 
       # One Argent home for every argent step below (login, the runner,
       # cleanup), so they share the login and the tool-server.

@@ -87,9 +87,11 @@ Every PR gets a **Mobile E2E (Argent Cloud)** status, and `main` requires it to 
    someone decides the PR is ready. Open the run from the PR's checks, click
    **Review deployments**, tick `argent-cloud` and approve. One approval starts both
    platforms; the author may approve their own PR.
-3. Across the repository, one test job per platform runs at a time (they share the 4 Argent
-   Cloud devices); while another run's job for the same platform runs, a job waits. GitHub keeps one waiting
-   job per platform, so a newer one cancels an older waiting one: re-run that one later.
+3. Across the repository, one test job per platform holds Argent Cloud devices at a time
+   (they share 4). A job that has to wait says so in its first step, **Wait for Argent
+   Cloud devices**, with a link to the run it waits for; on a PR, the e2e status says
+   "queued behind …" and its Details link opens that run. Jobs take turns in the order
+   their runs started; a job gives up after 2 hours of waiting.
 4. When the tests finish, the status turns green or red and links to the run.
 
 A new push cancels the waiting run and starts a new one, which needs a new approval: an
@@ -172,8 +174,12 @@ one device. Each device has its own log in the run's folder (`device-1.log`, …
 report says which device ran each test.
 
 The project may hold at most 4 Argent Cloud devices at once (`maxDevices`), across every run
-by anyone: CI's jobs take turns (one per platform at a time, so 2 + 2), but a local run or
-`yarn e2e hold` while CI runs counts too. With CI busy, run a single test or one platform.
+by anyone. Nothing on Argent Cloud enforces that, so the runs take turns through GitHub:
+CI's e2e jobs queue (one per platform at a time, so 2 + 2; see the CI section), and a local
+run or `yarn e2e hold` first waits while a CI job holds devices for its platforms, saying
+which run (this needs the GitHub CLI, logged in; without it the run goes ahead and says
+so). CI cannot see local runs, so a CI job started during your run does not wait for it:
+keep long local runs for when CI is idle.
 
 A run releases its devices when it ends, also on Ctrl-C. Argent Cloud releases a forgotten
 lease after 15 idle minutes.
