@@ -427,12 +427,12 @@ class EnrichedTextInputView :
   override fun onTextContextMenuItem(id: Int): Boolean {
     when (id) {
       android.R.id.copy -> {
-        handleCustomCopy()
+        copySelection(cut = false)
         return true
       }
 
       android.R.id.cut -> {
-        if (handleCustomCut()) return true
+        if (copySelection(cut = true)) return true
       }
 
       android.R.id.pasteAsPlainText -> {
@@ -455,34 +455,19 @@ class EnrichedTextInputView :
     handleTextPaste(plainTextItem)
   }
 
-  // Returns true if the selection was put on the clipboard
-  private fun handleCustomCopy(): Boolean {
-    val start = selectionStart
-    val end = selectionEnd
-    val spannable = text as Spannable
+  private fun copySelection(cut: Boolean): Boolean {
+    val editable = text ?: return false
+    val start = minOf(selectionStart, selectionEnd)
+    val end = maxOf(selectionStart, selectionEnd)
+    if (start < 0 || start == end) return false
 
-    if (start < end) {
-      val selectedText = spannable.subSequence(start, end) as Spannable
-      val selectedHtml = EnrichedParser.toHtml(selectedText)
+    val selectedText = editable.subSequence(start, end) as Spannable
+    val selectedHtml = EnrichedParser.toHtml(selectedText)
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newHtmlText(EnrichedConstants.CLIPBOARD_TAG, selectedText, selectedHtml)
+    clipboard.setPrimaryClip(clip)
 
-      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-      val clip = ClipData.newHtmlText(EnrichedConstants.CLIPBOARD_TAG, selectedText, selectedHtml)
-      clipboard.setPrimaryClip(clip)
-      return true
-    }
-
-    return false
-  }
-
-  // Cut is a copy followed by a delete, so the clipboard gets the same HTML as on copy.
-  // Returns false if nothing was copied, then the platform's own cut takes over.
-  private fun handleCustomCut(): Boolean {
-    val start = selectionStart
-    val end = selectionEnd
-
-    if (!handleCustomCopy()) return false
-
-    text?.delete(start, end)
+    if (cut) editable.delete(start, end)
     return true
   }
 
