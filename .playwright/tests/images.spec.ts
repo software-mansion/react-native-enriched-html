@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   expectImagesLoaded,
   routeWideImage,
+  WIDE_IMAGE_SRC,
   wideImageTag,
 } from '../helpers/images';
 import { toolbarButton } from '../helpers/toolbar';
@@ -195,6 +196,40 @@ test.describe('images', () => {
 
       await expect(editorLocator(page)).toHaveScreenshot(
         'images-clamped-placeholder.png'
+      );
+    });
+  });
+
+  test.describe('zero height stays collapsed', () => {
+    async function renderedHeight(page: Page, selector: string) {
+      return page
+        .locator(selector)
+        .evaluate((el) => el.getBoundingClientRect().height);
+    }
+
+    test('loaded image', async ({ page }) => {
+      await routeWideImage(page);
+      await setEditorHtml(
+        page,
+        `<html><p><img src="${WIDE_IMAGE_SRC}" width="120" height="0" /></p></html>`
+      );
+      await expectImagesLoaded(page.locator('.eti-inline-image-img'));
+
+      expect(await renderedHeight(page, '.eti-inline-image-img')).toBe(0);
+    });
+
+    test('placeholder', async ({ page }) => {
+      await setEditorHtml(
+        page,
+        '<html><p><img src="/pw-e2e-broken.png" width="120" height="0" /></p></html>'
+      );
+      await expect(page.locator('[data-eti-image-placeholder]')).toHaveCount(
+        1,
+        { timeout: VISIBILITY_TIMEOUT_MS }
+      );
+
+      expect(await renderedHeight(page, '[data-eti-image-placeholder]')).toBe(
+        0
       );
     });
   });

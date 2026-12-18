@@ -43,10 +43,14 @@ export function EnrichedImageNodeView({
   const placeholderW = rawW ?? IMAGE_FALLBACK_SIZE;
   const placeholderH = rawH ?? IMAGE_FALLBACK_SIZE;
 
-  const sizeStyle: CSSProperties = {
-    width: placeholderW,
-    aspectRatio: `${placeholderW} / ${placeholderH}`,
-  };
+  // A zero dimension makes the ratio invalid
+  const sizeStyle: CSSProperties =
+    placeholderW > 0 && placeholderH > 0
+      ? {
+          width: placeholderW,
+          aspectRatio: `${placeholderW} / ${placeholderH}`,
+        }
+      : { width: placeholderW, height: placeholderH };
 
   if (showPlaceholder) {
     return (
@@ -67,7 +71,10 @@ export function EnrichedImageNodeView({
   if (rawW != null && rawH != null) {
     imgDims = { width: rawW, height: rawH };
     // Keeps the given ratio when max-width shrinks the image
-    imgStyle = { height: 'auto', aspectRatio: `${rawW} / ${rawH}` };
+    imgStyle =
+      rawW > 0 && rawH > 0
+        ? { height: 'auto', aspectRatio: `${rawW} / ${rawH}` }
+        : undefined;
   } else if (rawH != null) {
     imgDims = { height: rawH };
     imgStyle = { width: 'auto' };
