@@ -190,6 +190,12 @@ takes Android screenshots through its own screen server, built separately per OS
 Linux build's frames differ slightly at text edges (enough to fail about one snapshot in
 six). iOS screenshots come from the simulator itself, so the iOS test job runs on Linux.
 
+Argent Cloud has more than one Android emulator host, and they draw the edges of strongly
+coloured text a little differently. `custom_style_colors_visual` (red text) differs by up to
+about 0.9% between hosts, so its snapshot allows `maxMismatch: 1.5`; text in a wrong colour
+still changes far more than that. Raise a snapshot's limit only for a difference like this,
+after looking at the diff image.
+
 ### Argent's tool-server
 
 The runner runs Argent with an Argent home of its own, `~/.argent-e2e` (`ARGENT_HOME_DIR`;

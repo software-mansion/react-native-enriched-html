@@ -169,4 +169,4 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: custom_style_colors, cropOn: { id: editor-input } }
+  - snapshot: { name: custom_style_colors, cropOn: { id: editor-input }, maxMismatch: 1.5 }
