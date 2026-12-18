@@ -15,9 +15,18 @@ import {
   parseJson,
 } from './util.mjs';
 
-// Errors of Argent Cloud's infrastructure, not of the test: such a test runs once more.
+// Errors of Argent Cloud's infrastructure, not of the test: such a test runs
+// once more, and if that fails too the runner gives the device a pause (see
+// isInfraFailure). The remote simulator commands of an iOS machine have failed
+// for minutes at a time ("Terminating iOS app … failed, so it was not
+// restarted").
 const INFRA_ERROR =
-  /port forwarder|Service dependency failed|HTTP 50[234]|MoQ connect|tool-server unreachable|ECONNRESET|socket hang up/i;
+  /port forwarder|Service dependency failed|HTTP 50[234]|MoQ connect|tool-server unreachable|ECONNRESET|socket hang up|failed, so it was not restarted|Failed to restart iOS app/i;
+
+/** Whether a test failed because of Argent Cloud rather than the app. */
+export const isInfraFailure = (result) =>
+  result.status !== 'passed' &&
+  INFRA_ERROR.test(`${result.failure?.message ?? ''}`);
 
 /** The platforms a test's top-level `requires:` block allows, or null for any. */
 export function requiredPlatforms(file) {
@@ -201,10 +210,7 @@ export async function runTest({
   };
 
   let result = await attempt();
-  if (
-    result.status !== 'passed' &&
-    INFRA_ERROR.test(`${result.failure?.message ?? ''}`)
-  ) {
+  if (isInfraFailure(result)) {
     onStep?.({
       kind: 'echo',
       text: `Argent Cloud error, running the test once more: ${result.failure.message.split('\n')[0]}`,

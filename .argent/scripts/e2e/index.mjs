@@ -55,7 +55,12 @@ import {
   pruneRuns,
   writeReport,
 } from './core/report.mjs';
-import { collectArtifacts, discoverTests, runTest } from './core/tests.mjs';
+import {
+  collectArtifacts,
+  discoverTests,
+  isInfraFailure,
+  runTest,
+} from './core/tests.mjs';
 import { createReporter, platformLabel } from './core/ui.mjs';
 import {
   CACHE_DIR,
@@ -72,6 +77,7 @@ import {
   link,
   loadConfig,
   run,
+  sleep,
   tailOfFile,
 } from './core/util.mjs';
 
@@ -578,6 +584,8 @@ async function cmdRun(opts) {
               size(tests[b]) - size(tests[a])
           );
         let begun = 0;
+        // Tests put back after an Argent Cloud error (at most twice each).
+        const putBack = new Map();
 
         const work = async (device, lane) => {
           const phase = (t) => reporter.phase(lane.key, t);
@@ -591,6 +599,11 @@ async function cmdRun(opts) {
             await device.install(app.path, phase);
             let scale = 'default';
             await device.setFontScale(scale);
+            // A device that hits Argent Cloud errors pauses (30 s, doubling to
+            // 4 min) instead of failing the rest of the queue in seconds; after
+            // 10 min of that it is given up, and the others carry on.
+            let pauses = 0;
+            let pausedMs = 0;
             while (queue.length && !aborting) {
               const i = queue.shift();
               const test = tests[i];
@@ -614,6 +627,26 @@ async function cmdRun(opts) {
                 logFile: lane.log,
                 onStep: (s) => reporter.step(lane.key, test, s),
               });
+              if (isInfraFailure(r) && (putBack.get(i) ?? 0) < 2) {
+                putBack.set(i, (putBack.get(i) ?? 0) + 1);
+                queue.unshift(i);
+                begun--;
+                const pause = Math.min(30_000 * 2 ** pauses++, 240_000);
+                if (pausedMs + pause > 600_000)
+                  throw new RunError(
+                    `This device kept failing with Argent Cloud errors for ${formatDuration(pausedMs)}; the other devices take its tests. Last: ${r.failure.message.split('\n')[0]}`
+                  );
+                pausedMs += pause;
+                reporter.testRequeued(lane.key, test);
+                note(
+                  lane.key,
+                  `Argent Cloud error: ${test.id} goes back in the queue, and this device pauses for ${formatDuration(pause)}.`
+                );
+                phase(`paused after an Argent Cloud error`);
+                await sleep(pause);
+                continue;
+              }
+              pauses = 0;
               Object.assign(data.tests[i], {
                 status: r.status,
                 durationMs: r.durationMs,

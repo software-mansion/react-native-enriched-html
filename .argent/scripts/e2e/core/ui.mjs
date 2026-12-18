@@ -135,6 +135,10 @@ class LiveReporter {
     this.print(`${p ? `${c.bold(pad(p))} ` : ''}${c.yellow(text)}`);
   }
 
+  testRequeued(p) {
+    if (this.state[p]) this.state[p].test = null;
+  }
+
   platformDone(p) {
     this.state[p] = { ...this.state[p], done: true };
     this.redraw();
@@ -209,6 +213,11 @@ class PlainReporter {
 
   note(p, text) {
     this.line(p, c.yellow(text));
+  }
+
+  testRequeued(p, test) {
+    if (this.groups) console.log('::endgroup::');
+    this.line(p, `↻ ${test.id} (back in the queue)`);
   }
 
   platformDone() {}
