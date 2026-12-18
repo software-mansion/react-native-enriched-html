@@ -126,42 +126,6 @@ build:
 
 Nightlies are published to npm automatically and may contain breaking changes.
 
-## Hiding warnings
-
-### iOS and Android
-
-Add this code to your app's entry file to hide
-`[EnrichedHTML]` warnings in [LogBox](https://reactnative.dev/docs/debugging#console-errors-and-warnings).
-
-```js
-import { LogBox } from 'react-native';
-
-LogBox.ignoreLogs(['[EnrichedHTML]']);
-```
-
-LogBox does not change the native logs.
-
-<details>
-<summary>Native warnings</summary>
-
-In development, Android warns once per missing font family per React context.
-On iOS, the app warns once per family until React reloads.
-
-If `linkRegex` fails to compile, the editor warns you and uses the default pattern.
-
-React Native DevTools may omit these warnings.
-
-- **Metro** — If your CLI supports the deprecated `--client-logs` flag, use it to see forwarded warnings.
-- **Android** — Check logcat for release warnings and exception stack traces.
-- **iOS** — Check the Xcode console for errors when parsing mention attributes.
-
-</details>
-
-### Web
-
-In the Chrome DevTools **Console**, enter `-[EnrichedHTML]` in the **Filter** box.
-Clear the filter to show the warnings again.
-
 ---
 
 You're set up. Next, let's [build your first editor](/fundamentals/your-first-editor).
