@@ -38,30 +38,48 @@ typedef struct {
   char *data;
   size_t len;
   size_t cap;
+  /* Shared by every buffer of one normalize_html call and set when an
+   * allocation fails. Appends are dropped from then on and the call returns
+   * NULL. */
+  bool *failed;
 } buffer_t;
 
-static buffer_t buffer_create(size_t initial_cap) {
+static buffer_t buffer_create(size_t initial_cap, bool *failed) {
   buffer_t b;
   b.cap = initial_cap > 64 ? initial_cap : 64;
   b.data = (char *)malloc(b.cap);
   b.len = 0;
+  b.failed = failed;
   if (b.data)
     b.data[0] = '\0';
+  else
+    *failed = true;
   return b;
 }
 
-static void buffer_ensure(buffer_t *b, size_t extra) {
+static bool buffer_ensure(buffer_t *b, size_t extra) {
+  if (*b->failed)
+    return false;
   if (b->len + extra + 1 > b->cap) {
-    while (b->len + extra + 1 > b->cap)
-      b->cap *= 2;
-    b->data = (char *)realloc(b->data, b->cap);
+    size_t cap = b->cap;
+    while (b->len + extra + 1 > cap)
+      cap *= 2;
+    char *data = (char *)realloc(b->data, cap);
+    if (!data) {
+      *b->failed = true;
+      return false;
+    }
+    b->data = data;
+    b->cap = cap;
   }
+  return true;
 }
 
 static void buffer_append(buffer_t *b, const char *s, size_t n) {
   if (!s || n == 0)
     return;
-  buffer_ensure(b, n);
+  if (!buffer_ensure(b, n))
+    return;
   memcpy(b->data + b->len, s, n);
   b->len += n;
   b->data[b->len] = '\0';
@@ -75,7 +93,8 @@ static void buffer_append_str(buffer_t *b, const char *s) {
 
 static void buffer_clear(buffer_t *b) {
   b->len = 0;
-  b->data[0] = '\0';
+  if (b->data)
+    b->data[0] = '\0';
 }
 
 static char *buffer_finish(buffer_t *b) { return b->data; /* caller owns */ }
@@ -694,7 +713,7 @@ static void walk_children(GumboNode *node, buffer_t *out,
                           const custom_style_t *inherited);
 static bool has_code_line_break(const char *html, size_t len);
 static void split_code_lines(const char *html, size_t len,
-                             code_line_fn emit_line, void *ctx);
+                             code_line_fn emit_line, void *ctx, bool *failed);
 static void emit_code_lines(const char *html, size_t len, buffer_t *out,
                             GumboElement *align_el);
 
@@ -908,7 +927,8 @@ static void flatten_li_node(GumboNode *node, buffer_t *ib, buffer_t *out,
     walk_children(node, ib, ctx->inherited);
     if (has_code_line_break(ib->data, ib->len)) {
       li_code_line_ctx_t line_ctx = {out, ctx};
-      split_code_lines(ib->data, ib->len, emit_li_code_line, &line_ctx);
+      split_code_lines(ib->data, ib->len, emit_li_code_line, &line_ctx,
+                       out->failed);
       buffer_clear(ib);
     } else {
       flush_li_buffer(ib, out, ctx);
@@ -922,7 +942,8 @@ static void flatten_li_node(GumboNode *node, buffer_t *ib, buffer_t *out,
     // separate items, like lines split by <br>.
     if (is_code_block_node(node) && has_code_line_break(ib->data, ib->len)) {
       li_code_line_ctx_t line_ctx = {out, ctx};
-      split_code_lines(ib->data, ib->len, emit_li_code_line, &line_ctx);
+      split_code_lines(ib->data, ib->len, emit_li_code_line, &line_ctx,
+                       out->failed);
       buffer_clear(ib);
       return;
     }
@@ -967,7 +988,7 @@ static void walk_children(GumboNode *node, buffer_t *out,
     /* Merge consecutive blockquotes, flattening content into <p>s */
     if (is_blockquote_node(child)) {
       buffer_append_str(out, "<blockquote>");
-      buffer_t bq_ib = buffer_create(64);
+      buffer_t bq_ib = buffer_create(64, out->failed);
       while (i < children->length && is_blockquote_node(children->data[i])) {
         flatten_bq_children(children->data[i], &bq_ib, out, inherited);
         i++;
@@ -981,7 +1002,7 @@ static void walk_children(GumboNode *node, buffer_t *out,
     /* Auto-paragraph: group inline runs into <p> when mixed with blocks */
     if (has_block && !parent_is_list && !is_block_producing(child) &&
         !is_blockquote_node(child)) {
-      buffer_t ib = buffer_create(64);
+      buffer_t ib = buffer_create(64, out->failed);
       while (i < children->length && !is_block_producing(children->data[i]) &&
              !is_blockquote_node(children->data[i])) {
         child = children->data[i];
@@ -1053,11 +1074,21 @@ typedef struct {
   int cap;
 } open_tags_t;
 
-static void open_tags_push(open_tags_t *t, size_t start, size_t len) {
+static void open_tags_push(open_tags_t *t, size_t start, size_t len,
+                           bool *failed) {
   if (t->depth == t->cap) {
-    t->cap = t->cap ? t->cap * 2 : 8;
-    t->start = (size_t *)realloc(t->start, (size_t)t->cap * sizeof(size_t));
-    t->len = (size_t *)realloc(t->len, (size_t)t->cap * sizeof(size_t));
+    int cap = t->cap ? t->cap * 2 : 8;
+    size_t *starts = (size_t *)realloc(t->start, (size_t)cap * sizeof(size_t));
+    if (starts)
+      t->start = starts;
+    size_t *lens = (size_t *)realloc(t->len, (size_t)cap * sizeof(size_t));
+    if (lens)
+      t->len = lens;
+    if (!starts || !lens) {
+      *failed = true;
+      return;
+    }
+    t->cap = cap;
   }
   t->start[t->depth] = start;
   t->len[t->depth] = len;
@@ -1093,9 +1124,9 @@ static void flush_code_line(buffer_t *line, const char *html,
  * browsers don't render it either.
  */
 static void split_code_lines(const char *html, size_t len,
-                             code_line_fn emit_line, void *ctx) {
+                             code_line_fn emit_line, void *ctx, bool *failed) {
   open_tags_t open = {NULL, NULL, 0, 0};
-  buffer_t line = buffer_create(64);
+  buffer_t line = buffer_create(64, failed);
   bool has_content = false;
 
   size_t i = 0;
@@ -1115,7 +1146,7 @@ static void split_code_lines(const char *html, size_t len,
         } else if (tag_len > 1 && tag[tag_len - 2] == '/') {
           has_content = true; /* self-closing, e.g. <img /> */
         } else {
-          open_tags_push(&open, i, tag_len);
+          open_tags_push(&open, i, tag_len, failed);
         }
       }
       i += tag_len;
@@ -1164,11 +1195,11 @@ static void emit_code_lines(const char *html, size_t len, buffer_t *out,
                             GumboElement *align_el) {
   code_p_ctx_t ctx = {out, align_el};
   if (!has_code_line_break(html, len)) {
-    buffer_t line = {(char *)html, len, len};
+    buffer_t line = {(char *)html, len, len, out->failed};
     emit_code_line_p(&line, true, &ctx);
     return;
   }
-  split_code_lines(html, len, emit_code_line_p, &ctx);
+  split_code_lines(html, len, emit_code_line_p, &ctx, out->failed);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1298,7 +1329,7 @@ static void walk_node(GumboNode *node, buffer_t *out,
 
     if (is_purely_inline(node)) {
       /* Split on <br> into separate <p>s */
-      buffer_t pb = buffer_create(64);
+      buffer_t pb = buffer_create(64, out->failed);
       GumboVector *div_children = &el->children;
       for (unsigned int di = 0; di < div_children->length; di++) {
         GumboNode *dc = div_children->data[di];
@@ -1355,7 +1386,7 @@ static void walk_node(GumboNode *node, buffer_t *out,
           buffer_append_str(out, " ");
       }
     } else if (strcmp(name_buf, "tr") == 0) {
-      buffer_t row = buffer_create(64);
+      buffer_t row = buffer_create(64, out->failed);
       walk_children(node, &row, inherited);
       if (row.len > 0) {
         buffer_append_str(out, "<p>");
@@ -1393,7 +1424,7 @@ static void walk_node(GumboNode *node, buffer_t *out,
     if (strcmp(out_name, "li") == 0) {
       GumboNode *nested_lists[16];
       int nested_count = 0;
-      buffer_t li_ib = buffer_create(64);
+      buffer_t li_ib = buffer_create(64, out->failed);
       li_ctx_t ctx = {el, es, nested_lists, &nested_count,
                       16, false, inherited};
       flatten_li_children(node, &li_ib, out, &ctx);
@@ -1416,7 +1447,7 @@ static void walk_node(GumboNode *node, buffer_t *out,
     if (strcmp(out_name, "codeblock") == 0) {
       buffer_append_str(out, "<codeblock>");
       if (is_purely_inline(node)) {
-        buffer_t code = buffer_create(64);
+        buffer_t code = buffer_create(64, out->failed);
         walk_children(node, &code, inherited);
         emit_code_lines(code.data, code.len, out, NULL);
         free(code.data);
@@ -1476,10 +1507,15 @@ char *normalize_html(const char *html, size_t len) {
   if (!body)
     body = output->root;
 
-  buffer_t buf = buffer_create(len * 2);
+  bool failed = false;
+  buffer_t buf = buffer_create(len * 2, &failed);
   walk_children(body, &buf, NULL);
 
   gumbo_destroy_output(&kGumboDefaultOptions, output);
+  if (failed) {
+    free(buf.data);
+    return NULL;
+  }
   return buffer_finish(&buf);
 }
 
