@@ -17,8 +17,6 @@ appId: swmansion.enriched.example
       VALUE: >
         <html><blockquote><p><img src="https://picsum.photos/id/140/500/100" width="500" height="100"/></p></blockquote><ul><li><img src="https://picsum.photos/id/140/500/100" width="500" height="100"/></li></ul><ol><li><img src="https://picsum.photos/id/140/500/100" width="500" height="100"/></li></ol><ul data-type="checkbox"><li><img src="https://picsum.photos/id/140/500/100" width="500" height="100"/></li></ul></html>
 
-# right after setting the value the images are briefly laid out unclamped,
-# which can leave the editor scrolled to the cursor; reset it to the top
 - swipe:
     from:
       id: "editor-input"
