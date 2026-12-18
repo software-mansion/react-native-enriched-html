@@ -3,13 +3,7 @@
 #import "utils/AttachmentLayoutUtils.h"
 #import <React/RCTLog.h>
 
-// NSTextStorage frequently recreates NSTextAttachment objects during attribute
-// invalidation (e.g. on every keystroke). Without this cache each recreation
-// would trigger a fresh async network/disk load, causing images to flicker or
-// disappear temporarily. Caching by URI ensures that once an image is loaded it
-// is reused instantly for all subsequent attachment instances with the same
-// URI
-static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
+static NSCache<NSString *, UIImage *> *LocalImageCache(void) {
   static NSCache<NSString *, UIImage *> *cache = nil;
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
@@ -17,6 +11,29 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
     cache.totalCostLimit = 100 * 1024 * 1024; // 100 MB
   });
   return cache;
+}
+
+static NSURLSession *RemoteImageSession(void) {
+  static NSURLSession *session;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    NSURL *caches =
+        [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory
+                                             inDomains:NSUserDomainMask]
+            .firstObject;
+    NSURL *directory =
+        [caches URLByAppendingPathComponent:@"enriched-inline-images"
+                                isDirectory:YES];
+    NSURLSessionConfiguration *config =
+        NSURLSessionConfiguration.defaultSessionConfiguration;
+    // A single response can use about 5% of the disk cache.
+    config.URLCache =
+        [[NSURLCache alloc] initWithMemoryCapacity:512 * 1024
+                                      diskCapacity:50 * 1024 * 1024
+                                      directoryURL:directory];
+    session = [NSURLSession sessionWithConfiguration:config];
+  });
+  return session;
 }
 
 @implementation ImageAttachment
@@ -27,21 +44,12 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
     return nil;
 
   _imageData = data;
-  UIImage *cachedImage = nil;
-  if (self.uri.length > 0) {
-    cachedImage = [ImageAttachmentCache() objectForKey:self.uri];
-  }
-
   // Assign an empty image to reserve layout space within the text system.
   // The actual image is not drawn here; it is rendered and overlaid by a
   // separate ImageView.
   self.image = [UIImage new];
 
-  if (cachedImage != nil) {
-    self.storedAnimatedImage = cachedImage;
-  } else {
-    [self loadAsync];
-  }
+  [self loadAsync];
   return self;
 }
 
@@ -78,46 +86,100 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
                     baseBounds.size.height - descender);
 }
 
-- (void)loadAsync {
-  NSURL *url = [NSURL URLWithString:self.uri];
+typedef void (^ImageCompletion)(UIImage *image, NSString *unsupportedFormat);
+
+// Called on the main thread, which also delivers results.
++ (void)loadImageWithURI:(NSString *)uri
+              completion:(ImageCompletion)completion {
+  NSURL *url = uri.length ? [NSURL URLWithString:uri] : nil;
   if (!url) {
-    self.storedAnimatedImage = [UIImage systemImageNamed:@"photo"];
+    completion(nil, nil);
     return;
   }
 
-  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-    NSData *bytes = [NSData dataWithContentsOfURL:url];
+  NSString *scheme = url.scheme.lowercaseString;
+  BOOL isRemote =
+      [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
+  if (!isRemote) {
+    UIImage *cached = [LocalImageCache() objectForKey:uri];
+    if (cached) {
+      completion(cached, nil);
+      return;
+    }
+  }
 
-    // We pass all image data (including static formats like PNG or JPEG)
-    // through the animated image parser. It safely acts as a universal parser,
-    // returning a single-frame UIImage for static formats and an animated
-    // UIImage for GIFs and WebPs.
-    UIImage *img = bytes ? [UIImage animatedImageWithData:bytes]
-                         : [UIImage systemImageNamed:@"photo"];
-    NSString *unsupportedFormat = bytes != nil && img == nil
-                                      ? EnrichedUnsupportedImageFormat(bytes)
-                                      : nil;
+  static NSMutableDictionary<NSString *, NSMutableArray<ImageCompletion> *>
+      *pending = [NSMutableDictionary dictionary];
+  @synchronized(pending) {
+    if (pending[uri]) {
+      [pending[uri] addObject:completion];
+      return;
+    }
+    pending[uri] = [NSMutableArray arrayWithObject:completion];
+  }
 
+  void (^decodeAndNotify)(NSData *) = ^(NSData *bytes) {
+    // Only share the transfer. Later requests must check HTTP freshness.
+    NSArray<ImageCompletion> *callbacks;
+    @synchronized(pending) {
+      callbacks = pending[uri];
+      [pending removeObjectForKey:uri];
+    }
+    UIImage *image = bytes ? [UIImage animatedImageWithData:bytes] : nil;
+    if (!isRemote && image) {
+      CGFloat scale = image.scale;
+      NSUInteger frameBytes = (NSUInteger)(image.size.width * scale *
+                                           image.size.height * scale * 4.0);
+      NSUInteger cost = frameBytes * MAX(image.images.count, 1UL);
+      [LocalImageCache() setObject:image forKey:uri cost:cost];
+    }
+    NSString *unsupportedFormat =
+        bytes && !image ? EnrichedUnsupportedImageFormat(bytes) : nil;
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (unsupportedFormat != nil &&
-          !self.imageData.didWarnForUnsupportedFormat) {
-        self.imageData.didWarnForUnsupportedFormat = YES;
-        RCTLogWarn(
-            @"[EnrichedHTML] Unsupported inline image format (%@) on iOS.",
-            unsupportedFormat);
+      for (ImageCompletion callback in callbacks) {
+        callback(image, unsupportedFormat);
       }
-      if (bytes != nil && img != nil && self.uri.length > 0) {
-        CGFloat scale = img.scale;
-        // Calculate true byte cost based on pixels
-        // Width (in pixels) * Height (in pixels) * 4 bytes (for RGBA channels)
-        NSUInteger cost = (NSUInteger)(img.size.width * scale *
-                                       img.size.height * scale * 4.0);
-        [ImageAttachmentCache() setObject:img forKey:self.uri cost:cost];
-      }
-      self.storedAnimatedImage = img;
-      [self notifyUpdate];
     });
-  });
+  };
+
+  if (isRemote) {
+    [[RemoteImageSession()
+          dataTaskWithURL:url
+        completionHandler:^(NSData *data, NSURLResponse *response,
+                            NSError *error) {
+          NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+          BOOL success =
+              !error && http.statusCode >= 200 && http.statusCode < 300;
+          decodeAndNotify(success ? data : nil);
+        }] resume];
+  } else {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      decodeAndNotify([NSData dataWithContentsOfURL:url]);
+    });
+  }
+}
+
+- (void)loadAsync {
+  if (![NSThread isMainThread]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self loadAsync];
+    });
+    return;
+  }
+  [ImageAttachment
+      loadImageWithURI:self.uri
+            completion:^(UIImage *image, NSString *unsupportedFormat) {
+              if (unsupportedFormat &&
+                  !self.imageData.didWarnForUnsupportedFormat) {
+                self.imageData.didWarnForUnsupportedFormat = YES;
+                RCTLogWarn(@"[EnrichedHTML] Unsupported inline image format "
+                           @"(%@) on iOS.",
+                           unsupportedFormat);
+              }
+              self.storedAnimatedImage =
+                  image ?: [UIImage systemImageNamed:@"photo"];
+              [self notifyUpdate];
+            }];
 }
 
 @end

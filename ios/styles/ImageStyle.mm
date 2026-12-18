@@ -26,18 +26,14 @@ static NSString *const ImageAttributeName = @"EnrichedImage";
 
 - (void)reapplyFromStylePair:(StylePair *)pair {
   NSRange range = [pair.rangeValue rangeValue];
-  ImageData *imageData = (ImageData *)pair.styleValue;
-  if (imageData == nullptr || range.length == 0) {
+  ImageAttachment *attachment = (ImageAttachment *)pair.styleValue;
+  if (attachment == nil || range.length == 0) {
     return;
   }
 
-  ImageAttachment *attachment =
-      [[ImageAttachment alloc] initWithImageData:imageData];
-  attachment.delegate = (id)self.host;
-
   [self.host.textView.textStorage addAttributes:@{
     NSAttachmentAttributeName : attachment,
-    ImageAttributeName : imageData
+    ImageAttributeName : attachment
   }
                                           range:range];
 }
@@ -75,7 +71,7 @@ static NSString *const ImageAttributeName = @"EnrichedImage";
 }
 
 - (BOOL)styleCondition:(id _Nullable)value range:(NSRange)range {
-  return [value isKindOfClass:[ImageData class]];
+  return [value isKindOfClass:[ImageAttachment class]];
 }
 
 - (ImageData *)getImageDataAt:(NSUInteger)location {
@@ -88,13 +84,13 @@ static NSString *const ImageAttributeName = @"EnrichedImage";
     return nullptr;
   }
 
-  ImageData *imageData =
+  ImageAttachment *attachment =
       [self.host.textView.textStorage attribute:ImageAttributeName
                                         atIndex:searchLocation
                           longestEffectiveRange:&imageRange
                                         inRange:inputRange];
 
-  return imageData;
+  return attachment.imageData;
 }
 
 - (void)addImageAtRange:(NSRange)range
@@ -108,8 +104,10 @@ static NSString *const ImageAttributeName = @"EnrichedImage";
       [[ImageAttachment alloc] initWithImageData:imageData];
   attachment.delegate = (id)self.host;
 
-  NSDictionary *attributes =
-      @{NSAttachmentAttributeName : attachment, ImageAttributeName : imageData};
+  NSDictionary *attributes = @{
+    NSAttachmentAttributeName : attachment,
+    ImageAttributeName : attachment
+  };
 
   // Use the Object Replacement Character for Image.
   // This tells TextKit "something non-text goes here".
