@@ -1,5 +1,6 @@
 #import "ImageAttachment.h"
 #import "extensions/ImageExtension.h"
+#import "utils/AttachmentLayoutUtils.h"
 #import <React/RCTLog.h>
 
 static NSCache<NSString *, UIImage *> *LocalImageCache(void) {
@@ -57,6 +58,10 @@ static NSURLSession *RemoteImageSession(void) {
                              glyphPosition:(CGPoint)position
                             characterIndex:(NSUInteger)charIndex {
   CGRect baseBounds = self.bounds;
+
+  baseBounds.size = [AttachmentLayoutUtils clampedSize:baseBounds.size
+                                   forCharacterAtIndex:charIndex
+                                       inTextContainer:textContainer];
 
   if (!textContainer.layoutManager.textStorage ||
       charIndex >= textContainer.layoutManager.textStorage.length) {

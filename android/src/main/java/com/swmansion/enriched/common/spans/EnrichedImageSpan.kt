@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.Spannable
+import android.text.Spanned
 import android.text.style.ImageSpan
 import android.util.Log
 import androidx.core.graphics.drawable.DrawableCompat
@@ -18,6 +19,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withSave
 import com.swmansion.enriched.common.AsyncDrawable
 import com.swmansion.enriched.common.ForceRedrawSpan
+import com.swmansion.enriched.common.paragraphLeadingMargin
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
 import com.swmansion.enriched.common.warnOnUnsupportedImage
 import java.io.File
@@ -26,6 +28,7 @@ import java.io.IOException
 open class EnrichedImageSpan :
   ImageSpan,
   EnrichedInlineSpan {
+  var containerWidth: Int? = null
   private var width: Int = 0
   private var height: Int = 0
 
@@ -64,7 +67,7 @@ open class EnrichedImageSpan :
     bottom: Int,
     paint: Paint,
   ) {
-    val drawable = drawable
+    val drawable = getDrawable(text, start, end)
     canvas.withSave {
       val transY = bottom - drawable.bounds.bottom - paint.fontMetricsInt.descent
       translate(x, transY.toFloat())
@@ -72,11 +75,29 @@ open class EnrichedImageSpan :
     }
   }
 
-  override fun getDrawable(): Drawable {
+  override fun getDrawable(): Drawable = getDrawable(null, 0, 0)
+
+  private fun getDrawable(
+    text: CharSequence?,
+    start: Int,
+    end: Int,
+  ): Drawable {
     val drawable = super.getDrawable()
     val scale = Resources.getSystem().displayMetrics.density
+    val leadingMargin = (text as? Spanned)?.paragraphLeadingMargin(start) ?: 0
+    val maxWidth = containerWidth?.let { it - leadingMargin }
 
-    drawable.setBounds(0, 0, (width * scale).toInt(), (height * scale).toInt())
+    var targetWidth = (width * scale).toInt()
+    var targetHeight = (height * scale).toInt()
+
+    // clamp down the width to the maximum available container space
+    if (maxWidth != null && targetWidth > maxWidth && maxWidth > 0) {
+      val aspectRatio = targetHeight.toFloat() / targetWidth.toFloat()
+      targetWidth = maxWidth
+      targetHeight = if (targetHeight > 0) maxOf(1, (targetWidth * aspectRatio).toInt()) else 0
+    }
+
+    drawable.setBounds(0, 0, targetWidth, targetHeight)
     return drawable
   }
 
@@ -87,7 +108,7 @@ open class EnrichedImageSpan :
     end: Int,
     fm: Paint.FontMetricsInt?,
   ): Int {
-    val d = drawable
+    val d = getDrawable(text, start, end)
     val rect = d.bounds
 
     if (fm != null) {
