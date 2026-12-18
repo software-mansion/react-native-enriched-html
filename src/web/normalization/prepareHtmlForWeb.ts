@@ -15,6 +15,7 @@ export function prepareHtmlForWeb(
   wrapBareLiContentInParagraph(doc);
   checkboxHtmlToWeb(doc);
   addFontFamilyFallback(doc);
+  keepImageAspectRatio(doc);
 
   return doc.body.innerHTML;
 }
@@ -108,4 +109,17 @@ function addFontFamilyFallback(doc: Document) {
       span.style.fontFamily = withBaseFontFamilyFallback(fontFamily);
     }
   });
+}
+
+// Lets `max-width: 100%` shrink an image without changing its given ratio
+function keepImageAspectRatio(doc: Document) {
+  doc
+    .querySelectorAll<HTMLImageElement>('img[width][height]')
+    .forEach((img) => {
+      const width = parseFloat(img.getAttribute('width') ?? '');
+      const height = parseFloat(img.getAttribute('height') ?? '');
+      if (!(width > 0 && height > 0)) return;
+      img.style.aspectRatio = `${width} / ${height}`;
+      img.style.height = 'auto';
+    });
 }

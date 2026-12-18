@@ -45,7 +45,7 @@ export function EnrichedImageNodeView({
 
   const sizeStyle: CSSProperties = {
     width: placeholderW,
-    height: placeholderH,
+    aspectRatio: `${placeholderW} / ${placeholderH}`,
   };
 
   if (showPlaceholder) {
@@ -66,7 +66,8 @@ export function EnrichedImageNodeView({
 
   if (rawW != null && rawH != null) {
     imgDims = { width: rawW, height: rawH };
-    imgStyle = undefined;
+    // Keeps the given ratio when max-width shrinks the image
+    imgStyle = { height: 'auto', aspectRatio: `${rawW} / ${rawH}` };
   } else if (rawH != null) {
     imgDims = { height: rawH };
     imgStyle = { width: 'auto' };
