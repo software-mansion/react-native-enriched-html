@@ -1,5 +1,6 @@
 #import "ImageAttachment.h"
 #import "extensions/ImageExtension.h"
+#import "utils/AttachmentLayoutUtils.h"
 #import <React/RCTLog.h>
 
 // NSTextStorage frequently recreates NSTextAttachment objects during attribute
@@ -49,6 +50,10 @@ static NSCache<NSString *, UIImage *> *ImageAttachmentCache(void) {
                              glyphPosition:(CGPoint)position
                             characterIndex:(NSUInteger)charIndex {
   CGRect baseBounds = self.bounds;
+
+  baseBounds.size = [AttachmentLayoutUtils clampedSize:baseBounds.size
+                                   forCharacterAtIndex:charIndex
+                                       inTextContainer:textContainer];
 
   if (!textContainer.layoutManager.textStorage ||
       charIndex >= textContainer.layoutManager.textStorage.length) {

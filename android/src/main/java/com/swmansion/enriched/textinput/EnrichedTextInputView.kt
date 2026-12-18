@@ -48,6 +48,7 @@ import com.swmansion.enriched.common.MentionBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.events.MentionHandler
 import com.swmansion.enriched.textinput.events.OnContextMenuItemPressEvent
 import com.swmansion.enriched.textinput.events.OnInputBlurEvent
@@ -212,6 +213,25 @@ class EnrichedTextInputView :
     val textHeight = layout?.height ?: return Int.MAX_VALUE
     return (textHeight - maxTextHeight).toInt().coerceAtLeast(0)
   }
+
+  override fun onMeasure(
+    widthMeasureSpec: Int,
+    heightMeasureSpec: Int,
+  ) {
+    val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+    val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+
+    if (widthMode != MeasureSpec.UNSPECIFIED) {
+      // we need to update the image bounds, potentially clamping
+      // the width to the available one
+      text.setImagesContainerWidth(widthSize - totalPaddingLeft - totalPaddingRight)
+    }
+
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+  }
+
+  // The width images are clamped down to, 0 before the first layout
+  internal fun getImagesContainerWidth(): Int = (width - totalPaddingLeft - totalPaddingRight).coerceAtLeast(0)
 
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     var inputConnection = super.onCreateInputConnection(outAttrs)
@@ -546,6 +566,8 @@ class EnrichedTextInputView :
 
     runAsATransaction {
       val newText = if (shouldParseHtml) parseText(value) else value
+      // New images have to be clamped before setText lays them out
+      newText.setImagesContainerWidth(getImagesContainerWidth())
       setText(newText)
       applyLineSpacing()
 

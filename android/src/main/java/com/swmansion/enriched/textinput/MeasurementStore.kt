@@ -22,6 +22,7 @@ import com.swmansion.enriched.common.allowFontScalingFromProps
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.spans.EnrichedLineHeightSpan
 import com.swmansion.enriched.textinput.styles.HtmlStyle
 import java.util.concurrent.ConcurrentHashMap
@@ -92,6 +93,11 @@ object MeasurementStore {
   ): Long {
     val text = spannable ?: ""
     val textLength = text.length
+
+    // we need to update the image bounds, potentially clamping
+    // the width to the available one
+    text.setImagesContainerWidth(maxWidth.toInt())
+
     val builder =
       StaticLayout.Builder
         .obtain(text, 0, textLength, paint, maxWidth.toInt())

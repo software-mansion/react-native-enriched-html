@@ -25,6 +25,7 @@ import com.swmansion.enriched.common.allowFontScalingFromProps
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.spans.EnrichedLineHeightSpan
 import kotlin.math.ceil
 
@@ -167,6 +168,10 @@ object MeasurementStore {
     val rawText = getInitialText(context, fontSize.toInt(), props)
     val lineHeight = lineHeightFromProps(props)
     val allowFontScaling = allowFontScalingFromProps(props)
+
+    // we need to update the image bounds, potentially clamping
+    // the width to the available one
+    rawText.setImagesContainerWidth(width.toInt())
 
     val measuredText: CharSequence =
       if (lineHeight > 0f) {
