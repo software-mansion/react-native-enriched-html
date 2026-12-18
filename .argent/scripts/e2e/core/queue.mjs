@@ -12,7 +12,7 @@
 // CI cannot see local runs: those only show up on Argent Cloud.
 
 import { platformLabel } from './ui.mjs';
-import { c, formatDuration, parseJson, run, sleep } from './util.mjs';
+import { RunError, c, formatDuration, parseJson, run, sleep } from './util.mjs';
 
 export const WAIT_STEP = 'Wait for Argent Cloud devices';
 const WORKFLOW = 'e2e-argent.yml';
@@ -125,7 +125,7 @@ export async function waitForTurnInCi({
       console.log(c.dim(`still waiting for run ${blocker.url}`));
     }
     if (Date.now() > until)
-      throw new Error(
+      throw new RunError(
         `Waited ${maxMinutes} min for Argent Cloud devices; ${runText(blocker)} is still ahead. Re-run this job later.`
       );
     await sleep(30_000);
