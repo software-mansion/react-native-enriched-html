@@ -213,6 +213,7 @@ jobs:
           path: .argent/cache/android/${{ steps.fp.outputs.android-key }}
           key: ${{ steps.fp.outputs.android-key }}
           lookup-only: true
+          enableCrossOsArchive: true
 
       - name: Report
         run: |
@@ -304,6 +305,7 @@ jobs:
         with:
           path: .argent/cache/android/${{ needs.prepare.outputs.android-key }}
           key: ${{ needs.prepare.outputs.android-key }}
+          enableCrossOsArchive: true
 
   e2e:
     name: E2E tests (${{ matrix.platform }})
@@ -314,7 +316,11 @@ jobs:
     # Waits for a reviewer of the environment to approve it (both platforms at
     # once); the environment holds the Argent Cloud key.
     environment: argent-cloud
-    runs-on: ubuntu-latest
+    # Android runs on macOS: argent captures Android screenshots through its own
+    # screen server, built separately per OS, and the Linux build's frames differ
+    # slightly (text edges) from the macOS one's that recorded the baselines.
+    # iOS screenshots come from the simulator and match on Linux.
+    runs-on: ${{ matrix.platform == 'android' && 'macos-26' || 'ubuntu-latest' }}
     # The whole ported suite takes about an hour per platform.
     timeout-minutes: 120
     strategy:
@@ -361,7 +367,7 @@ jobs:
         with:
           path: .argent/cache/${{ matrix.platform }}/${{ env.APP_KEY }}
           key: ${{ env.APP_KEY }}
-          enableCrossOsArchive: ${{ matrix.platform == 'ios' }}
+          enableCrossOsArchive: true
           fail-on-cache-miss: true
 
       - name: Prepare adb

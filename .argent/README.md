@@ -185,6 +185,11 @@ notices and builds. CI uses the same fingerprint for its GitHub Actions cache: i
 jobs fill it (iOS on macOS, Android on Linux), and the test jobs only repack. The cache
 keeps the last two builds per platform.
 
+The Android test job runs on macOS, like the computers that record the baselines: Argent
+takes Android screenshots through its own screen server, built separately per OS, and the
+Linux build's frames differ slightly at text edges (enough to fail about one snapshot in
+six). iOS screenshots come from the simulator itself, so the iOS test job runs on Linux.
+
 ### Argent's tool-server
 
 The runner runs Argent with an Argent home of its own, `~/.argent-e2e` (`ARGENT_HOME_DIR`;
