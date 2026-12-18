@@ -584,6 +584,20 @@ TEST(GumboParserTest, ListFlattening) {
             "<ul><li><b>another one </b>hi kacper,</li><li>hi</li></ul>");
 }
 
+TEST(GumboParserTest, ManyNestedListsInOneItem) {
+  // every list nested in one item is kept, however many there are
+  std::string html = "<ul><li>parent";
+  std::string expected = "<ul><li>parent</li>";
+  for (int i = 1; i <= 40; ++i) {
+    const std::string item = "<li>" + std::to_string(i) + "</li>";
+    html += "<ol>" + item + "</ol>";
+    expected += item;
+  }
+  html += "</li><li>next</li></ul>";
+  expected += "<li>next</li></ul>";
+  EXPECT_EQ(GumboParser::normalizeHtml(html), expected);
+}
+
 TEST(GumboParserTest, TiptapCheckboxList) {
   EXPECT_EQ(
       GumboParser::normalizeHtml(
