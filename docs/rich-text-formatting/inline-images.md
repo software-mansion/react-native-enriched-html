@@ -53,6 +53,18 @@ use [**`onImagePress`**](/api-reference/enriched-text#onimagepress) to react whe
 the user taps an inline image. The callback receives the image's URI and
 dimensions. No visual feedback is applied on press.
 
+## Caching remote images
+
+For sensitive images, configure your server to send `Cache-Control: no-store`.
+`Cache-Control: private` still allows the device to cache the image.
+Signing out does not automatically clear that cache.
+On iOS, clearing `URLCache.shared` does not clear the dedicated inline image cache.
+
+If you allow caching and the same URL returns different images based on session
+cookies, send `Vary: Cookie`. On iOS and Android, simultaneous requests for
+the same URL share one download. Use a distinct URL per account if users can
+switch accounts during a download.
+
 ## Image format support
 
 For inline images shared across web, iOS, and Android, we recommend **JPEG, PNG, GIF, or still WebP**.
