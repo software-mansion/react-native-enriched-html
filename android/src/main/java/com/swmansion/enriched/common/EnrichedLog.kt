@@ -22,9 +22,10 @@ internal object EnrichedLog {
     cause: Throwable? = null,
     oncePerContext: Boolean = false,
   ) {
+    val prefixedMessage = "[EnrichedHTML] $message"
     val context = contextRef?.get()
     if (!BuildConfig.DEBUG || context == null || !context.hasActiveReactInstance()) {
-      Log.w(tag, message, cause)
+      Log.w(tag, prefixedMessage, cause)
       return
     }
 
@@ -37,7 +38,7 @@ internal object EnrichedLog {
     }
 
     // RNLog accepts only a message. Keep the exception stack trace in logcat.
-    if (cause != null) Log.w(tag, cause)
-    RNLog.w(context, "[EnrichedHTML] $message")
+    if (cause != null) Log.w(tag, prefixedMessage, cause)
+    RNLog.w(context, prefixedMessage)
   }
 }
