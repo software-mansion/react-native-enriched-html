@@ -137,14 +137,14 @@ object MeasurementStore {
       // Text color doesn't affect measurement
       val factory =
         EnrichedTextInputSpannableFactory(
-          defaultView.context,
+          defaultView.context.assets,
           allowFontScalingFromProps(props),
           Color.BLACK,
         )
       val parsed = EnrichedParser.fromHtml(defaultValue, htmlStyle, factory)
       return parsed.trimEnd('\n')
     } catch (e: Exception) {
-      EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}", context = defaultView.context)
+      EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}")
       return defaultValue
     }
   }

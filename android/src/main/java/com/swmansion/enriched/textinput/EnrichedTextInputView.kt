@@ -165,7 +165,7 @@ class EnrichedTextInputView :
   private val spannableFactory: EnrichedTextInputSpannableFactory
     get() =
       cachedSpannableFactory
-        ?: EnrichedTextInputSpannableFactory(context, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
+        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   private var contextMenuItems: List<Pair<Int, String>> = emptyList()
 
@@ -778,7 +778,7 @@ class EnrichedTextInputView :
       try {
         Pattern.compile(patternStr, flags)
       } catch (_: PatternSyntaxException) {
-        EnrichedLog.warn(TAG, "Couldn't parse the user-defined link regex, falling back to a default regex.", context = context)
+        EnrichedLog.warn(TAG, "Couldn't parse the user-defined link regex, falling back to a default regex.")
         DEFAULT_LINK_REGEX
       }
   }
@@ -942,7 +942,7 @@ class EnrichedTextInputView :
       EnrichedSpans.ORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.ORDERED_LIST)
       EnrichedSpans.UNORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.UNORDERED_LIST)
       EnrichedSpans.CHECKBOX_LIST -> listStyles?.toggleStyle(EnrichedSpans.CHECKBOX_LIST)
-      else -> EnrichedLog.warn(TAG, "Unknown style: $name", context = context)
+      else -> EnrichedLog.warn(TAG, "Unknown style: $name")
     }
 
     layoutManager.invalidateLayout()

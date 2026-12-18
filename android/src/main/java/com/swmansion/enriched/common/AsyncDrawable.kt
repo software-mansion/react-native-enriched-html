@@ -1,6 +1,5 @@
 package com.swmansion.enriched.common
 
-import android.content.Context
 import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -17,7 +16,6 @@ import android.util.Log
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.drawable.toDrawable
 import com.swmansion.enriched.R
-import java.lang.ref.WeakReference
 import java.net.URL
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
@@ -25,9 +23,7 @@ import java.util.concurrent.Executors
 class AsyncDrawable(
   private val url: String,
   private var placeholderTintColor: Int,
-  context: Context,
 ) : Drawable() {
-  private val warningContext = WeakReference(EnrichedLog.owner(context))
   private var internalDrawable: Drawable = Color.TRANSPARENT.toDrawable()
   private val mainHandler = Handler(Looper.getMainLooper())
   private val executor = Executors.newSingleThreadExecutor()
@@ -49,7 +45,7 @@ class AsyncDrawable(
         val bytes = inputStream.readBytes()
         val d = prepareDrawable(bytes)
         if (d == null) {
-          warnOnUnsupportedImage(bytes, warningContext.get())
+          warnOnUnsupportedImage(bytes)
         }
 
         // Switch to Main Thread to update UI
@@ -93,7 +89,7 @@ class AsyncDrawable(
 
         return drawable
       } catch (e: Exception) {
-        EnrichedLog.warn("AsyncDrawable", "ImageDecoder failed, falling back to Bitmap", e, context = warningContext.get())
+        EnrichedLog.warn("AsyncDrawable", "ImageDecoder failed, falling back to Bitmap", e)
       }
     }
 

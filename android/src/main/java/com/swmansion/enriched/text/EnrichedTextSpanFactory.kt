@@ -1,6 +1,6 @@
 package com.swmansion.enriched.text
 
-import android.content.Context
+import android.content.res.AssetManager
 import com.swmansion.enriched.common.parser.EnrichedSpanFactory
 import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.text.spans.EnrichedTextAlignmentSpan
@@ -26,7 +26,7 @@ import com.swmansion.enriched.text.spans.EnrichedTextUnderlineSpan
 import com.swmansion.enriched.text.spans.EnrichedTextUnorderedListSpan
 
 class EnrichedTextSpanFactory(
-  private val context: Context,
+  private val assets: AssetManager,
   private val allowFontScaling: Boolean,
   private val textColor: Int,
 ) : EnrichedSpanFactory<EnrichedTextStyle> {
@@ -59,7 +59,7 @@ class EnrichedTextSpanFactory(
     source: String,
     width: Int,
     height: Int,
-  ) = EnrichedTextImageSpan.createEnrichedImageSpan(source, width, height, textColor, context)
+  ) = EnrichedTextImageSpan.createEnrichedImageSpan(source, width, height, textColor)
 
   override fun createH1Span(style: EnrichedTextStyle) = EnrichedTextH1Span(style)
 
@@ -100,8 +100,7 @@ class EnrichedTextSpanFactory(
       backgroundColor,
       fontSize,
       fontFamily,
-      context.assets,
+      assets,
       allowFontScaling,
-      context,
     )
 }

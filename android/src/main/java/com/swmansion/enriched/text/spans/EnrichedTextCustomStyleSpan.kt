@@ -1,6 +1,5 @@
 package com.swmansion.enriched.text.spans
 
-import android.content.Context
 import android.content.res.AssetManager
 import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.text.EnrichedTextStyle
@@ -13,7 +12,6 @@ class EnrichedTextCustomStyleSpan(
   fontFamily: String?,
   assets: AssetManager,
   allowFontScaling: Boolean,
-  context: Context?,
 ) : EnrichedCustomStyleSpan(
     foregroundColor,
     backgroundColor,
@@ -21,7 +19,6 @@ class EnrichedTextCustomStyleSpan(
     fontFamily,
     assets,
     allowFontScaling,
-    context,
   ),
   EnrichedTextSpan {
   override val dependsOnHtmlStyle: Boolean = false
@@ -34,6 +31,5 @@ class EnrichedTextCustomStyleSpan(
       getFontFamily(),
       getAssets(),
       style.allowFontScaling,
-      warningContext.get(),
     )
 }

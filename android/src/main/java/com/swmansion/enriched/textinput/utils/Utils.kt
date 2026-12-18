@@ -1,7 +1,6 @@
 package com.swmansion.enriched.textinput.utils
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.text.Selection
 import android.text.Spannable
 import android.text.Spanned
@@ -12,10 +11,7 @@ import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.textinput.spans.EnrichedInputCheckboxListSpan
 import org.json.JSONObject
 
-fun jsonStringToStringMap(
-  json: String,
-  context: Context,
-): Map<String, String> {
+fun jsonStringToStringMap(json: String): Map<String, String> {
   val result = mutableMapOf<String, String>()
   try {
     val jsonObject = JSONObject(json)
@@ -26,7 +22,7 @@ fun jsonStringToStringMap(
       }
     }
   } catch (e: Exception) {
-    EnrichedLog.warn("ReactNativeEnrichedView", "Failed to parse mention attributes as JSON.", e, context = context)
+    EnrichedLog.warn("ReactNativeEnrichedView", "Failed to parse mention attributes as JSON.", e)
   }
 
   return result

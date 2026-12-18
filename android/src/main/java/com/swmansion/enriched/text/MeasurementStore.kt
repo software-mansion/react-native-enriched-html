@@ -124,11 +124,11 @@ object MeasurementStore {
       val enrichedStyle = EnrichedTextStyle.fromReadableMap(context as ReactContext, fontSize, style, allowFontScaling)
 
       // Text color doesn't affect measurement
-      val factory = EnrichedTextSpanFactory(context, allowFontScaling, Color.BLACK)
+      val factory = EnrichedTextSpanFactory(context.assets, allowFontScaling, Color.BLACK)
       val parsed = EnrichedParser.fromHtml(textToParse, enrichedStyle, factory)
       return parsed.trimEnd('\n')
     } catch (e: Exception) {
-      EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}", context = context)
+      EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}")
       return text
     }
   }

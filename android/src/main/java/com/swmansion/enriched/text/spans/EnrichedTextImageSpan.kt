@@ -1,6 +1,5 @@
 package com.swmansion.enriched.text.spans
 
-import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
@@ -70,9 +69,8 @@ class EnrichedTextImageSpan(
       width: Int,
       height: Int,
       placeholderTintColor: Int,
-      context: Context,
     ): EnrichedImageSpan {
-      var imgDrawable = prepareDrawableForImage(src, width, height, placeholderTintColor, context)
+      var imgDrawable = prepareDrawableForImage(src, width, height, placeholderTintColor)
       var isStaticPlaceholder = false
 
       if (imgDrawable == null) {

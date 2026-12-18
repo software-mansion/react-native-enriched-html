@@ -1,6 +1,5 @@
 package com.swmansion.enriched.common
 
-import android.content.Context
 import android.graphics.ImageDecoder
 import android.os.Build
 import android.util.Xml
@@ -14,10 +13,7 @@ import java.nio.ByteBuffer
 
 private const val HEADER_LIMIT = 4096
 
-internal fun warnOnUnsupportedImage(
-  file: File,
-  context: Context?,
-) {
+internal fun warnOnUnsupportedImage(file: File) {
   val header =
     try {
       val length = minOf(file.length(), HEADER_LIMIT.toLong()).toInt()
@@ -28,13 +24,10 @@ internal fun warnOnUnsupportedImage(
     } catch (_: IOException) {
       return
     }
-  warnOnUnsupportedImage(header, context)
+  warnOnUnsupportedImage(header)
 }
 
-internal fun warnOnUnsupportedImage(
-  bytes: ByteArray,
-  context: Context?,
-) {
+internal fun warnOnUnsupportedImage(bytes: ByteArray) {
   val format = imageFormatFromHeader(bytes) ?: return
   val unsupported =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -47,7 +40,7 @@ internal fun warnOnUnsupportedImage(
       }
     }
   if (unsupported) {
-    EnrichedLog.warn("EnrichedHTML", "Unsupported inline image format ($format) on Android.", context = context)
+    EnrichedLog.warn("EnrichedHTML", "Unsupported inline image format ($format) on Android.")
   }
 }
 

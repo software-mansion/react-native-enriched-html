@@ -1,6 +1,5 @@
 package com.swmansion.enriched.textinput.spans
 
-import android.content.Context
 import android.content.res.AssetManager
 import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.textinput.spans.interfaces.EnrichedInputSpan
@@ -13,7 +12,6 @@ class EnrichedInputCustomStyleSpan(
   fontFamily: String?,
   assets: AssetManager,
   allowFontScaling: Boolean,
-  context: Context?,
 ) : EnrichedCustomStyleSpan(
     foregroundColor,
     backgroundColor,
@@ -21,7 +19,6 @@ class EnrichedInputCustomStyleSpan(
     fontFamily,
     assets,
     allowFontScaling,
-    context,
   ),
   EnrichedInputSpan {
   // font size depends on the htmlStyle's allowFontScaling
@@ -36,6 +33,5 @@ class EnrichedInputCustomStyleSpan(
       getFontFamily(),
       getAssets(),
       htmlStyle.allowFontScaling,
-      warningContext.get(),
     )
 }

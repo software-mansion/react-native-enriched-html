@@ -29,7 +29,7 @@ class ParagraphStyles(
     // A paragraph implies a single cohesive style. having multiple spans of the
     // same type (e.g., two codeblock spans) in one paragraph is an invalid state in current library logic
     if (spans.size > 1) {
-      EnrichedLog.warn("ParagraphStyles", "getPreviousParagraphSpan(): Found more than one span in the paragraph!", context = view.context)
+      EnrichedLog.warn("ParagraphStyles", "getPreviousParagraphSpan(): Found more than one span in the paragraph!")
     }
 
     if (spans.isNotEmpty()) {
@@ -53,7 +53,7 @@ class ParagraphStyles(
     // A paragraph implies a single cohesive style. having multiple spans of the
     // same type (e.g., two codeblock spans) in one paragraph is an invalid state in current library logic
     if (spans.size > 1) {
-      EnrichedLog.warn("ParagraphStyles", "getNextParagraphSpan(): Found more than one span in the paragraph!", context = view.context)
+      EnrichedLog.warn("ParagraphStyles", "getNextParagraphSpan(): Found more than one span in the paragraph!")
     }
 
     if (spans.isNotEmpty()) {

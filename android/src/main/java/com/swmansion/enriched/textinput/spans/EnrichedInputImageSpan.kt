@@ -1,6 +1,5 @@
 package com.swmansion.enriched.textinput.spans
 
-import android.content.Context
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.DrawableCompat
 import com.swmansion.enriched.R
@@ -27,9 +26,8 @@ class EnrichedInputImageSpan(
       width: Int,
       height: Int,
       placeholderTintColor: Int,
-      context: Context,
     ): EnrichedInputImageSpan {
-      var imgDrawable = prepareDrawableForImage(src, width, height, placeholderTintColor, context)
+      var imgDrawable = prepareDrawableForImage(src, width, height, placeholderTintColor)
       var isStaticPlaceholder = false
 
       if (imgDrawable == null) {

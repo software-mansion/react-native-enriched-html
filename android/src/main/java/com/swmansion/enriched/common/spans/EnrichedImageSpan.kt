@@ -1,6 +1,5 @@
 package com.swmansion.enriched.common.spans
 
-import android.content.Context
 import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -158,12 +157,11 @@ open class EnrichedImageSpan :
       width: Int,
       height: Int,
       placeholderTintColor: Int,
-      context: Context,
     ): Drawable? {
       var cleanPath = src
 
       if (cleanPath.startsWith("http://") || cleanPath.startsWith("https://")) {
-        return AsyncDrawable(cleanPath, placeholderTintColor, context)
+        return AsyncDrawable(cleanPath, placeholderTintColor)
       }
 
       if (cleanPath.startsWith("file://")) {
@@ -175,7 +173,7 @@ open class EnrichedImageSpan :
         return try {
           val bitmap = BitmapFactory.decodeFile(cleanPath)
           if (bitmap == null) {
-            warnOnUnsupportedImage(file, context)
+            warnOnUnsupportedImage(file)
             return null
           }
           val drawable = bitmap.toDrawable(Resources.getSystem())
@@ -208,7 +206,7 @@ open class EnrichedImageSpan :
       } catch (e: Exception) {
         Log.e("EnrichedImageSpan", "Failed to load image: $cleanPath", e)
         if (e is IOException) {
-          warnOnUnsupportedImage(file, context)
+          warnOnUnsupportedImage(file)
         }
         null
       }
