@@ -256,10 +256,23 @@ export class AndroidDevice extends CloudDevice {
   async acquire(onPhase) {
     const pin = this.config.android;
     onPhase('checking the Argent Cloud catalog for the pinned emulator');
-    const catalog = await this.argent.json(
-      ['cloud', 'configs', '--platform', 'android'],
-      'argent cloud configs'
-    );
+    // Argent Cloud has now and then answered "Android access is not enabled
+    // for this organization" for a moment, to a key that leases Android fine
+    // the next minute; ask again before giving up.
+    let catalog;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        catalog = await this.argent.json(
+          ['cloud', 'configs', '--platform', 'android'],
+          'argent cloud configs'
+        );
+        break;
+      } catch (err) {
+        if (attempt >= 4) throw err;
+        this.log(`argent cloud configs failed, asking again: ${err.message}`);
+        await new Promise((r) => setTimeout(r, 10000 * attempt));
+      }
+    }
     const preset = (catalog.presets ?? []).find((p) => p.id === pin.device);
     if (!preset || !(preset.api_levels ?? []).includes(pin.apiLevel)) {
       const available = (catalog.presets ?? [])
