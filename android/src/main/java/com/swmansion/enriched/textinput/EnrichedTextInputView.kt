@@ -41,6 +41,7 @@ import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.swmansion.enriched.common.DEFAULT_LINK_REGEX
 import com.swmansion.enriched.common.EnrichedConstants
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
 import com.swmansion.enriched.common.MentionBackgroundDrawer
@@ -799,7 +800,7 @@ class EnrichedTextInputView :
       try {
         Pattern.compile(patternStr, flags)
       } catch (_: PatternSyntaxException) {
-        Log.w(TAG, "Invalid link regex pattern: $patternStr")
+        EnrichedLog.warn(TAG, "Couldn't parse the user-defined link regex, falling back to a default regex.")
         DEFAULT_LINK_REGEX
       }
   }
@@ -963,7 +964,7 @@ class EnrichedTextInputView :
       EnrichedSpans.ORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.ORDERED_LIST)
       EnrichedSpans.UNORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.UNORDERED_LIST)
       EnrichedSpans.CHECKBOX_LIST -> listStyles?.toggleStyle(EnrichedSpans.CHECKBOX_LIST)
-      else -> Log.w(TAG, "Unknown style: $name")
+      else -> EnrichedLog.warn(TAG, "Unknown style: $name")
     }
 
     layoutManager.invalidateLayout()

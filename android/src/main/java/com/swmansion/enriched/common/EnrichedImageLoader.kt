@@ -188,7 +188,7 @@ internal object EnrichedImageLoader {
 
         return drawable
       } catch (e: Exception) {
-        Log.w(TAG, "ImageDecoder failed, falling back to BitmapFactory", e)
+        EnrichedLog.warn(TAG, "ImageDecoder failed, falling back to BitmapFactory", e)
       }
     }
 
