@@ -19,6 +19,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.JavaNetCookieJar
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.File
@@ -37,12 +38,6 @@ internal object EnrichedImageLoader {
   private val client by lazy {
     val base = OkHttpClientProvider.getOkHttpClient()
     val builder = base.newBuilder()
-    if (base.cookieJar is ReactCookieJarContainer) {
-      // Keep React Native's cookie validation without mutating its shared client.
-      val cookies = ReactCookieJarContainer()
-      cookies.setCookieJar(JavaNetCookieJar(ForwardingCookieHandler()))
-      builder.cookieJar(cookies)
-    }
     if (base.callTimeoutMillis == 0) {
       builder.callTimeout(60, TimeUnit.SECONDS)
     }
@@ -51,6 +46,29 @@ internal object EnrichedImageLoader {
       builder.cache(Cache(directory, CACHE_SIZE_BYTES))
     }
     builder.build()
+  }
+
+  private val webViewClient by lazy {
+    val cookies = ReactCookieJarContainer()
+    cookies.setCookieJar(JavaNetCookieJar(ForwardingCookieHandler()))
+    client.newBuilder().cookieJar(cookies).build()
+  }
+
+  // React Native has no public getter. A configured delegate can also return an empty list.
+  private val cookieDelegateField by lazy {
+    runCatching {
+      ReactCookieJarContainer::class.java.getDeclaredField("cookieJar").apply { isAccessible = true }
+    }.getOrNull()
+  }
+
+  private fun clientForRequest(): OkHttpClient {
+    val cookies = client.cookieJar
+    if (cookies !is ReactCookieJarContainer) return client
+
+    // The app can install a delegate after the first request. Keep its jar if inspection fails.
+    val field = cookieDelegateField ?: return client
+    val useWebView = runCatching { field.get(cookies) == null }.getOrDefault(false)
+    return if (useWebView) webViewClient else client
   }
 
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -84,7 +102,7 @@ internal object EnrichedImageLoader {
     }
 
     val request = Request.Builder().url(url).build()
-    client.newCall(request).enqueue(
+    clientForRequest().newCall(request).enqueue(
       object : Callback {
         override fun onFailure(
           call: Call,
