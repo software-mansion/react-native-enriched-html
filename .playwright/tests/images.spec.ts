@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
+import {
+  expectImagesLoaded,
+  routeWideImage,
+  WIDE_IMAGE_SRC,
+  wideImageTag,
+} from '../helpers/images';
 import { toolbarButton } from '../helpers/toolbar';
 import {
   editorLocator,
@@ -142,6 +148,90 @@ test.describe('images', () => {
         await expect(editorLocator(page)).toHaveScreenshot(row.snapshot);
       });
     }
+  });
+
+  test.describe('visual: image wider than the line is clamped', () => {
+    test.beforeEach(async ({ page }) => {
+      await routeWideImage(page);
+    });
+
+    const loadedCases = [
+      {
+        name: 'in a paragraph',
+        snapshot: 'images-clamped-paragraph.png',
+        html: `<html><p>Before ${wideImageTag} after</p></html>`,
+      },
+      {
+        name: 'next to the indent of blockquote and every list type',
+        snapshot: 'images-clamped-indented.png',
+        html: [
+          '<html>',
+          `<blockquote><p>${wideImageTag}</p></blockquote>`,
+          `<ul><li><p>${wideImageTag}</p></li></ul>`,
+          `<ol><li><p>${wideImageTag}</p></li></ol>`,
+          `<ul data-type="checkbox"><li>${wideImageTag}</li></ul>`,
+          '</html>',
+        ].join(''),
+      },
+    ] as const;
+
+    for (const row of loadedCases) {
+      test(row.name, async ({ page }) => {
+        await setEditorHtml(page, row.html);
+        await expectImagesLoaded(page.locator('.eti-inline-image-img'));
+
+        await expect(editorLocator(page)).toHaveScreenshot(row.snapshot);
+      });
+    }
+
+    test('placeholder', async ({ page }) => {
+      await setEditorHtml(
+        page,
+        '<html><p>Before <img src="/pw-e2e-broken.png" width="600" height="150" /> after</p></html>'
+      );
+
+      await expect(page.locator('[data-eti-image-placeholder]')).toBeVisible({
+        timeout: VISIBILITY_TIMEOUT_MS,
+      });
+
+      await expect(editorLocator(page)).toHaveScreenshot(
+        'images-clamped-placeholder.png'
+      );
+    });
+  });
+
+  test.describe('zero height stays collapsed', () => {
+    async function renderedHeight(page: Page, selector: string) {
+      return page
+        .locator(selector)
+        .evaluate((el) => el.getBoundingClientRect().height);
+    }
+
+    test('loaded image', async ({ page }) => {
+      await routeWideImage(page);
+      await setEditorHtml(
+        page,
+        `<html><p><img src="${WIDE_IMAGE_SRC}" width="120" height="0" /></p></html>`
+      );
+      await expectImagesLoaded(page.locator('.eti-inline-image-img'));
+
+      expect(await renderedHeight(page, '.eti-inline-image-img')).toBe(0);
+    });
+
+    test('placeholder', async ({ page }) => {
+      await setEditorHtml(
+        page,
+        '<html><p><img src="/pw-e2e-broken.png" width="120" height="0" /></p></html>'
+      );
+      await expect(page.locator('[data-eti-image-placeholder]')).toHaveCount(
+        1,
+        { timeout: VISIBILITY_TIMEOUT_MS }
+      );
+
+      expect(await renderedHeight(page, '[data-eti-image-placeholder]')).toBe(
+        0
+      );
+    });
   });
 
   test('strip marks on image: bold italic strike underline code leave img unwrapped', async ({

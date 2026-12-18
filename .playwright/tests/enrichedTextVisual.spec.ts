@@ -1,5 +1,11 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
+import {
+  expectImagesLoaded,
+  routeWideImage,
+  wideImageTag,
+} from '../helpers/images';
+
 test.setTimeout(90_000);
 
 const sel = {
@@ -262,4 +268,54 @@ test.describe('visual: images', () => {
       await expect(displayLocator(page)).toHaveScreenshot(c.snapshot);
     });
   }
+});
+
+test.describe('visual: image wider than the line is clamped', () => {
+  test.beforeEach(async ({ page }) => {
+    await routeWideImage(page);
+    await gotoTestEnrichedText(page);
+  });
+
+  const loadedCases = [
+    {
+      name: 'in a paragraph',
+      snapshot: 'enriched-text-images-clamped-paragraph.png',
+      html: `<html><p>Before ${wideImageTag} after</p></html>`,
+    },
+    {
+      name: 'next to the indent of blockquote and every list type',
+      snapshot: 'enriched-text-images-clamped-indented.png',
+      html: [
+        '<html>',
+        `<blockquote><p>${wideImageTag}</p></blockquote>`,
+        `<ul><li>${wideImageTag}</li></ul>`,
+        `<ol><li>${wideImageTag}</li></ol>`,
+        `<ul data-type="checkbox"><li>${wideImageTag}</li></ul>`,
+        '</html>',
+      ].join(''),
+    },
+  ];
+
+  for (const c of loadedCases) {
+    test(c.name, async ({ page }) => {
+      await setEnrichedTextValue(page, c.html);
+      await expectImagesLoaded(page.locator(`${sel.display} img`));
+
+      await expect(displayLocator(page)).toHaveScreenshot(c.snapshot);
+    });
+  }
+
+  test('placeholder', async ({ page }) => {
+    await page.route('**/pw-e2e-broken.png', (route) => route.abort());
+    await setEnrichedTextValue(
+      page,
+      '<html><p>Before <img src="/pw-e2e-broken.png" width="600" height="150" /> after</p></html>'
+    );
+
+    await expect(page.locator(`${sel.display} img.error`)).toHaveCount(1);
+
+    await expect(displayLocator(page)).toHaveScreenshot(
+      'enriched-text-images-clamped-placeholder.png'
+    );
+  });
 });
