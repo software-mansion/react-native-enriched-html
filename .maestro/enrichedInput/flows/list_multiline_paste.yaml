@@ -1,0 +1,101 @@
+appId: swmansion.enriched.example
+tags:
+    - android-only
+---
+# Each line of a multi-line paste into a list item becomes a list item of its own
+- launchApp
+- tapOn:
+    id: "toggle-screen-button"
+
+- tapOn:
+    id: "focus-button"
+
+- inputText: "one"
+- pressKey: Enter
+- inputText: "two"
+
+- longPressOn:
+    id: "editor-input"
+    point: "10%, 30%"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Select all"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Copy"
+
+# Dismiss toolbar with Copy/Cut etc. options
+- tapOn:
+    id: "editor-input"
+- tapOn:
+    id: "clear-button"
+- tapOn:
+    id: "focus-button"
+
+# Ordered list, pasting at the end of the first of two items
+- tapOn:
+    id: "toolbar-ordered-list"
+- inputText: "A"
+- pressKey: Enter
+- inputText: "B"
+
+- longPressOn:
+    id: "editor-input"
+    point: "70%, 30%"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Paste"
+
+- runFlow:
+    file: "../subflows/capture_or_assert_screenshot.yaml"
+    env:
+      SCREENSHOT_NAME: "list_multiline_paste_ordered"
+
+- tapOn:
+    id: "clear-button"
+- tapOn:
+    id: "focus-button"
+
+# Unordered list
+- tapOn:
+    id: "toolbar-unordered-list"
+- inputText: "item"
+
+- longPressOn:
+    id: "editor-input"
+    point: "70%, 50%"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Paste"
+
+- runFlow:
+    file: "../subflows/capture_or_assert_screenshot.yaml"
+    env:
+      SCREENSHOT_NAME: "list_multiline_paste_unordered"
+
+- tapOn:
+    id: "clear-button"
+- tapOn:
+    id: "focus-button"
+
+# Checkbox list, the new item is checked like the one the text was pasted into
+- tapOn:
+    id: "toolbar-checkbox-list"
+- inputText: "item"
+
+- longPressOn:
+    id: "editor-input"
+    point: "70%, 50%"
+
+- tapOn:
+    id: "android:id/floating_toolbar_menu_item_text"
+    text: "Paste"
+
+- runFlow:
+    file: "../subflows/capture_or_assert_screenshot.yaml"
+    env:
+      SCREENSHOT_NAME: "list_multiline_paste_checkbox"
