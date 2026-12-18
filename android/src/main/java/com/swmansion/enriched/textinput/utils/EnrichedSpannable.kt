@@ -182,17 +182,18 @@ fun Spannable.mergeSpannables(
       builder.removeSpan(span)
       builder.setSpan(span, spanStart, newParagraphEnd, EnrichedSpanFlags.forSpan(span, flags))
     }
+  }
 
-    // The pasted text may have many lines, each of them is a separate list item
-    if (htmlStyle != null) {
-      affectedParagraphSpans
+  if (htmlStyle != null) {
+    // Check the original paste offsets before list items add zero-width spaces.
+    builder.removeBlockedPasteStyles(finalStart, spannable, htmlStyle)
+
+    if (!pastedHasOwnStyles && '\n' in spannable) {
+      builder
+        .getSpans(finalStart, finalStart, EnrichedParagraphSpan::class.java)
         .filter { span -> EnrichedSpans.listSpans.values.any { it.clazz.isInstance(span) } }
         .forEach { builder.splitListItemIntoParagraphs(it, htmlStyle) }
     }
-  }
-
-  htmlStyle?.let {
-    builder.removeBlockedPasteStyles(finalStart, spannable, it)
   }
 
   return builder

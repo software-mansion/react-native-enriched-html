@@ -1,0 +1,43 @@
+appId: swmansion.enriched.example
+tags:
+  - android-only
+---
+# The second line starts with inline code. The adjacent link must keep its URL after paste.
+- launchApp
+- tapOn:
+    id: 'toggle-screen-button'
+- runFlow:
+    file: '../subflows/set_editor_value.yaml'
+    env:
+      VALUE: '<html><p>one</p><p><code>x</code><a href="https://x.com">link</a></p></html>'
+- tapOn:
+    id: 'toggle-html-button'
+- assertVisible:
+    id: 'html-output'
+    text: '.*<code>x</code><a href="https://x\.com">link</a>.*'
+
+- longPressOn:
+    id: 'editor-input'
+    point: '8%, 33%'
+- tapOn: 'Select all'
+- tapOn: 'Copy'
+- tapOn:
+    id: 'clear-button'
+- tapOn:
+    id: 'focus-button'
+- tapOn:
+    id: 'toolbar-ordered-list'
+- inputText: 'A'
+- longPressOn:
+    id: 'editor-input'
+    point: '70%, 50%'
+- tapOn: 'Paste'
+- tapOn:
+    id: 'blur-button'
+
+- assertVisible:
+    id: 'html-output'
+    text: '.*<li>Aone</li>.*'
+- assertVisible:
+    id: 'html-output'
+    text: '.*<li><code>x</code><a href="https://x\.com">link</a></li>.*'
