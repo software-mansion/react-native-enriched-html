@@ -30,6 +30,7 @@
 - [comparison-with-other-libraries](https://docs.swmansion.com/react-native-enriched-html/docs/misc/comparison-with-other-libraries)
 - [compatibility](https://docs.swmansion.com/react-native-enriched-html/docs/misc/compatibility)
 - [contributing](https://docs.swmansion.com/react-native-enriched-html/docs/misc/contributing)
+- [hiding-warnings](https://docs.swmansion.com/react-native-enriched-html/docs/misc/hiding-warnings)
 - [known-limitations](https://docs.swmansion.com/react-native-enriched-html/docs/misc/known-limitations)
 - [roadmap](https://docs.swmansion.com/react-native-enriched-html/docs/misc/roadmap)
 
