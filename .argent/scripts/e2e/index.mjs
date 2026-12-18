@@ -23,8 +23,8 @@
 //                         `yarn e2e --held <test>` as often as you like: no
 //                         leasing or device setup per run.
 //
-// Each run leases one iOS simulator and/or one Android emulator from Argent
-// Cloud (see .argent/e2e.config.json for the pinned versions), installs the
+// Each run leases iOS simulators and/or Android emulators from Argent Cloud
+// (see .argent/e2e.config.json for the pinned versions and how many), installs the
 // example app (a cached native build with this checkout's JS swapped in, or a
 // full build when the native code changed), runs the tests, and releases the
 // devices. The report goes to .argent/artifacts/<date>_<time>_<branch>_<sha>/.
@@ -314,7 +314,17 @@ async function cmdRun(opts) {
         'No device is held. Start `yarn e2e hold` in another terminal first.'
       );
   }
-  const reporter = createReporter({ platforms });
+  // Devices per platform (devicesPerPlatform in .argent/e2e.config.json; no
+  // option changes it, so nobody fills Argent Cloud's queue by accident).
+  // Argent Cloud lets the project hold maxDevices at once, across every run
+  // (CI runs one job per platform at a time). A platform never leases more
+  // devices than it has tests.
+  const perPlatform = opts.held ? 1 : (config.devicesPerPlatform ?? 1);
+  if (perPlatform * platforms.length > config.maxDevices)
+    throw new UsageError(
+      `${perPlatform} devices for each of ${platforms.length} platforms is more than the ${config.maxDevices} Argent Cloud devices this project may hold at once (maxDevices in .argent/e2e.config.json).`
+    );
+  const reporter = createReporter({ platforms, lanes: perPlatform });
   const note = (p, text) => reporter.note(p, text);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-'));
 
@@ -422,7 +432,37 @@ async function cmdRun(opts) {
         reporter.platformDone(p);
         return;
       }
-      let device = null;
+      // One lane per device: `ios`, or `ios#1`, `ios#2`, … with more devices,
+      // each with its own log (the app build logs to run.log).
+      const count = Math.min(perPlatform, tests.length);
+      const lanes = Array.from({ length: count }, (_, i) => ({
+        n: i + 1,
+        key: count > 1 ? `${p}#${i + 1}` : p,
+        log: count > 1 ? path.join(runDir, p, `device-${i + 1}.log`) : logFile,
+      }));
+      data.devices = count;
+      const made = [];
+      const showError = (key, err) => {
+        note(key, `✗ ${err.message}`);
+        if (err.hint) note(key, err.hint);
+        if (err.log) {
+          const tail = tailOfFile(err.log, 25);
+          if (tail)
+            reporter.note(
+              key,
+              `${c.dim(tail)}\n${c.dim(`full log: ${err.log}`)}`
+            );
+        }
+      };
+      const release = async (device, key) => {
+        if (held[p] || !devices.has(device)) return;
+        devices.delete(device);
+        await device
+          .release()
+          .catch((e) =>
+            note(key, `could not release the device: ${e.message}`)
+          );
+      };
       try {
         const app = await prepareApp(p, {
           config,
@@ -436,72 +476,116 @@ async function cmdRun(opts) {
         });
         data.app = { source: app.source, key: app.key };
         if (aborting) return;
-        device = createDevice(p, {
-          argent,
-          config,
-          log: (m) => note(p, m),
-          logFile,
-        });
+        for (const lane of lanes) {
+          const device = createDevice(p, {
+            argent,
+            config,
+            log: (m) => note(lane.key, m),
+            logFile: lane.log,
+            lane: lane.n,
+          });
+          made.push(device);
+          if (!held[p]) devices.add(device);
+        }
         if (held[p]) {
           // `yarn e2e hold` owns the lease and releases it.
-          device.restore(held[p]);
-        } else {
-          devices.add(device);
-          await device.acquire(onPhase);
+          made[0].restore(held[p]);
+        } else if (p === 'ios') {
+          // One machine for all the simulators (setup() boots each).
+          await made[0].lease(onPhase);
+          for (const d of made.slice(1)) d.shareLease(made[0]);
         }
-        data.info = device.info;
-        reporter.device(p, device.info);
-        await device.install(app.path, onPhase);
-        let scale = 'default';
-        await device.setFontScale(scale);
-        for (const [i, test] of tests.entries()) {
-          if (aborting) break;
-          if (test.accessibility && scale !== 'large') {
-            scale = 'large';
+        if (count > 1) reporter.platformDone(p);
+
+        // Longest tests first (a test file's size goes with its running time),
+        // so no device is left with a long one at the end. The accessibility
+        // tests come last: a device switches to the large text size for them
+        // and stays there.
+        const size = (t) => fs.statSync(t.file).size;
+        const queue = tests
+          .map((t, i) => i)
+          .sort(
+            (a, b) =>
+              (tests[a].accessibility ? 1 : 0) -
+                (tests[b].accessibility ? 1 : 0) ||
+              size(tests[b]) - size(tests[a])
+          );
+        let begun = 0;
+
+        const work = async (device, lane) => {
+          const phase = (t) => reporter.phase(lane.key, t);
+          try {
+            if (!held[p]) {
+              if (p === 'ios') await device.setup(phase);
+              else await device.acquire(phase);
+            }
+            data.info ??= device.info;
+            reporter.device(lane.key, device.info);
+            await device.install(app.path, phase);
+            let scale = 'default';
             await device.setFontScale(scale);
+            while (queue.length && !aborting) {
+              const i = queue.shift();
+              const test = tests[i];
+              if (test.accessibility && scale !== 'large') {
+                try {
+                  scale = 'large';
+                  await device.setFontScale(scale);
+                } catch (err) {
+                  queue.unshift(i); // for another device
+                  throw err;
+                }
+              }
+              reporter.testStart(lane.key, test, ++begun, tests.length);
+              const r = await runTest({
+                argent,
+                root,
+                test,
+                device,
+                outDir: path.join(runDir, p, path.dirname(test.id)),
+                updateBaselines: opts.updateBaselines,
+                logFile: lane.log,
+                onStep: (s) => reporter.step(lane.key, test, s),
+              });
+              Object.assign(data.tests[i], {
+                status: r.status,
+                durationMs: r.durationMs,
+                failure: r.failure,
+                retried: r.retried ?? false,
+                device: count > 1 ? lane.n : undefined,
+                baselineWrites: r.report?.baselineWrites ?? [],
+                artifacts: collectArtifacts(path.join(runDir, p, test.id)),
+              });
+              reporter.testEnd(lane.key, test, r);
+            }
+          } catch (err) {
+            // The other devices carry on with the queue.
+            (data.laneErrors ??= []).push({
+              device: lane.n,
+              message: err.message,
+              hint: err.hint,
+            });
+            showError(lane.key, err);
+          } finally {
+            // An iOS machine is released once all its simulators are done.
+            if (p !== 'ios') {
+              phase('releasing the device');
+              await release(device, lane.key);
+            }
+            if (count > 1) reporter.platformDone(lane.key);
           }
-          reporter.testStart(p, test, i + 1, tests.length);
-          const r = await runTest({
-            argent,
-            root,
-            test,
-            device,
-            outDir: path.join(runDir, p, path.dirname(test.id)),
-            updateBaselines: opts.updateBaselines,
-            logFile,
-            onStep: (s) => reporter.step(p, test, s),
-          });
-          Object.assign(data.tests[i], {
-            status: r.status,
-            durationMs: r.durationMs,
-            failure: r.failure,
-            retried: r.retried ?? false,
-            baselineWrites: r.report?.baselineWrites ?? [],
-            artifacts: collectArtifacts(path.join(runDir, p, test.id)),
-          });
-          reporter.testEnd(p, test, r);
-        }
+        };
+        await Promise.all(made.map((d, i) => work(d, lanes[i])));
+        // Every device failed: the platform's run failed, not its tests.
+        if ((data.laneErrors?.length ?? 0) === count)
+          data.error = data.laneErrors[0];
       } catch (err) {
         data.error = { message: err.message, hint: err.hint };
-        note(p, `✗ ${err.message}`);
-        if (err.hint) note(p, err.hint);
-        if (err.log) {
-          const tail = tailOfFile(err.log, 25);
-          if (tail)
-            reporter.note(
-              p,
-              `${c.dim(tail)}\n${c.dim(`full log: ${err.log}`)}`
-            );
-        }
+        showError(p, err);
       } finally {
-        if (device && !held[p]) {
+        if (made.some((d) => devices.has(d))) {
           onPhase('releasing the device');
-          await device
-            .release()
-            .catch((e) =>
-              note(p, `could not release the device: ${e.message}`)
-            );
-          devices.delete(device);
+          for (const d of made) await release(d, p);
         }
         data.durationMs = Date.now() - started;
         reporter.platformDone(p);

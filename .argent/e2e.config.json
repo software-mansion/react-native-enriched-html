@@ -1,5 +1,7 @@
 {
-  "$comment": "Pins for the Argent Cloud e2e tests (yarn e2e and .github/workflows/e2e-argent.yml). Snapshot baselines belong to these devices: when a pin changes, re-record them with `yarn e2e --update-baselines`. A run fails when Argent Cloud no longer offers a pinned device, or offers it with another runtime build or system image.",
+  "$comment": "Pins for the Argent Cloud e2e tests (yarn e2e and .github/workflows/e2e-argent.yml). Snapshot baselines belong to these devices: when a pin changes, re-record them with `yarn e2e --update-baselines`. A run fails when Argent Cloud no longer offers a pinned device, or offers it with another runtime build or system image. maxDevices: how many devices the project may hold on Argent Cloud at once, across every run; devicesPerPlatform: how many a run uses per platform (iOS boots that many simulators on one leased machine).",
+  "maxDevices": 4,
+  "devicesPerPlatform": 2,
   "argent": {
     "version": "0.39.0",
     "minNode": "22.18.0"

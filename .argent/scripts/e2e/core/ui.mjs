@@ -14,8 +14,13 @@ const GLYPH = {
   skipped: c.yellow('–'),
 };
 
-export const platformLabel = (p) => LABEL[p] ?? p;
-const pad = (p) => platformLabel(p).padEnd(7);
+// `p` is a platform, or one of its devices when a run has several (`ios#2`
+// prints as `iOS 2`).
+export const platformLabel = (p) => {
+  const [platform, n] = String(p).split('#');
+  return `${LABEL[platform] ?? platform}${n ? ` ${n}` : ''}`;
+};
+const pad = (p) => platformLabel(p).padEnd(9);
 
 function stepText(s) {
   if (!s) return '';
@@ -210,8 +215,10 @@ class PlainReporter {
   stop() {}
 }
 
-export function createReporter({ platforms }) {
+export function createReporter({ platforms, lanes = 1 }) {
+  // Log groups only when a single device writes the log: with more, their
+  // lines interleave.
   return isTTY
     ? new LiveReporter()
-    : new PlainReporter({ groups: platforms.length === 1 });
+    : new PlainReporter({ groups: platforms.length === 1 && lanes === 1 });
 }

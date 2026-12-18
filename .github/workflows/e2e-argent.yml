@@ -321,8 +321,16 @@ jobs:
     # slightly (text edges) from the macOS one's that recorded the baselines.
     # iOS screenshots come from the simulator and match on Linux.
     runs-on: ${{ matrix.platform == 'android' && 'macos-26' || 'ubuntu-latest' }}
-    # The whole ported suite takes about an hour per platform.
-    timeout-minutes: 120
+    # Argent Cloud lets the project hold 4 devices at once, and a job uses 2
+    # (maxDevices and devicesPerPlatform in .argent/e2e.config.json). So across
+    # the repository one job per platform runs at a time, and the others wait.
+    # GitHub keeps one waiting job per group: a newer one cancels an older
+    # waiting one (re-run that one later).
+    concurrency:
+      group: argent-cloud-devices-${{ matrix.platform }}
+      cancel-in-progress: false
+    # The whole suite takes about half an hour per platform on 2 devices.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

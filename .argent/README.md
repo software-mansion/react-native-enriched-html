@@ -20,7 +20,7 @@ yarn e2e hold [--platform ios|android]
 | Argument / option    | Effect                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `test ...`           | Test files or directories under `.argent/e2e/`, relative to where you run `yarn`. Default: every test.                                      |
-| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (one device each).                                                            |
+| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (two devices each).                                                           |
 | `--update-baselines` | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
 | `--rebuild`          | Full native build, even if a cached one fits.                                                                                               |
 | `--pr <number>`      | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`).           |
@@ -87,7 +87,10 @@ Every PR gets a **Mobile E2E (Argent Cloud)** status, and `main` requires it to 
    someone decides the PR is ready. Open the run from the PR's checks, click
    **Review deployments**, tick `argent-cloud` and approve. One approval starts both
    platforms; the author may approve their own PR.
-3. When the tests finish, the status turns green or red and links to the run.
+3. Across the repository, one test job per platform runs at a time (they share the 4 Argent
+   Cloud devices); while another run's job for the same platform runs, a job waits. GitHub keeps one waiting
+   job per platform, so a newer one cancels an older waiting one: re-run that one later.
+4. When the tests finish, the status turns green or red and links to the run.
 
 A new push cancels the waiting run and starts a new one, which needs a new approval: an
 approval covers exactly the commit it was given for. You do not have to approve every
@@ -158,8 +161,22 @@ fails and says what it found. That is on purpose: snapshot baselines belong to t
 devices. To move to a new device, update the pin and re-record the baselines with
 `yarn e2e --update-baselines`.
 
-A run holds at most one iOS machine and one Android emulator, and releases them when it
-ends, also on Ctrl-C. Argent Cloud releases a forgotten lease after 15 idle minutes.
+A run uses two devices per platform (`devicesPerPlatform`; there is no option for more, so
+nobody fills Argent Cloud's queue by accident), and never more than it has tests (one test:
+one device): two Android emulators, each its own lease, and two iOS simulators, booted on one leased iOS
+machine. The tests are shared out as they go: each device takes the next test when it is
+free, longest first (a test file's size goes with its running time), and the
+`accessibility/` tests last, as a device that switches to the large text size stays there.
+The whole suite takes about half an hour per platform this way, instead of about an hour on
+one device. Each device has its own log in the run's folder (`device-1.log`, …), and the
+report says which device ran each test.
+
+The project may hold at most 4 Argent Cloud devices at once (`maxDevices`), across every run
+by anyone: CI's jobs take turns (one per platform at a time, so 2 + 2), but a local run or
+`yarn e2e hold` while CI runs counts too. With CI busy, run a single test or one platform.
+
+A run releases its devices when it ends, also on Ctrl-C. Argent Cloud releases a forgotten
+lease after 15 idle minutes.
 
 Every lease is a wiped device, so the runner prepares it each time: keyboard settings (no
 autocorrection, spell checking or auto-capitalization on iOS; no soft keyboard and no spell

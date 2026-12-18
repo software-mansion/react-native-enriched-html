@@ -1,8 +1,10 @@
 // Argent Cloud devices: lease, check against the pins in .argent/e2e.config.json,
 // prepare (a lease is a wiped device), install the app, release.
 //
-// One device per platform and run. Every lease is released when the run ends,
-// also on Ctrl-C; Argent Cloud's own idle timeout (15 min) is the safety net.
+// A run uses one or more devices per platform (devicesPerPlatform in the
+// config). Android leases one emulator per device; iOS leases one machine and
+// boots that many simulators on it. Every lease is released when the run ends, also on Ctrl-C; Argent
+// Cloud's own idle timeout (15 min) is the safety net.
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,12 +30,13 @@ function adbBin() {
 }
 
 class CloudDevice {
-  constructor({ argent, config, log, logFile }) {
+  constructor({ argent, config, log, logFile, lane = 1 }) {
     // Every command for this device goes to the platform's run log.
     this.argent = logFile ? argent.withLog(logFile) : argent;
     this.logFile = logFile;
     this.config = config;
     this.log = log; // (message) => void, for the run log
+    this.lane = lane; // 1, 2, …: which of the platform's devices this is
     this.leaseId = null;
   }
 
@@ -64,6 +67,22 @@ export class IosDevice extends CloudDevice {
   }
 
   async acquire(onPhase) {
+    await this.lease(onPhase);
+    await this.setup(onPhase);
+  }
+
+  /**
+   * Another simulator on the machine `host` leased: no lease of its own (so
+   * release() leaves the machine to the host), only setup() to follow.
+   */
+  shareLease(host) {
+    this.machine = host.machine;
+    this.info = host.info;
+    return this;
+  }
+
+  /** Leases a machine and checks its runtime against the pin. */
+  async lease(onPhase) {
     const pin = this.config.ios;
     onPhase('waiting for an Argent Cloud iOS machine');
     const res = await this.argent.run([
@@ -132,21 +151,22 @@ export class IosDevice extends CloudDevice {
       runtime: `${runtime.name} (${runtime.buildversion})`,
       machine: this.machine,
     };
+  }
 
+  /** Creates, boots and prepares this device's simulator on the machine. */
+  async setup(onPhase) {
+    const pin = this.config.ios;
+    const name =
+      this.lane > 1 ? `${pin.simulatorName}-${this.lane}` : pin.simulatorName;
     onPhase('creating and booting the simulator');
     const { devices } = await this.simctlJson(['list', 'devices']);
     const existing = Object.values(devices)
       .flat()
-      .find((d) => d.name === pin.simulatorName && d.isAvailable !== false);
+      .find((d) => d.name === name && d.isAvailable !== false);
     this.udid =
       existing?.udid ??
       (
-        await this.simctl([
-          'create',
-          pin.simulatorName,
-          pin.deviceType,
-          pin.runtime,
-        ])
+        await this.simctl(['create', name, pin.deviceType, pin.runtime])
       ).stdout.trim();
     await this.simctl(['bootstatus', this.udid, '-b']);
 

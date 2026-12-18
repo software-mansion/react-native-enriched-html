@@ -71,9 +71,9 @@ export const anchorOf = (platform, testId) =>
 function fmt(ms) {
   if (ms == null) return '';
   const s = ms / 1000;
-  return s < 60
-    ? `${s.toFixed(1)} s`
-    : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+  if (s < 59.95) return `${s.toFixed(1)} s`;
+  const whole = Math.round(s);
+  return `${Math.floor(whole / 60)} min ${whole % 60} s`;
 }
 
 function img(runDir, file, alt) {
@@ -124,6 +124,7 @@ function testHtml(runDir, platform, t) {
   const badges = [
     t.accessibility ? '<span class="badge">large text</span>' : '',
     t.retried ? '<span class="badge warn">2nd attempt</span>' : '',
+    t.device ? `<span class="badge">device ${t.device}</span>` : '',
   ].join('');
   let body = '';
   if (t.failure) {
@@ -153,13 +154,25 @@ function testHtml(runDir, platform, t) {
 
 function platformHtml(runDir, platform, p) {
   const n = counts(p.tests);
-  const info = p.info ? `${esc(p.info.device)} · ${esc(p.info.runtime)}` : '';
+  const info = p.info
+    ? `${esc(p.info.device)} · ${esc(p.info.runtime)}${p.devices > 1 ? ` · ${p.devices} devices` : ''}`
+    : '';
   const app = p.app
     ? ` · app: ${p.app.source === 'cache' ? 'cached native build + this JS' : 'full native build'}`
     : '';
-  const error = p.error
-    ? `<div class="failure platform-error"><pre>${esc(p.error.message)}${p.error.hint ? `\n\n${esc(p.error.hint)}` : ''}</pre></div>`
-    : '';
+  // A device that failed while others carried on is shown too.
+  const errors = p.error
+    ? [p.error]
+    : (p.laneErrors ?? []).map((e) => ({
+        ...e,
+        message: `Device ${e.device}: ${e.message}`,
+      }));
+  const error = errors
+    .map(
+      (e) =>
+        `<div class="failure platform-error"><pre>${esc(e.message)}${e.hint ? `\n\n${esc(e.hint)}` : ''}</pre></div>`
+    )
+    .join('\n');
   const failed = p.tests.filter(
     (t) => t.status === 'failed' || t.status === 'error'
   );
@@ -257,10 +270,20 @@ export function githubSummary(run) {
   for (const [p, data] of Object.entries(run.platforms)) {
     const n = counts(data.tests);
     lines.push(`### ${platformLabel(p)}`, '');
-    if (data.info) lines.push(`${data.info.device} · ${data.info.runtime}`, '');
-    if (data.error)
+    if (data.info)
       lines.push(
-        `> **${data.error.message.split('\n')[0]}**${data.error.hint ? `  \n> ${data.error.hint}` : ''}`,
+        `${data.info.device} · ${data.info.runtime}${data.devices > 1 ? ` · ${data.devices} devices` : ''}`,
+        ''
+      );
+    const errors = data.error
+      ? [data.error]
+      : (data.laneErrors ?? []).map((e) => ({
+          ...e,
+          message: `Device ${e.device}: ${e.message}`,
+        }));
+    for (const e of errors)
+      lines.push(
+        `> **${e.message.split('\n')[0]}**${e.hint ? `  \n> ${e.hint}` : ''}`,
         ''
       );
     lines.push(
