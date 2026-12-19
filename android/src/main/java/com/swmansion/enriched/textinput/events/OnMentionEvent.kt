@@ -9,7 +9,6 @@ class OnMentionEvent(
   viewId: Int,
   private val indicator: String,
   private val text: String?,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnMentionEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -31,8 +30,6 @@ class OnMentionEvent(
 
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onMention"
