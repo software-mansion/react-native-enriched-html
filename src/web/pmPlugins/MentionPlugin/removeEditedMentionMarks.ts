@@ -5,7 +5,7 @@ export type MentionMarkRange = { from: number; to: number; mark: Mark };
 
 export function removeEditedMentionMarks(
   transactions: readonly Transaction[],
-  oldState: EditorState,
+  _oldState: EditorState,
   newState: EditorState
 ): Transaction | null {
   if (!transactions.some((tr) => tr.docChanged)) return null;
@@ -14,29 +14,15 @@ export function removeEditedMentionMarks(
   if (!mentionType) return null;
 
   const merged = mergeContiguousSameMarkRanges(
-    collectMentionMarkRanges(oldState.doc, mentionType)
+    collectMentionMarkRanges(newState.doc, mentionType)
   );
 
   const tr = newState.tr;
   let changed = false;
 
   for (const { from, to, mark } of merged) {
-    const origLen = to - from;
-    let newFrom = from;
-    let newTo = to;
-
-    for (const t of transactions) {
-      newFrom = t.mapping.map(newFrom, 1);
-      newTo = t.mapping.map(newTo, -1);
-    }
-
-    const edited =
-      newTo - newFrom !== origLen ||
-      newState.doc.textBetween(newFrom, newTo) !==
-        oldState.doc.textBetween(from, to);
-
-    if (edited) {
-      tr.removeMark(newFrom, newTo, mark.type);
+    if (newState.doc.textBetween(from, to) !== mark.attrs.text) {
+      tr.removeMark(from, to, mark.type);
       changed = true;
     }
   }
