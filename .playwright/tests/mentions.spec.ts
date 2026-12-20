@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
   editorLocator,
+  getSerializedHtml,
   gotoVisualRegression,
   setEditorHtml,
 } from '../helpers/visual-regression';
@@ -293,6 +294,16 @@ test('mention renders correctly', async ({ page }) => {
     '<html><p>Hello <mention indicator="@" text="@Jane" id="1">@Jane</mention> world</p></html>'
   );
   await expect(editorLocator(page)).toHaveScreenshot('mention-visual.png');
+});
+
+test('setValue keeps a mention whose text has consecutive spaces', async ({
+  page,
+}) => {
+  const html =
+    '<html><p>Hi <mention text="@John  Doe" indicator="@" id="1">@John  Doe</mention> there</p></html>';
+  await gotoVisualRegression(page);
+  await setEditorHtml(page, html);
+  await expect.poll(() => getSerializedHtml(page)).toBe(html);
 });
 
 test('switching to a different mention starts it and ends the previous one', async ({
