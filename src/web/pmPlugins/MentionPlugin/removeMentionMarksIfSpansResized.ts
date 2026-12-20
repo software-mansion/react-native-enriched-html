@@ -3,7 +3,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 
 export type MentionMarkRange = { from: number; to: number; mark: Mark };
 
-export function removeMentionMarksIfSpansResized(
+export function removeEditedMentionMarks(
   transactions: readonly Transaction[],
   oldState: EditorState,
   newState: EditorState
@@ -30,7 +30,12 @@ export function removeMentionMarksIfSpansResized(
       newTo = t.mapping.map(newTo, -1);
     }
 
-    if (newTo - newFrom !== origLen) {
+    const edited =
+      newTo - newFrom !== origLen ||
+      newState.doc.textBetween(newFrom, newTo) !==
+        oldState.doc.textBetween(from, to);
+
+    if (edited) {
       tr.removeMark(newFrom, newTo, mark.type);
       changed = true;
     }
