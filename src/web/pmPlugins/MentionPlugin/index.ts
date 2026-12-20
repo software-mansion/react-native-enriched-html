@@ -3,7 +3,7 @@ import { Slice } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { makeMentionPluginState } from './makeMentionPluginState';
 import { mentionPluginKey } from './mentionPluginKey';
-import { removeEditedMentionMarks } from './removeMentionMarksIfSpansResized';
+import { removeEditedMentionMarks } from './removeEditedMentionMarks';
 import { stripPartialMentionMarks } from './stripPartialMentionMarks';
 import type { MentionPluginOptions, TriggerState } from './types';
 
