@@ -98,9 +98,9 @@ class ParametrizedStyles(
     removeEditedMentions(startCursorPosition, endCursorPosition)
   }
 
-  // A mention whose content has been edited is no longer a mention. detectActiveMention only
-  // finds such mentions in words that start with an indicator, so the edited range is checked
-  // here as well (e.g. a mention text without the indicator, or one with several spaces).
+  // A mention whose content has been edited is no longer a mention, so strip every such span
+  // in the edited range. Runs after detectActiveMention, which still needs the stale span to
+  // read its bounds.
   private fun removeEditedMentions(
     start: Int,
     end: Int,
@@ -335,7 +335,7 @@ class ParametrizedStyles(
     // a finalized mention span. If the span's stored text still matches what is in
     // the buffer the mention is intact — block the event (covers HTML-loaded
     // mentions and typing adjacent to a freshly-selected mention).
-    // If the span is stale (user edited inside it), remove it and record mentionStart
+    // If the span is stale (user edited inside it), record mentionStart
     // so setMentionSpan can replace text correctly when the user picks a new mention.
     val rangeSpans = spannable.getSpans(finalStart, finalEnd, EnrichedInputMentionSpan::class.java)
     for (span in rangeSpans) {
@@ -348,7 +348,6 @@ class ParametrizedStyles(
         mentionHandler.endMention()
         return
       }
-      spannable.removeSpan(span)
       mentionStart = spanStart
       mentionEnd = spanEnd
     }
