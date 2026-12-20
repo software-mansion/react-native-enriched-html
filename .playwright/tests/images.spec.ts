@@ -1,5 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
+import {
+  expectImagesLoaded,
+  routeWideImage,
+  WIDE_IMAGE_SRC,
+  wideImageTag,
+} from '../helpers/images';
 import { toolbarButton } from '../helpers/toolbar';
 import {
   editorLocator,
@@ -144,6 +150,90 @@ test.describe('images', () => {
     }
   });
 
+  test.describe('visual: image wider than the line is clamped', () => {
+    test.beforeEach(async ({ page }) => {
+      await routeWideImage(page);
+    });
+
+    const loadedCases = [
+      {
+        name: 'in a paragraph',
+        snapshot: 'images-clamped-paragraph.png',
+        html: `<html><p>Before ${wideImageTag} after</p></html>`,
+      },
+      {
+        name: 'next to the indent of blockquote and every list type',
+        snapshot: 'images-clamped-indented.png',
+        html: [
+          '<html>',
+          `<blockquote><p>${wideImageTag}</p></blockquote>`,
+          `<ul><li><p>${wideImageTag}</p></li></ul>`,
+          `<ol><li><p>${wideImageTag}</p></li></ol>`,
+          `<ul data-type="checkbox"><li>${wideImageTag}</li></ul>`,
+          '</html>',
+        ].join(''),
+      },
+    ] as const;
+
+    for (const row of loadedCases) {
+      test(row.name, async ({ page }) => {
+        await setEditorHtml(page, row.html);
+        await expectImagesLoaded(page.locator('.eti-inline-image-img'));
+
+        await expect(editorLocator(page)).toHaveScreenshot(row.snapshot);
+      });
+    }
+
+    test('placeholder', async ({ page }) => {
+      await setEditorHtml(
+        page,
+        '<html><p>Before <img src="/pw-e2e-broken.png" width="600" height="150" /> after</p></html>'
+      );
+
+      await expect(page.locator('[data-eti-image-placeholder]')).toBeVisible({
+        timeout: VISIBILITY_TIMEOUT_MS,
+      });
+
+      await expect(editorLocator(page)).toHaveScreenshot(
+        'images-clamped-placeholder.png'
+      );
+    });
+  });
+
+  test.describe('zero height stays collapsed', () => {
+    async function renderedHeight(page: Page, selector: string) {
+      return page
+        .locator(selector)
+        .evaluate((el) => el.getBoundingClientRect().height);
+    }
+
+    test('loaded image', async ({ page }) => {
+      await routeWideImage(page);
+      await setEditorHtml(
+        page,
+        `<html><p><img src="${WIDE_IMAGE_SRC}" width="120" height="0" /></p></html>`
+      );
+      await expectImagesLoaded(page.locator('.eti-inline-image-img'));
+
+      expect(await renderedHeight(page, '.eti-inline-image-img')).toBe(0);
+    });
+
+    test('placeholder', async ({ page }) => {
+      await setEditorHtml(
+        page,
+        '<html><p><img src="/pw-e2e-broken.png" width="120" height="0" /></p></html>'
+      );
+      await expect(page.locator('[data-eti-image-placeholder]')).toHaveCount(
+        1,
+        { timeout: VISIBILITY_TIMEOUT_MS }
+      );
+
+      expect(await renderedHeight(page, '[data-eti-image-placeholder]')).toBe(
+        0
+      );
+    });
+  });
+
   test('strip marks on image: bold italic strike underline code leave img unwrapped', async ({
     page,
   }) => {
@@ -184,5 +274,118 @@ test.describe('images', () => {
     }
 
     await expect.poll(async () => getSerializedHtml(page)).toBe(expectedHtml);
+  });
+
+  test.describe('image without width/height', () => {
+    const naturalWidth = 160;
+    const naturalHeight = 120;
+    const src = '/pw-e2e-natural.svg';
+    const html = `<html><p>text<img src="${src}" /></p></html>`;
+
+    // Holds the response back so a test can act before the image has loaded.
+    async function routeDelayedImage(page: Page) {
+      let release = () => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(`**${src}`, async (route) => {
+        await released;
+        await route.fulfill({
+          status: 200,
+          contentType: 'image/svg+xml',
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="${naturalWidth}" height="${naturalHeight}"/>`,
+        });
+      });
+      return release;
+    }
+
+    test('adopts the natural size once loaded', async ({ page }) => {
+      const release = await routeDelayedImage(page);
+      await setEditorHtml(page, html);
+
+      const img = page.locator('.eti-inline-image-img');
+      await expect(img).toHaveAttribute('width', '80');
+      release();
+
+      await expect(img).toHaveAttribute('width', String(naturalWidth));
+      await expect(img).toHaveAttribute('height', String(naturalHeight));
+      await expect
+        .poll(async () => getSerializedHtml(page))
+        .toContain(`width="${naturalWidth}" height="${naturalHeight}"`);
+    });
+
+    test('sizes an image pasted with text and undoes the paste in one step', async ({
+      page,
+    }) => {
+      const release = await routeDelayedImage(page);
+      const initialHtml = '<html><p>Existing text</p></html>';
+      const pastedText = 'Pasted text';
+
+      try {
+        await setEditorHtml(page, initialHtml);
+        await expect.poll(() => getSerializedHtml(page)).toBe(initialHtml);
+        const editor = await focusEnrichedEditable(page);
+        await page.keyboard.press('Control+End');
+        await page.evaluate(
+          async ({ imagePath, text }) => {
+            const imageUrl = new URL(imagePath, window.location.href).href;
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/plain': new Blob([text], { type: 'text/plain' }),
+                'text/html': new Blob(
+                  [`<p>${text} <img src="${imageUrl}"></p>`],
+                  { type: 'text/html' }
+                ),
+              }),
+            ]);
+          },
+          { imagePath: src, text: pastedText }
+        );
+
+        // Keep the initial content and the paste in separate history groups.
+        await page.waitForTimeout(600);
+        await page.keyboard.press('ControlOrMeta+v');
+
+        const img = page.locator('.eti-inline-image-img');
+        await expect(editor).toContainText(pastedText);
+        await expect(img).toHaveAttribute('width', '80');
+
+        // Load after the history group closes so a recorded size change would
+        // take a separate Undo.
+        await page.waitForTimeout(600);
+        release();
+        await expect
+          .poll(async () => (await img.boundingBox())?.width)
+          .toBe(naturalWidth);
+        await expect
+          .poll(() => getSerializedHtml(page))
+          .toContain(`width="${naturalWidth}" height="${naturalHeight}"`);
+
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(img).toHaveCount(0);
+        await expect.poll(() => getSerializedHtml(page)).toBe(initialHtml);
+      } finally {
+        release();
+      }
+    });
+
+    test('keeps the image selected while it loads', async ({ page }) => {
+      const release = await routeDelayedImage(page);
+      await setEditorHtml(page, html);
+
+      const img = page.locator('.eti-inline-image-img');
+      // An <img> that is still loading has no height, so click its node view.
+      await page.locator('.node-image').click();
+      await expect(page.locator('.ProseMirror-selectednode')).toHaveCount(1);
+      release();
+      await expect(img).toHaveAttribute('width', String(naturalWidth));
+
+      await page.keyboard.press('Backspace');
+
+      await expect(img).toHaveCount(0);
+      await expect
+        .poll(async () => getSerializedHtml(page))
+        .toBe('<html><p>text</p></html>');
+    });
   });
 });

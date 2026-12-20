@@ -10,9 +10,15 @@ on:
     types:
       - checks_requested
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       android: ${{ steps.filter.outputs.android }}
       ios: ${{ steps.filter.outputs.ios }}
@@ -85,6 +91,11 @@ jobs:
         run: |
           yarn generate:colors
           git diff --exit-code -- ios/extensions/CSSNamedColors.generated.h android/src/main/java/com/swmansion/enriched/common/parser/CSSNamedColors.kt
+
+      - name: Check generated default link regex is up to date
+        run: |
+          yarn generate:link-regex
+          git diff --exit-code -- ios/config/DefaultLinkRegex.generated.h android/src/main/java/com/swmansion/enriched/common/DefaultLinkRegex.kt
 
   test:
     runs-on: ubuntu-latest
@@ -194,6 +205,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Setup
         uses: ./.github/actions/setup

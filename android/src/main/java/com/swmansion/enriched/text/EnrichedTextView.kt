@@ -27,8 +27,10 @@ import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
 import com.swmansion.enriched.common.MentionBackgroundDrawer
+import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.text.spans.EnrichedTextImageSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 import com.swmansion.enriched.text.spans.interfaces.EnrichedTextSpan
@@ -61,7 +63,9 @@ class EnrichedTextView : AppCompatTextView {
 
   private var cachedSpannableFactory: EnrichedTextSpanFactory? = null
   private val spannableFactory: EnrichedTextSpanFactory
-    get() = cachedSpannableFactory ?: EnrichedTextSpanFactory(context.assets, allowFontScaling).also { cachedSpannableFactory = it }
+    get() =
+      cachedSpannableFactory
+        ?: EnrichedTextSpanFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   // We keep the parsedText around so that when an async image finishes loading we can re-call
   // setText with the same instance and force the TextView to rebuild its layout.
@@ -92,6 +96,22 @@ class EnrichedTextView : AppCompatTextView {
 
     setPadding(0, 0, 0, 0)
     setFontSize(EnrichedConstants.TEXT_DEFAULT_FONT_SIZE)
+  }
+
+  override fun onMeasure(
+    widthMeasureSpec: Int,
+    heightMeasureSpec: Int,
+  ) {
+    val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+    val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+
+    if (widthMode != MeasureSpec.UNSPECIFIED) {
+      // we need to update the image bounds, potentially clamping
+      // the width to the available one
+      text.setImagesContainerWidth(widthSize - totalPaddingLeft - totalPaddingRight)
+    }
+
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -211,6 +231,9 @@ class EnrichedTextView : AppCompatTextView {
     val parsed = parseText(text, style)
     if (parsed != null) {
       parsedText = parsed
+      // New images have to be clamped before setText lays them out,
+      // onMeasure isn't called if the view's frame doesn't change
+      parsed.setImagesContainerWidth(width - totalPaddingLeft - totalPaddingRight)
       setText(parsed, BufferType.NORMAL)
       observeAsyncImages()
     } else {
@@ -224,9 +247,7 @@ class EnrichedTextView : AppCompatTextView {
     text: String,
     style: EnrichedTextStyle,
   ): CharSequence? {
-    val isInternalHtml = text.startsWith("<html>") && text.endsWith("</html>")
-
-    if (isInternalHtml) {
+    if (isInternalHtml(text)) {
       try {
         val parsed = EnrichedParser.fromHtml(text, style, spannableFactory)
         return parsed.trimEnd('\n')
@@ -321,12 +342,21 @@ class EnrichedTextView : AppCompatTextView {
   }
 
   fun setColor(colorInt: Int?) {
-    if (colorInt == null) {
-      setTextColor(Color.BLACK)
-      return
-    }
+    val resolvedColor = colorInt ?: Color.BLACK
 
-    setTextColor(colorInt)
+    setTextColor(resolvedColor)
+    // Invalidate the spannable factory so that it is recreated with the new text color
+    cachedSpannableFactory = null
+    refreshImagePlaceholderTints(resolvedColor)
+  }
+
+  private fun refreshImagePlaceholderTints(color: Int) {
+    val spanned = text as? Spanned ?: return
+    val spans = spanned.getSpans(0, spanned.length, EnrichedTextImageSpan::class.java)
+
+    for (span in spans) {
+      span.refreshPlaceholderTint(color)
+    }
   }
 
   fun setFontSize(size: Float) {

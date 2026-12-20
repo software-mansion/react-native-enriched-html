@@ -434,10 +434,18 @@ export interface OnSubmitEditing {
   text: string;
 }
 
+export interface OnScrollEvent {
+  contentOffset: {
+    x: number;
+    y: number;
+  };
+}
+
 // Component types
 
 export type FocusEvent = NativeSyntheticEvent<TargetedEvent>;
 export type BlurEvent = NativeSyntheticEvent<TargetedEvent>;
+export type ScrollEvent = NativeSyntheticEvent<OnScrollEvent>;
 
 /**
  * Imperative handle exposed via `ref` on `<EnrichedTextInput />`.
@@ -714,9 +722,10 @@ export interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
   scrollEnabled?: boolean;
 
   /**
-   * Regular expression used to auto-detect links as the user types. Set to
-   * `null` to disable automatic link detection. Defaults to a built-in URL
-   * pattern.
+   * Regular expression used to auto-detect links as the user types. A word
+   * becomes a link only when the whole word matches. Set to `null` to disable
+   * automatic link detection. Defaults to a built-in, case-insensitive URL
+   * pattern, the same on every platform.
    */
   linkRegex?: RegExp | null;
 
@@ -806,6 +815,9 @@ export interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
    * to avoid retaining blob memory. Native uses non-blob URIs; revoke does not apply.
    */
   onPasteImages?: (e: NativeSyntheticEvent<OnPasteImagesEvent>) => void;
+
+  /** Called when the inputs content is scrolled by the user or programmatically. */
+  onScroll?: (e: ScrollEvent) => void;
 
   /**
    * Additional items to inject into the native text-selection context menu

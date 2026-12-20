@@ -8,6 +8,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.text.Layout
 import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.MetricAffectingSpan
 import android.widget.TextView
 import com.swmansion.enriched.common.spans.EnrichedMentionSpan
 
@@ -77,6 +79,7 @@ object MentionBackgroundDrawer {
       drawSpanBackground(
         canvas,
         layout,
+        text,
         start,
         end,
         mentionStyle.borderRadius,
@@ -89,6 +92,7 @@ object MentionBackgroundDrawer {
   private fun drawSpanBackground(
     canvas: Canvas,
     layout: Layout,
+    text: Spanned,
     start: Int,
     end: Int,
     radius: Float,
@@ -97,6 +101,7 @@ object MentionBackgroundDrawer {
   ) {
     val firstLine = layout.getLineForOffset(start)
     val lastLine = layout.getLineForOffset(end - 1)
+    val textMetrics = textMetrics(layout, text, start, end)
 
     for (line in maxOf(firstLine, firstVisibleLine)..minOf(lastLine, lastVisibleLine)) {
       val isFirst = line == firstLine
@@ -111,12 +116,12 @@ object MentionBackgroundDrawer {
           layout.getLineRight(line)
         }
 
-      rect.set(
-        segmentStart,
-        layout.getLineTop(line).toFloat(),
-        segmentEnd,
-        layout.getLineBottom(line).toFloat(),
-      )
+      // Limit the background to the mention's font height, as tall content stretches the whole line.
+      val baseline = layout.getLineBaseline(line)
+      val top = maxOf(baseline + textMetrics.ascent, layout.getLineTop(line).toFloat())
+      val bottom = minOf(baseline + textMetrics.descent, layout.getLineBottom(line).toFloat())
+
+      rect.set(segmentStart, top, segmentEnd, bottom)
 
       // Only round the outer ends of a wrapped mention.
       val leftRadius = if (isFirst) radius else 0f
@@ -138,5 +143,28 @@ object MentionBackgroundDrawer {
       path.addRoundRect(rect, radii, Path.Direction.CW)
       canvas.drawPath(path, paint)
     }
+  }
+
+  private fun textMetrics(
+    layout: Layout,
+    text: Spanned,
+    start: Int,
+    end: Int,
+  ): Paint.FontMetrics {
+    // Parts of a mention can use different fonts (e.g. a custom font size on part of it).
+    // We measure each run separately and keep the lowest ascent and the highest descent.
+    // This way the drawn mention background properly covers different fonts within it.
+    val metrics = Paint.FontMetrics()
+    val textPaint = TextPaint()
+    var runStart = start
+    while (runStart < end) {
+      val runEnd = text.nextSpanTransition(runStart, end, MetricAffectingSpan::class.java)
+      textPaint.set(layout.paint)
+      text.getSpans(runStart, runEnd, MetricAffectingSpan::class.java).forEach { it.updateMeasureState(textPaint) }
+      metrics.ascent = minOf(metrics.ascent, textPaint.ascent())
+      metrics.descent = maxOf(metrics.descent, textPaint.descent())
+      runStart = runEnd
+    }
+    return metrics
   }
 }

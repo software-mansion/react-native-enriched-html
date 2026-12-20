@@ -11,24 +11,49 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.Spannable
+import android.text.Spanned
 import android.text.style.ImageSpan
 import android.util.Log
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withSave
 import com.swmansion.enriched.common.AsyncDrawable
 import com.swmansion.enriched.common.ForceRedrawSpan
+import com.swmansion.enriched.common.paragraphLeadingMargin
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
+import com.swmansion.enriched.common.warnOnUnsupportedImage
 import java.io.File
+import java.io.IOException
 
 open class EnrichedImageSpan :
   ImageSpan,
   EnrichedInlineSpan {
+  var containerWidth: Int? = null
   private var width: Int = 0
   private var height: Int = 0
 
-  constructor(drawable: Drawable, source: String, width: Int, height: Int) : super(drawable, source, ALIGN_BASELINE) {
+  private var isStaticPlaceholder: Boolean = false
+
+  constructor(
+    drawable: Drawable,
+    source: String,
+    width: Int,
+    height: Int,
+    isStaticPlaceholder: Boolean = false,
+  ) : super(drawable, source, ALIGN_BASELINE) {
     this.width = width
     this.height = height
+    this.isStaticPlaceholder = isStaticPlaceholder
+  }
+
+  fun refreshPlaceholderTint(color: Int) {
+    val d = drawable
+
+    if (d is AsyncDrawable) {
+      d.applyPlaceholderTint(color)
+    } else if (isStaticPlaceholder) {
+      DrawableCompat.setTint(d, color)
+    }
   }
 
   override fun draw(
@@ -42,7 +67,7 @@ open class EnrichedImageSpan :
     bottom: Int,
     paint: Paint,
   ) {
-    val drawable = drawable
+    val drawable = getDrawable(text, start, end)
     canvas.withSave {
       val transY = bottom - drawable.bounds.bottom - paint.fontMetricsInt.descent
       translate(x, transY.toFloat())
@@ -50,11 +75,29 @@ open class EnrichedImageSpan :
     }
   }
 
-  override fun getDrawable(): Drawable {
+  override fun getDrawable(): Drawable = getDrawable(null, 0, 0)
+
+  private fun getDrawable(
+    text: CharSequence?,
+    start: Int,
+    end: Int,
+  ): Drawable {
     val drawable = super.getDrawable()
     val scale = Resources.getSystem().displayMetrics.density
+    val leadingMargin = (text as? Spanned)?.paragraphLeadingMargin(start) ?: 0
+    val maxWidth = containerWidth?.let { it - leadingMargin }
 
-    drawable.setBounds(0, 0, (width * scale).toInt(), (height * scale).toInt())
+    var targetWidth = (width * scale).toInt()
+    var targetHeight = (height * scale).toInt()
+
+    // clamp down the width to the maximum available container space
+    if (maxWidth != null && targetWidth > maxWidth && maxWidth > 0) {
+      val aspectRatio = targetHeight.toFloat() / targetWidth.toFloat()
+      targetWidth = maxWidth
+      targetHeight = if (targetHeight > 0) maxOf(1, (targetWidth * aspectRatio).toInt()) else 0
+    }
+
+    drawable.setBounds(0, 0, targetWidth, targetHeight)
     return drawable
   }
 
@@ -65,7 +108,7 @@ open class EnrichedImageSpan :
     end: Int,
     fm: Paint.FontMetricsInt?,
   ): Int {
-    val d = drawable
+    val d = getDrawable(text, start, end)
     val rect = d.bounds
 
     if (fm != null) {
@@ -134,20 +177,29 @@ open class EnrichedImageSpan :
       src: String,
       width: Int,
       height: Int,
+      placeholderTintColor: Int,
     ): Drawable? {
       var cleanPath = src
+      val density = Resources.getSystem().displayMetrics.density
+      val targetWidthPx = (width * density).toInt()
+      val targetHeightPx = (height * density).toInt()
 
       if (cleanPath.startsWith("http://") || cleanPath.startsWith("https://")) {
-        return AsyncDrawable(cleanPath)
+        return AsyncDrawable(cleanPath, targetWidthPx, targetHeightPx, placeholderTintColor)
       }
 
       if (cleanPath.startsWith("file://")) {
         cleanPath = cleanPath.substring(7)
       }
 
+      val file = File(cleanPath)
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
         return try {
-          val bitmap = BitmapFactory.decodeFile(cleanPath) ?: return null
+          val bitmap = BitmapFactory.decodeFile(cleanPath)
+          if (bitmap == null) {
+            warnOnUnsupportedImage(file)
+            return null
+          }
           val drawable = bitmap.toDrawable(Resources.getSystem())
           drawable.setBounds(0, 0, bitmap.width, bitmap.height)
           return drawable
@@ -158,12 +210,7 @@ open class EnrichedImageSpan :
       }
 
       return try {
-        val file = File(cleanPath)
         val source = ImageDecoder.createSource(file)
-
-        val density = Resources.getSystem().displayMetrics.density
-        val targetWidthPx = (width * density).toInt()
-        val targetHeightPx = (height * density).toInt()
 
         val drawable =
           ImageDecoder.decodeDrawable(source) { decoder, info, source ->
@@ -178,6 +225,9 @@ open class EnrichedImageSpan :
         drawable
       } catch (e: Exception) {
         Log.e("EnrichedImageSpan", "Failed to load image: $cleanPath", e)
+        if (e is IOException) {
+          warnOnUnsupportedImage(file)
+        }
         null
       }
     }

@@ -70,8 +70,20 @@ wait_for_boot() {
 }
 
 disable_keyboard_features() {
-  adb -s "$SERIAL" shell pm disable-user --user 0 com.google.android.inputmethod.latin > /dev/null
+  for pkg in $(adb -s "$SERIAL" shell ime list -a -s | tr -d '\r' | cut -d/ -f1 | sort -u); do
+    adb -s "$SERIAL" shell pm disable-user --user 0 "$pkg" > /dev/null
+  done
   adb -s "$SERIAL" shell settings put secure spell_checker_enabled 0
+}
+
+SAMPLE_IMAGE="$(cd "$(dirname "$0")/../assets" && pwd)/sample_image.jpg"
+SEED_PATH="/sdcard/Pictures/sample_image_seed.jpg"
+
+reset_gallery() {
+  adb -s "$SERIAL" shell content delete --uri content://media/external/images/media > /dev/null
+  adb -s "$SERIAL" shell 'rm -rf /sdcard/DCIM/* /sdcard/Pictures/*'
+  adb -s "$SERIAL" push "$SAMPLE_IMAGE" "$SEED_PATH" > /dev/null
+  adb -s "$SERIAL" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$SEED_PATH" > /dev/null
 }
 
 find_running_serial() {
@@ -93,6 +105,7 @@ if pgrep -f "emulator.*${AVD_NAME}" > /dev/null 2>&1; then
   echo "Emulator already running: $AVD_NAME ($SERIAL)"
   wait_for_boot
   disable_keyboard_features
+  reset_gallery
   echo "DEVICE_ID=$SERIAL"
   exit 0
 fi
@@ -108,6 +121,7 @@ fi
 
 wait_for_boot
 disable_keyboard_features
+reset_gallery
 
 echo "Emulator ready: $AVD_NAME ($SERIAL)"
 echo "DEVICE_ID=$SERIAL"

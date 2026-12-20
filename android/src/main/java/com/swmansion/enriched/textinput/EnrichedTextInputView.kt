@@ -16,7 +16,6 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.util.AttributeSet
 import android.util.Log
-import android.util.Patterns
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Gravity
@@ -34,21 +33,27 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
+import com.swmansion.enriched.common.DEFAULT_LINK_REGEX
 import com.swmansion.enriched.common.EnrichedConstants
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
 import com.swmansion.enriched.common.MentionBackgroundDrawer
+import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.events.MentionHandler
 import com.swmansion.enriched.textinput.events.OnContextMenuItemPressEvent
 import com.swmansion.enriched.textinput.events.OnInputBlurEvent
 import com.swmansion.enriched.textinput.events.OnInputFocusEvent
+import com.swmansion.enriched.textinput.events.OnInputScrollEvent
 import com.swmansion.enriched.textinput.events.OnRequestHtmlResultEvent
 import com.swmansion.enriched.textinput.events.OnSubmitEditingEvent
 import com.swmansion.enriched.textinput.spans.EnrichedInputH1Span
@@ -97,6 +102,9 @@ class EnrichedTextInputView :
   val customStyles: CustomStyles? = CustomStyles(this)
   var isDuringTransaction: Boolean = false
   var isRemovingMany: Boolean = false
+
+  var isWaitingForHeightUpdate: Boolean = false
+  private var didCapScrollWhileWaiting = false
   var scrollEnabled: Boolean = true
   var allowFontScaling: Boolean = EnrichedConstants.ALLOW_FONT_SCALING_DEFAULT
     set(value) {
@@ -125,12 +133,13 @@ class EnrichedTextInputView :
       }
     }
 
-  var linkRegex: Pattern? = Patterns.WEB_URL
+  var linkRegex: Pattern? = DEFAULT_LINK_REGEX
   var spanWatcher: EnrichedSpanWatcher? = null
   var layoutManager: EnrichedTextInputViewLayoutManager = EnrichedTextInputViewLayoutManager(this)
 
   var shouldEmitHtml: Boolean = false
   var shouldEmitOnChangeText: Boolean = false
+  var shouldEmitOnScroll: Boolean = false
   var experimentalSynchronousEvents: Boolean = false
   var useHtmlNormalizer: Boolean = false
 
@@ -157,7 +166,7 @@ class EnrichedTextInputView :
   private val spannableFactory: EnrichedTextInputSpannableFactory
     get() =
       cachedSpannableFactory
-        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling).also { cachedSpannableFactory = it }
+        ?: EnrichedTextInputSpannableFactory(context.assets, allowFontScaling, currentTextColor).also { cachedSpannableFactory = it }
 
   private var contextMenuItems: List<Pair<Int, String>> = emptyList()
 
@@ -184,8 +193,45 @@ class EnrichedTextInputView :
     // Android's internal cursor tracker gets confused by ALIGN_CENTER + LeadingMarginSpan
     // and attempts to scroll the text horizontally.
     // We lock the horizontal scroll to 0 to prevent the view from shifting.
-    super.scrollTo(0, y)
+    // Height updates are async, so new text is laid out before the view grows. Cap the scroll at its
+    // post-resize value, otherwise EditText jumps to the new line and back.
+    val targetY = if (isWaitingForHeightUpdate) y.coerceAtMost(getMaxScrollAfterHeightUpdate()) else y
+    if (targetY < y) didCapScrollWhileWaiting = true
+    super.scrollTo(0, targetY)
   }
+
+  fun onHeightUpdateMounted() {
+    isWaitingForHeightUpdate = false
+    if (!didCapScrollWhileWaiting) return
+    didCapScrollWhileWaiting = false
+    // The predicted height can be wrong (e.g. when it comes from flex)
+    post { forceScrollToSelection() }
+  }
+
+  private fun getMaxScrollAfterHeightUpdate(): Int {
+    val maxTextHeight = MeasurementStore.getMaxTextHeight(id) ?: return Int.MAX_VALUE
+    val textHeight = layout?.height ?: return Int.MAX_VALUE
+    return (textHeight - maxTextHeight).toInt().coerceAtLeast(0)
+  }
+
+  override fun onMeasure(
+    widthMeasureSpec: Int,
+    heightMeasureSpec: Int,
+  ) {
+    val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+    val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+
+    if (widthMode != MeasureSpec.UNSPECIFIED) {
+      // we need to update the image bounds, potentially clamping
+      // the width to the available one
+      text.setImagesContainerWidth(widthSize - totalPaddingLeft - totalPaddingRight)
+    }
+
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+  }
+
+  // The width images are clamped down to, 0 before the first layout
+  internal fun getImagesContainerWidth(): Int = (width - totalPaddingLeft - totalPaddingRight).coerceAtLeast(0)
 
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     var inputConnection = super.onCreateInputConnection(outAttrs)
@@ -341,6 +387,34 @@ class EnrichedTextInputView :
 
   override fun canScrollHorizontally(direction: Int): Boolean = scrollEnabled
 
+  override fun onScrollChanged(
+    horiz: Int,
+    vert: Int,
+    oldHoriz: Int,
+    oldVert: Int,
+  ) {
+    super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+    if (!shouldEmitOnScroll) return
+    if (horiz == oldHoriz && vert == oldVert) return
+
+    val reactContext = context as? ReactContext ?: return
+    val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
+    val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
+
+    val dipHorizontal = PixelUtil.toDIPFromPixel(horiz.toFloat())
+    val dipVertical = PixelUtil.toDIPFromPixel(vert.toFloat())
+
+    dispatcher?.dispatchEvent(
+      OnInputScrollEvent(
+        surfaceId,
+        id,
+        dipHorizontal,
+        dipVertical,
+        experimentalSynchronousEvents,
+      ),
+    )
+  }
+
   override fun onSelectionChanged(
     selStart: Int,
     selEnd: Int,
@@ -423,7 +497,10 @@ class EnrichedTextInputView :
       when {
         item.htmlText != null -> {
           val parsed = parseText(item.htmlText)
-          (parsed as? Spannable) ?: return
+          // Not parsed (e.g. external HTML with the normalizer off): fall back to the plain text item
+          (parsed as? Spannable)
+            ?: item.text?.let { SpannableString(it.toString()) }
+            ?: return
         }
 
         item.text != null -> {
@@ -468,9 +545,7 @@ class EnrichedTextInputView :
   }
 
   private fun parseText(text: CharSequence): CharSequence {
-    val isInternalHtml = text.startsWith("<html>") && text.endsWith("</html>")
-
-    if (isInternalHtml) {
+    if (isInternalHtml(text)) {
       try {
         val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, linkRegex)
         return parsed.trimEnd('\n')
@@ -491,8 +566,17 @@ class EnrichedTextInputView :
 
     runAsATransaction {
       val newText = if (shouldParseHtml) parseText(value) else value
+      // New images have to be clamped before setText lays them out
+      newText.setImagesContainerWidth(getImagesContainerWidth())
       setText(newText)
       applyLineSpacing()
+
+      // The text watcher skips link detection during a transaction, so detect
+      // automatic links in the new value here.
+      val spannable = text as? Spannable
+      if (shouldParseHtml && spannable != null) {
+        parametrizedStyles?.detectLinksInRange(spannable, 0, spannable.length)
+      }
 
       observeAsyncImages()
 
@@ -588,12 +672,21 @@ class EnrichedTextInputView :
   }
 
   fun setColor(colorInt: Int?) {
-    if (colorInt == null) {
-      setTextColor(Color.BLACK)
-      return
-    }
+    val resolvedColor = colorInt ?: Color.BLACK
 
-    setTextColor(colorInt)
+    setTextColor(resolvedColor)
+    // Invalidate the spannable factory so that it is recreated with the new text color
+    cachedSpannableFactory = null
+    refreshImagePlaceholderTints(resolvedColor)
+  }
+
+  private fun refreshImagePlaceholderTints(color: Int) {
+    val liveText = text ?: return
+    val spans = liveText.getSpans(0, liveText.length, EnrichedInputImageSpan::class.java)
+
+    for (span in spans) {
+      span.refreshPlaceholderTint(color)
+    }
   }
 
   fun setFontSize(size: Float) {
@@ -689,13 +782,8 @@ class EnrichedTextInputView :
 
   fun setLinkRegex(config: ReadableMap?) {
     val patternStr = config?.getString("pattern")
-    if (patternStr == null) {
-      linkRegex = Patterns.WEB_URL
-      return
-    }
-
-    if (config.getBoolean("isDefault")) {
-      linkRegex = Patterns.WEB_URL
+    if (config == null || patternStr == null || config.getBoolean("isDefault")) {
+      linkRegex = DEFAULT_LINK_REGEX
       return
     }
 
@@ -708,12 +796,13 @@ class EnrichedTextInputView :
     if (config.getBoolean("caseInsensitive")) flags = flags or Pattern.CASE_INSENSITIVE
     if (config.getBoolean("dotAll")) flags = flags or Pattern.DOTALL
 
-    try {
-      linkRegex = Pattern.compile("(?s).*?($patternStr).*", flags)
-    } catch (_: PatternSyntaxException) {
-      Log.w(TAG, "Invalid link regex pattern: $patternStr")
-      linkRegex = Patterns.WEB_URL
-    }
+    linkRegex =
+      try {
+        Pattern.compile(patternStr, flags)
+      } catch (_: PatternSyntaxException) {
+        EnrichedLog.warn(TAG, "Couldn't parse the user-defined link regex, falling back to a default regex.")
+        DEFAULT_LINK_REGEX
+      }
   }
 
   fun setContextMenuItems(items: ReadableArray?) {
@@ -875,7 +964,7 @@ class EnrichedTextInputView :
       EnrichedSpans.ORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.ORDERED_LIST)
       EnrichedSpans.UNORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.UNORDERED_LIST)
       EnrichedSpans.CHECKBOX_LIST -> listStyles?.toggleStyle(EnrichedSpans.CHECKBOX_LIST)
-      else -> Log.w(TAG, "Unknown style: $name")
+      else -> EnrichedLog.warn(TAG, "Unknown style: $name")
     }
 
     layoutManager.invalidateLayout()
@@ -1095,6 +1184,9 @@ class EnrichedTextInputView :
       isDuringTransaction = false
     }
   }
+
+  fun usesLocalePreferredLineHeight(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && isLocalePreferredLineHeightForMinimumUsed
 
   private fun forceScrollToSelection() {
     val textLayout = layout ?: return

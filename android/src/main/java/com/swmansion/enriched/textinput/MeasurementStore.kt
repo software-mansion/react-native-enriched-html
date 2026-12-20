@@ -1,6 +1,8 @@
 package com.swmansion.enriched.textinput
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.text.LineBreaker
 import android.os.Build
@@ -8,7 +10,6 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.util.Log
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
@@ -16,9 +17,12 @@ import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.facebook.yoga.YogaMeasureMode
 import com.facebook.yoga.YogaMeasureOutput
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.allowFontScalingFromProps
+import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.spans.EnrichedLineHeightSpan
 import com.swmansion.enriched.textinput.styles.HtmlStyle
 import java.util.concurrent.ConcurrentHashMap
@@ -28,6 +32,7 @@ object MeasurementStore {
   data class PaintParams(
     val typeface: Typeface,
     val fontSize: Float,
+    val useLocalePreferredLineHeight: Boolean,
   )
 
   data class MeasurementParams(
@@ -36,6 +41,8 @@ object MeasurementStore {
     val cachedSize: Long,
     val spannable: CharSequence?,
     val paintParams: PaintParams,
+    // In px, as given by Yoga's measure
+    val maxTextHeight: Float? = null,
   )
 
   private val data = ConcurrentHashMap<Int, MeasurementParams>()
@@ -44,21 +51,25 @@ object MeasurementStore {
     id: Int,
     spannable: Spannable?,
     paint: TextPaint,
+    useLocalePreferredLineHeight: Boolean,
   ): Boolean {
     val cachedWidth = data[id]?.cachedWidth ?: 0f
     val cachedSize = data[id]?.cachedSize ?: 0L
     val initialized = data[id]?.initialized ?: true
+    val maxTextHeight = data[id]?.maxTextHeight
 
-    val size = measure(cachedWidth, spannable, paint)
-    val paintParams = PaintParams(paint.typeface, paint.textSize)
+    val size = measure(cachedWidth, spannable, paint, useLocalePreferredLineHeight)
+    val paintParams = PaintParams(paint.typeface, paint.textSize, useLocalePreferredLineHeight)
 
-    data[id] = MeasurementParams(initialized, cachedWidth, size, spannable, paintParams)
+    data[id] = MeasurementParams(initialized, cachedWidth, size, spannable, paintParams, maxTextHeight)
     return cachedSize != size
   }
 
   fun release(id: Int) {
     data.remove(id)
   }
+
+  fun getMaxTextHeight(id: Int): Float? = data[id]?.maxTextHeight
 
   private fun measure(
     maxWidth: Float,
@@ -71,16 +82,22 @@ object MeasurementStore {
         textSize = paintParams.fontSize
       }
 
-    return measure(maxWidth, spannable, paint)
+    return measure(maxWidth, spannable, paint, paintParams.useLocalePreferredLineHeight)
   }
 
   private fun measure(
     maxWidth: Float,
     spannable: CharSequence?,
     paint: TextPaint,
+    useLocalePreferredLineHeight: Boolean,
   ): Long {
     val text = spannable ?: ""
     val textLength = text.length
+
+    // we need to update the image bounds, potentially clamping
+    // the width to the available one
+    text.setImagesContainerWidth(maxWidth.toInt())
+
     val builder =
       StaticLayout.Builder
         .obtain(text, 0, textLength, paint, maxWidth.toInt())
@@ -93,6 +110,13 @@ object MeasurementStore {
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       builder.setUseLineSpacingFromFallbacks(true)
+    }
+
+    // EditText (targetSdk 35+) keeps empty lines as tall as lines with text, otherwise they're measured shorter than drawn
+    if (useLocalePreferredLineHeight && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+      val minimumFontMetrics = Paint.FontMetrics()
+      paint.getFontMetricsForLocale(minimumFontMetrics)
+      builder.setMinimumFontMetrics(minimumFontMetrics)
     }
 
     val staticLayout = builder.build()
@@ -111,20 +135,22 @@ object MeasurementStore {
     // If there is no default value, assume text is one line, "I" is a good approximation of height
     if (defaultValue == null) return "I"
 
-    val isHtml = defaultValue.startsWith("<html>") && defaultValue.endsWith("</html>")
+    val isHtml = isInternalHtml(defaultValue)
     if (!isHtml) return defaultValue
 
     try {
       val htmlStyle = HtmlStyle(defaultView, props.getMap("htmlStyle"))
+      // Text color doesn't affect measurement
       val factory =
         EnrichedTextInputSpannableFactory(
           defaultView.context.assets,
           allowFontScalingFromProps(props),
+          Color.BLACK,
         )
       val parsed = EnrichedParser.fromHtml(defaultValue, htmlStyle, factory)
       return parsed.trimEnd('\n')
     } catch (e: Exception) {
-      Log.w("MeasurementStore", "Error parsing initial HTML text: ${e.message}")
+      EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}")
       return defaultValue
     }
   }
@@ -175,7 +201,7 @@ object MeasurementStore {
       }
 
     val typeface = applyStyles(defaultView.typeface, fontStyle, fontWeight, fontFamily, context.assets)
-    val paintParams = PaintParams(typeface, fontSize)
+    val paintParams = PaintParams(typeface, fontSize, defaultView.usesLocalePreferredLineHeight())
     val size = measure(width, text, paintParams)
 
     if (id != null) {
@@ -208,8 +234,8 @@ object MeasurementStore {
         textSize = value.paintParams.fontSize
       }
 
-    val size = measure(width, value.spannable, paint)
-    data[id] = MeasurementParams(true, width, size, value.spannable, value.paintParams)
+    val size = measure(width, value.spannable, paint, value.paintParams.useLocalePreferredLineHeight)
+    data[id] = MeasurementParams(true, width, size, value.spannable, value.paintParams, value.maxTextHeight)
     return size
   }
 
@@ -222,6 +248,18 @@ object MeasurementStore {
     props: ReadableMap?,
   ): Long {
     val size = getMeasureById(context, id, width, props)
+
+    if (id != null) {
+      val maxTextHeight =
+        when (heightMode) {
+          YogaMeasureMode.AT_MOST -> height
+          YogaMeasureMode.UNDEFINED -> Float.POSITIVE_INFINITY
+          else -> null
+        }
+      // Atomic, so a concurrent store() from the UI thread isn't overwritten with stale text measurements
+      data.computeIfPresent(id) { _, params -> params.copy(maxTextHeight = maxTextHeight) }
+    }
+
     if (heightMode !== YogaMeasureMode.AT_MOST) {
       return size
     }

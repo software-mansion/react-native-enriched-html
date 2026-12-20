@@ -13,6 +13,11 @@
 
 #include "GumboParser.hpp"
 
+// Private attribute carrying a link's type (manual or automatic) through the
+// internal HTML round-trip on prop changes. It is only written and read when
+// preserveLinkTypes is set, so it never appears in HTML we share.
+static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
+
 @implementation HtmlParser
 
 + (BOOL)isBlockTag:(NSString *)tagName {
@@ -21,29 +26,51 @@
          [tagName isEqualToString:@"codeblock"];
 }
 
+// Tags that start a new line: block tags and the text tags that are
+// paragraphs.
++ (BOOL)isLineTag:(NSString *)tagName {
+  return [self isBlockTag:tagName] || [tagName isEqualToString:@"p"] ||
+         [tagName isEqualToString:@"li"] || [tagName isEqualToString:@"h1"] ||
+         [tagName isEqualToString:@"h2"] || [tagName isEqualToString:@"h3"] ||
+         [tagName isEqualToString:@"h4"] || [tagName isEqualToString:@"h5"] ||
+         [tagName isEqualToString:@"h6"];
+}
+
 /**
- * Prepares HTML for the parser by stripping extraneous whitespace and newlines
- * from structural tags, while preserving them within text content.
+ * Prepares HTML for the parser by stripping layout whitespace (indentation and
+ * newlines that only format the HTML source), while preserving spaces within
+ * text content.
  *
  * APPROACH:
  * This function treats the HTML as having two distinct states:
  * 1. Structure Mode (Depth == 0): We are inside or between container tags (like
- * blockquote, ul, codeblock). In this mode whitespace and newlines are
- * considered layout artifacts and are REMOVED to prevent the parser from
- * creating unwanted spaces.
+ * blockquote, ul, codeblock). Whitespace here is layout.
  * 2. Content Mode (Depth > 0): We are inside a text-containing tag (like p,
- * b, li). In this mode, all whitespace is PRESERVED exactly as is, ensuring
- * that sentences and inline formatting remain readable.
+ * b, li). Spaces here are text content and are PRESERVED exactly as is,
+ * ensuring that sentences and inline formatting remain readable. A newline in
+ * text is not a line break in HTML, so it becomes a space. Our own HTML never
+ * has newlines inside text tags.
+ * The exception is whitespace-only text right before an opening line tag or
+ * right after a closing one (e.g. `<li>  <p>a</p>  </li>`). It is layout
+ * around a nested block, not text content.
  *
  * The function iterates character-by-character, using a depth counter to track
  * nesting levels of the specific tags defined in `textTags`.
+ *
+ * `stripLayout` YES REMOVES both kinds of layout whitespace: everything in
+ * Structure Mode and the whitespace around nested line tags in Content Mode.
+ * `stripLayout` NO leaves both untouched and only turns newlines in text into
+ * spaces. Used for normalizer output: the normalizer already drops layout
+ * whitespace, and text it leaves outside text tags is real content that we
+ * don't want to strip.
  *
  * IMPORTANT:
  * The `textTags` set acts as a whitelist for "Content Mode". If you add support
  * for a new HTML tag that contains visible text (e.g., h4, h5, h6),
  * you MUST add it to the `textTags` set below.
  */
-+ (NSString *)stripExtraWhiteSpacesAndNewlines:(NSString *)html {
++ (NSString *)stripExtraWhiteSpacesAndNewlines:(NSString *)html
+                                   stripLayout:(BOOL)stripLayout {
   NSSet *textTags =
       [NSSet setWithObjects:@"p", @"h1", @"h2", @"h3", @"h4", @"h5", @"h6",
                             @"li", @"b", @"a", @"s", @"mention", @"code", @"u",
@@ -57,12 +84,22 @@
   BOOL isReadingTag = NO;
   NSInteger textDepth = 0;
 
+  // With `stripLayout`, whitespace-only text inside a text tag waits here until
+  // the next tag shows whether it is text content or layout around a nested
+  // block.
+  NSMutableString *pendingWhitespace = [NSMutableString string];
+  // Whether the text since the last tag has anything besides whitespace.
+  BOOL textHasContent = NO;
+  BOOL afterLineTagEnd = NO;
+  NSUInteger tagStart = 0;
+
   for (NSUInteger i = 0; i < html.length; i++) {
     unichar c = [html characterAtIndex:i];
 
     if (c == '<') {
       isReadingTag = YES;
       [currentTagBuffer setString:@""];
+      tagStart = output.length;
       [output appendString:@"<"];
     } else if (c == '>') {
       isReadingTag = NO;
@@ -77,12 +114,25 @@
           [cleanName componentsSeparatedByCharactersInSet:
                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
       NSString *tagName = parts.firstObject;
+      BOOL isClosing = [fullTag hasPrefix:@"/"];
+      BOOL isLineTag = [self isLineTag:tagName];
+
+      // Whitespace right after a closing line tag or right before an opening
+      // one is layout. Before an inline tag or a closing tag it is content.
+      if (pendingWhitespace.length > 0) {
+        if (!afterLineTagEnd && (isClosing || !isLineTag)) {
+          [output insertString:pendingWhitespace atIndex:tagStart];
+        }
+        [pendingWhitespace setString:@""];
+      }
+      textHasContent = NO;
+      afterLineTagEnd = isClosing && isLineTag;
 
       if (![textTags containsObject:tagName]) {
         continue;
       }
 
-      if ([fullTag hasPrefix:@"/"]) {
+      if (isClosing) {
         textDepth--;
         if (textDepth < 0)
           textDepth = 0;
@@ -102,9 +152,19 @@
       }
 
       if (textDepth > 0) {
-        [output appendFormat:@"%C", c];
+        unichar textChar = c == '\n' ? ' ' : c;
+        if (!stripLayout || textHasContent) {
+          [output appendFormat:@"%C", textChar];
+        } else if ([whitespaceAndNewlineSet characterIsMember:c]) {
+          [pendingWhitespace appendFormat:@"%C", textChar];
+        } else {
+          [output appendString:pendingWhitespace];
+          [pendingWhitespace setString:@""];
+          [output appendFormat:@"%C", textChar];
+          textHasContent = YES;
+        }
       } else {
-        if (![whitespaceAndNewlineSet characterIsMember:c]) {
+        if (!stripLayout || ![whitespaceAndNewlineSet characterIsMember:c]) {
           [output appendFormat:@"%C", c];
         }
       }
@@ -144,8 +204,10 @@
  * strips unknown tags while preserving text
  */
 + (NSString *_Nullable)normalizeExternalHtml:(NSString *_Nonnull)html {
-  std::string result =
-      GumboParser::normalizeHtml(std::string([html UTF8String]));
+  const char *utf8 = [html UTF8String];
+  if (utf8 == NULL)
+    return nil;
+  std::string result = GumboParser::normalizeHtml(std::string(utf8));
   if (result.empty())
     return nil;
   return [NSString stringWithUTF8String:result.c_str()];
@@ -212,41 +274,32 @@
 
 + (NSString *_Nullable)initiallyProcessHtml:(NSString *_Nonnull)html
                           useHtmlNormalizer:(BOOL)useHtmlNormalizer {
-  NSString *htmlWithoutSpaces = [self stripExtraWhiteSpacesAndNewlines:html];
+  NSString *htmlWithoutSpaces = [self stripExtraWhiteSpacesAndNewlines:html
+                                                           stripLayout:YES];
   NSString *fixedHtml = nullptr;
 
-  if (htmlWithoutSpaces.length >= 13) {
-    NSString *firstSix =
-        [htmlWithoutSpaces substringWithRange:NSMakeRange(0, 6)];
-    NSString *lastSeven = [htmlWithoutSpaces
-        substringWithRange:NSMakeRange(htmlWithoutSpaces.length - 7, 7)];
+  // 13 is the length of "<html></html>". The length guard only applies to the
+  // wrapper check; external HTML of any length goes through the normalizer.
+  BOOL isWrapped = htmlWithoutSpaces.length >= 13 &&
+                   [htmlWithoutSpaces hasPrefix:@"<html>"] &&
+                   [htmlWithoutSpaces hasSuffix:@"</html>"];
 
-    if ([firstSix isEqualToString:@"<html>"] &&
-        [lastSeven isEqualToString:@"</html>"]) {
-      // remove html tags, might be with newlines or without them
-      fixedHtml = [htmlWithoutSpaces copy];
-      // firstly remove newlined html tags if any:
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>\n"
-                                                       withString:@""];
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"\n</html>"
-                                                       withString:@""];
-      // fallback; remove html tags without their newlines
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>"
-                                                       withString:@""];
-      fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"</html>"
-                                                       withString:@""];
-    } else if (useHtmlNormalizer) {
-      // External HTML (from Google Docs, Word, web pages, etc.)
-      // Run through the Gumbo-based normalizer to convert arbitrary HTML
-      // into our canonical tag subset.
-      NSString *normalized = [self normalizeExternalHtml:html];
-      if (normalized != nil) {
-        fixedHtml = normalized;
-      }
-    }
+  if (isWrapped) {
+    // remove html tags, might be with newlines or without them
+    fixedHtml = [htmlWithoutSpaces copy];
+    // firstly remove newlined html tags if any:
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>\n"
+                                                     withString:@""];
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"\n</html>"
+                                                     withString:@""];
+    // fallback; remove html tags without their newlines
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<html>"
+                                                     withString:@""];
+    fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"</html>"
+                                                     withString:@""];
 
-    // Additionally, try getting the content from between body tags if there are
-    // some:
+    // Additionally, try getting the content from between body tags if there
+    // are some:
 
     // Firstly make sure there are no newlines between them.
     fixedHtml = [fixedHtml stringByReplacingOccurrencesOfString:@"<body>\n"
@@ -261,6 +314,17 @@
       NSInteger newEnd = closingBodyRange.location - 1;
       fixedHtml = [htmlWithoutSpaces
           substringWithRange:NSMakeRange(newStart, newEnd - newStart + 1)];
+    }
+  } else if (useHtmlNormalizer) {
+    // External HTML (from Google Docs, Word, web pages, etc.)
+    // Run through the Gumbo-based normalizer to convert arbitrary HTML
+    // into our canonical tag subset. Gumbo already extracts the <body>.
+    NSString *normalized = [self normalizeExternalHtml:html];
+    if (normalized != nil) {
+      // Only turn newlines inside text tags into spaces; leave everything else
+      // as the normalizer wrote it.
+      fixedHtml = [self stripExtraWhiteSpacesAndNewlines:normalized
+                                             stripLayout:NO];
     }
   }
 
@@ -418,9 +482,48 @@
   return fixedHtml;
 }
 
+// A link is a whole word when whitespace, a line break or the edge of the
+// text is on both sides.
++ (BOOL)isWholeWordLinkAt:(NSRange)plainTextRange
+                   inText:(NSString *)plainText
+             storageRange:(NSRange)storageRange
+           imageLocations:(NSSet<NSNumber *> *)imageLocations {
+  if ([imageLocations containsObject:@((NSInteger)storageRange.location - 1)] ||
+      [imageLocations containsObject:@((NSInteger)NSMaxRange(storageRange))]) {
+    return NO;
+  }
+
+  NSMutableCharacterSet *boundaries =
+      [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+  // a zero-width space marks the start of an empty paragraph
+  [boundaries addCharactersInString:@"\u200B"];
+
+  if (plainTextRange.location > 0 &&
+      ![boundaries
+          characterIsMember:[plainText
+                                characterAtIndex:plainTextRange.location -
+                                                 1]]) {
+    return NO;
+  }
+  NSUInteger after = NSMaxRange(plainTextRange);
+  if (after < plainText.length &&
+      ![boundaries characterIsMember:[plainText characterAtIndex:after]]) {
+    return NO;
+  }
+  return YES;
+}
+
 + (NSArray *_Nonnull)getTextAndStylesFromHtml:(NSString *_Nonnull)fixedHtml
                                        config:
                                            (EnrichedConfig *_Nullable)config {
+  return [self getTextAndStylesFromHtml:fixedHtml
+                                 config:config
+                      preserveLinkTypes:NO];
+}
+
++ (NSArray *_Nonnull)getTextAndStylesFromHtml:(NSString *_Nonnull)fixedHtml
+                                       config:(EnrichedConfig *_Nullable)config
+                            preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSMutableString *plainText = [[NSMutableString alloc] initWithString:@""];
   NSMutableDictionary *ongoingTags = [[NSMutableDictionary alloc] init];
   NSMutableArray *initiallyProcessedTags = [[NSMutableArray alloc] init];
@@ -621,7 +724,10 @@
         NSArray *entityInfo = htmlEntitiesDict[@(i)];
         if (entityInfo != nullptr) {
           NSString *escaped = entityInfo[0];
-          NSString *unescaped = entityInfo[1];
+          // A newline written as an entity (e.g. &#10;) becomes a space.
+          NSString *unescaped =
+              [entityInfo[1] stringByReplacingOccurrencesOfString:@"\n"
+                                                       withString:@" "];
           [plainText appendString:unescaped];
           // the iterator will forward by 1 itself
           i += escaped.length - 1;
@@ -660,6 +766,16 @@
   // placeholder offsets from tag ranges when reading from plainText
   // (which does not contain those placeholders).
   NSInteger secondPassImageCount = 0;
+
+  // Locations of image placeholders in the final text, used to tell whether
+  // an image touches a link.
+  NSMutableSet<NSNumber *> *imageLocations = [[NSMutableSet alloc] init];
+  for (NSArray *arr in initiallyProcessedTags) {
+    if ([(NSString *)arr[0] isEqualToString:@"img"]) {
+      NSRange imageRange = ((NSValue *)arr[1]).rangeValue;
+      [imageLocations addObject:@((NSInteger)imageRange.location)];
+    }
+  }
 
   for (NSArray *arr in initiallyProcessedTags) {
     NSString *tagName = (NSString *)arr[0];
@@ -771,16 +887,36 @@
       LinkData *linkData = [[LinkData alloc] init];
       linkData.url = url;
       linkData.text = text;
-      linkData.isManual = ![text isEqualToString:url] ||
-                          ![LinkStyle matchesLinkRegexWithConfig:url
-                                                          config:config];
+
+      NSString *manualMarker = [NSString
+          stringWithFormat:@"%@=\"manual\"", PreservedLinkTypeAttribute];
+      NSString *autoMarker = [NSString
+          stringWithFormat:@"%@=\"auto\"", PreservedLinkTypeAttribute];
+      if (preserveLinkTypes && [params containsString:manualMarker]) {
+        linkData.isManual = YES;
+      } else if (preserveLinkTypes && [params containsString:autoMarker]) {
+        linkData.isManual = NO;
+      } else {
+        // HTML doesn't say whether a link was manual or automatic, so we
+        // guess.
+        BOOL isAutomatic = [text isEqualToString:url] &&
+                           [LinkStyle fullyMatchesLinkRegexWithConfig:url
+                                                               config:config] &&
+                           [self isWholeWordLinkAt:plainTextRange
+                                            inText:plainText
+                                      storageRange:adjustedRange
+                                    imageLocations:imageLocations];
+        linkData.isManual = !isAutomatic;
+      }
 
       stylePair.styleValue = linkData;
     } else if ([tagName isEqualToString:@"mention"]) {
       [styleArr addObject:@([MentionStyle getType])];
       // extract html expression into dict using some regex
       NSMutableDictionary *paramsDict = [[NSMutableDictionary alloc] init];
-      NSString *pattern = @"(\\w+)=(['\"])(.*?)\\2";
+      // An attribute name is anything but whitespace, quotes, "=", "<", ">"
+      // and "/".
+      NSString *pattern = @"([^\\s\"'=<>/]+)=(['\"])(.*?)\\2";
       NSRegularExpression *regex =
           [NSRegularExpression regularExpressionWithPattern:pattern
                                                     options:0
@@ -795,6 +931,8 @@
                              if (result.numberOfRanges == 4) {
                                NSString *key = [params
                                    substringWithRange:[result rangeAtIndex:1]];
+                               key = [NSString
+                                   stringByUnescapingHtmlAttribute:key];
                                NSString *rawValue = [params
                                    substringWithRange:[result rangeAtIndex:3]];
                                paramsDict[key] = [NSString
@@ -866,6 +1004,12 @@
 
 + (NSString *)parseToHtmlFromRange:(NSRange)range
                               host:(id<EnrichedViewHost>)host {
+  return [self parseToHtmlFromRange:range host:host preserveLinkTypes:NO];
+}
+
++ (NSString *)parseToHtmlFromRange:(NSRange)range
+                              host:(id<EnrichedViewHost>)host
+                 preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSInteger offset = range.location;
   NSString *text = [host.textView.textStorage.string substringWithRange:range];
 
@@ -883,6 +1027,7 @@
   BOOL inCheckboxList = NO;
   unichar lastCharacter = 0;
   CustomStyleData *lastCustomStyleData = nil;
+  LinkData *lastLinkData = nil;
 
   for (int i = 0; i < text.length; i++) {
     NSRange currentRange = NSMakeRange(offset + i, 1);
@@ -1032,6 +1177,7 @@
       // clear the previous styles
       previousActiveStyles = [[NSSet<NSNumber *> alloc] init];
       lastCustomStyleData = nil;
+      lastLinkData = nil;
 
       // next character opens new paragraph
       newLine = YES;
@@ -1193,33 +1339,51 @@
         }
       }
 
-      // Force close+reopen if CustomStyle is continuously active but its data
-      // changed, so adjacent runs with different styles produce separate <span>
-      // tags instead of being merged into one.
+      // Force close+reopen of a style that stays active but whose data
+      // changed, so adjacent runs produce separate tags instead of being merged
+      // into one.
+      BOOL (^isContinuouslyActive)(NSNumber *) = ^BOOL(NSNumber *type) {
+        return ![endedStyles member:type] &&
+               [currentActiveStyles member:type] &&
+               [previousActiveStyles member:type];
+      };
+      void (^reopenStyle)(NSNumber *) = ^(NSNumber *type) {
+        [fixedEndedStyles addObject:type];
+        [stylesToBeReAdded addObject:type];
+
+        // Inner styles (e.g. bold) must also close before the tag ends and
+        // reopen inside the new one, otherwise tags cross boundaries. Only
+        // styles open on both sides need it: ones starting here open anyway.
+        for (NSNumber *activeStyle in currentActiveStyles) {
+          if ([activeStyle isEqualToNumber:type] ||
+              [activeStyle isEqualToNumber:@([ImageStyle getType])] ||
+              !isContinuouslyActive(activeStyle)) {
+            continue;
+          }
+          if ([activeStyle integerValue] > [type integerValue]) {
+            [fixedEndedStyles addObject:activeStyle];
+            [stylesToBeReAdded addObject:activeStyle];
+          }
+        }
+      };
+
       NSNumber *customType = @([CustomStyle getType]);
-      if (![endedStyles member:customType] &&
-          [currentActiveStyles member:customType] &&
-          [previousActiveStyles member:customType]) {
+      if (isContinuouslyActive(customType)) {
         CustomStyle *customStyleObj =
             (CustomStyle *)host.stylesDict[customType];
         CustomStyleData *currentData =
             [customStyleObj getStoredCustomStyleDataAt:currentRange.location];
         if (![currentData isEqual:lastCustomStyleData]) {
-          [fixedEndedStyles addObject:customType];
-          [stylesToBeReAdded addObject:customType];
+          reopenStyle(customType);
+        }
+      }
 
-          // Inner styles (e.g. bold) must also close before the span ends and
-          // reopen inside the new span, otherwise tags cross span boundaries.
-          for (NSNumber *activeStyle in currentActiveStyles) {
-            if ([activeStyle isEqualToNumber:customType] ||
-                [activeStyle isEqualToNumber:@([ImageStyle getType])]) {
-              continue;
-            }
-            if ([activeStyle integerValue] > [customType integerValue]) {
-              [fixedEndedStyles addObject:activeStyle];
-              [stylesToBeReAdded addObject:activeStyle];
-            }
-          }
+      NSNumber *linkType = @([LinkStyle getType]);
+      if (isContinuouslyActive(linkType)) {
+        LinkData *currentLinkData = [(LinkStyle *)host.stylesDict[linkType]
+            getLinkDataAt:currentRange.location];
+        if (![currentLinkData isEqual:lastLinkData]) {
+          reopenStyle(linkType);
         }
       }
 
@@ -1255,7 +1419,8 @@
         NSString *tagContent = [self tagContentForStyle:style
                                              openingTag:YES
                                                location:currentRange.location
-                                                   host:host];
+                                                   host:host
+                                      preserveLinkTypes:preserveLinkTypes];
         if ([style isEqualToNumber:@([ImageStyle getType])]) {
           [result
               appendString:[NSString stringWithFormat:@"<%@/>", tagContent]];
@@ -1272,6 +1437,11 @@
       lastCustomStyleData =
           [(CustomStyle *)host.stylesDict[@([CustomStyle getType])]
               getStoredCustomStyleDataAt:currentRange.location];
+      // and LinkData for the same check on links
+      lastLinkData = [currentActiveStyles containsObject:@([LinkStyle getType])]
+                         ? [(LinkStyle *)host.stylesDict[@([LinkStyle getType])]
+                               getLinkDataAt:currentRange.location]
+                         : nil;
 
       // save current styles for next character's checks
       previousActiveStyles = currentActiveStyles;
@@ -1379,6 +1549,18 @@
                       openingTag:(BOOL)openingTag
                         location:(NSInteger)location
                             host:(id<EnrichedViewHost>)host {
+  return [self tagContentForStyle:style
+                       openingTag:openingTag
+                         location:location
+                             host:host
+                preserveLinkTypes:NO];
+}
+
++ (NSString *)tagContentForStyle:(NSNumber *)style
+                      openingTag:(BOOL)openingTag
+                        location:(NSInteger)location
+                            host:(id<EnrichedViewHost>)host
+               preserveLinkTypes:(BOOL)preserveLinkTypes {
   NSString *cssStyleString = [self prepareCssStyleString:location
                                             isOpeningTag:openingTag
                                                     host:host];
@@ -1420,6 +1602,13 @@
         if (data != nullptr && data.url != nullptr) {
           NSString *escapedUrl =
               [NSString stringByEscapingHtmlAttribute:data.url];
+          if (preserveLinkTypes) {
+            return
+                [NSString stringWithFormat:@"a %@=\"%@\" href=\"%@\"",
+                                           PreservedLinkTypeAttribute,
+                                           data.isManual ? @"manual" : @"auto",
+                                           escapedUrl];
+          }
           return [NSString stringWithFormat:@"a href=\"%@\"", escapedUrl];
         }
       }
