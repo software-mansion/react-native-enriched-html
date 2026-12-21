@@ -7,7 +7,6 @@ steps:
 
   - echo: Press the image (left edge of the text, where the image is)
   - await: { visible: { id: enriched-text } }
-  - await: { idle: true, stableFor: 500 }
   - script: { path: ../../fragments/scripts/gesture-at-tree.mjs, env: { TARGET: enriched-text, X: "0.05", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
 

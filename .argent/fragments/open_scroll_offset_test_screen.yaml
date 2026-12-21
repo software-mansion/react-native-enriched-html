@@ -6,4 +6,3 @@ steps:
   - scroll-to: { target: { id: toggle-scroll-offset-screen-button }, direction: down }
   - tap: { id: toggle-scroll-offset-screen-button }
   - await: { visible: { id: scroll-offset-output } }
-  - await: { idle: true }

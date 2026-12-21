@@ -4,4 +4,3 @@ steps:
   - scroll-to: { target: { id: toggle-enriched-text-screen-button }, direction: down, within: { id: full-screen } }
   - tap: { id: toggle-enriched-text-screen-button }
   - await: { visible: { id: set-enriched-text-button } }
-  - await: { idle: true }

@@ -5,4 +5,3 @@ steps:
   - await: { idle: true }
   - tap: { id: toggle-screen-button }
   - await: { visible: { id: blur-button } }
-  - await: { idle: true }

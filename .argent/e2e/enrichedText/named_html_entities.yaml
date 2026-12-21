@@ -8,7 +8,6 @@ steps:
 
   - echo: The entities are decoded (a no-break space between Hello and world)
   - await: { visible: { id: enriched-text } }
-  - await: { idle: true, stableFor: 500 }
   - when: { platform: android }
     steps:
       - await: { visible: { text: { equals: "Hello world \"q\" 'a' —" } } }

@@ -14,16 +14,12 @@ steps:
   - snapshot: { name: ellipsize_head_all, cropOn: { id: enriched-text }, maxMismatch: 0.1 }
 
   - echo: "numberOfLines unset, ellipsizeMode middle"
-  - tap: { id: number-of-lines-all-button }
-  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: unset" } }
   - tap: { id: ellipsize-middle-button }
   - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: middle" } }
   - await: { idle: true }
   - snapshot: { name: ellipsize_middle_all, cropOn: { id: enriched-text }, maxMismatch: 0.1 }
 
   - echo: "numberOfLines unset, ellipsizeMode tail"
-  - tap: { id: number-of-lines-all-button }
-  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: unset" } }
   - tap: { id: ellipsize-tail-button }
   - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: tail" } }
   - await: { idle: true }
@@ -38,16 +34,12 @@ steps:
   - snapshot: { name: ellipsize_head_1, cropOn: { id: enriched-text }, maxMismatch: 0.1 }
 
   - echo: "numberOfLines 1, ellipsizeMode middle"
-  - tap: { id: number-of-lines-1-button }
-  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 1" } }
   - tap: { id: ellipsize-middle-button }
   - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: middle" } }
   - await: { idle: true }
   - snapshot: { name: ellipsize_middle_1, cropOn: { id: enriched-text }, maxMismatch: 0.1 }
 
   - echo: "numberOfLines 1, ellipsizeMode tail"
-  - tap: { id: number-of-lines-1-button }
-  - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 1" } }
   - tap: { id: ellipsize-tail-button }
   - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: tail" } }
   - await: { idle: true }
@@ -66,8 +58,6 @@ steps:
   - echo: "numberOfLines 2, ellipsizeMode middle (iOS only: Android ignores middle with numberOfLines > 1)"
   - when: { platform: ios }
     steps:
-      - tap: { id: number-of-lines-2-button }
-      - await: { visible: { id: number-of-lines-current, text: "numberOfLines: 2" } }
       - tap: { id: ellipsize-middle-button }
       - await: { visible: { id: ellipsize-current-mode, text: "ellipsizeMode: middle" } }
       - await: { idle: true }
