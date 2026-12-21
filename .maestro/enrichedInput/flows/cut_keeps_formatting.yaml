@@ -1,6 +1,4 @@
 appId: swmansion.enriched.example
-tags:
-    - android-only
 ---
 # Cut puts the same HTML on the clipboard as Copy does,
 # so text that is cut and pasted back keeps its formatting
@@ -23,7 +21,6 @@ tags:
     point: "10%, 50%"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Cut"
 
 - tapOn:
@@ -34,7 +31,6 @@ tags:
     point: "50%, 50%"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Paste"
 
 - tapOn:
