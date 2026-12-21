@@ -325,7 +325,7 @@ jobs:
       contents: read
       actions: read # the queue step looks at other runs' e2e jobs
       statuses: write # and shows the run it waits for in the e2e status
-    # The whole suite takes about 32 min on Android and 42 min on iOS (2 devices
+    # The whole suite takes about 32 min on Android and 28-35 min on iOS (2 devices
     # each), plus up to 2 h waiting for another run's turn (the
     # queue step).
     timeout-minutes: 180
