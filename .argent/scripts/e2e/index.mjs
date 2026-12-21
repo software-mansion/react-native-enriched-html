@@ -647,6 +647,16 @@ async function cmdRun(opts) {
                   );
                 pausedMs += pause;
                 reporter.testRequeued(lane.key, test);
+                if (
+                  device.diagnoseRestart &&
+                  /not restarted|Failed to restart/.test(r.failure.message)
+                )
+                  note(
+                    lane.key,
+                    await device
+                      .diagnoseRestart()
+                      .catch((e) => `simctl terminate by hand: ${e.message}`)
+                  );
                 note(
                   lane.key,
                   `Argent Cloud error: ${test.id} goes back in the queue, and this device pauses for ${formatDuration(pause)}.`

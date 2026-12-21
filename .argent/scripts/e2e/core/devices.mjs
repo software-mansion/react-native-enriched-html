@@ -229,6 +229,24 @@ export class IosDevice extends CloudDevice {
     });
   }
 
+  /**
+   * After a failed app restart: the same terminate call by hand. The
+   * tool-server's error leaves out what the call printed.
+   */
+  async diagnoseRestart() {
+    const res = await this.argent.run([
+      'cloud',
+      'simctl',
+      'terminate',
+      this.udid,
+      this.config.ios.bundleId,
+    ]);
+    const out = `${res.stderr}\n${res.stdout}`
+      .trim()
+      .replace(/\s*\n\s*/g, ' | ');
+    return `simctl terminate by hand: exit ${res.code}${out ? `: ${out}` : ''}`;
+  }
+
   async setFontScale(size) {
     await this.simctl([
       'ui',
