@@ -1,12 +1,13 @@
 version: 3
 steps:
   - echo: Inside a code block, inline styles, links and mentions are blocked in the toolbar
+  - echo: "PR #257: fix: handle style conflicts during automatic links detection (a link-like word stays plain text)"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
   - await: { idle: true, stableFor: 500 }
 
-  - echo: Type in a code block
+  - echo: Type a link-like word in a code block
   - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-code-block }
   - await: { idle: true, stableFor: 500 }

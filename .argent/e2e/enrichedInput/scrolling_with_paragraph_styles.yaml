@@ -94,8 +94,13 @@ steps:
     args: { text: "Plain text final" }
   - await: { idle: true, stableFor: 500 }
 
+  - echo: The editor followed the caret to the bottom while typing
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: scrolling_paragraph_styles_bottom, cropOn: { id: editor-input }, maxMismatch: 0.1 }
+
   - echo: Scroll the editor to the top
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
+  - tap: { id: focus-button }
+  - await: { idle: true, stableFor: 500 }
   - swipe: { from: { id: editor-input }, direction: down }
   - await: { idle: true }
   - run: ../../fragments/blur_editor.yaml

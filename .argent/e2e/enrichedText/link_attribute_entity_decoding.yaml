@@ -2,12 +2,12 @@ vars:
   VALUE: '<html><p><a href="https://example.com/a&amp;b&quot;c">link</a></p></html>'
 steps:
   - echo: "Entities inside href=\"...\" must decode too, not just inside text content: regression test for the href attribute-escaping fix"
+  - echo: "Also covers the link press event: the message below is the whole event"
   - run: ../../fragments/open_enriched_text_screen.yaml
   - run: ../../fragments/set_enriched_text_value.yaml
 
   - echo: Press the link (left edge of the text, where the link is)
   - await: { visible: { id: enriched-text } }
-  - await: { idle: true, stableFor: 500 }
   - script: { path: ../../fragments/scripts/gesture-at-tree.mjs, env: { TARGET: enriched-text, X: "0.05", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
 

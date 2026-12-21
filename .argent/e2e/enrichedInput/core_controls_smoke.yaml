@@ -27,3 +27,7 @@ steps:
   - assert: { exists: { id: toolbar-unordered-list } }
   - assert: { exists: { id: toolbar-ordered-list } }
   - assert: { exists: { id: toolbar-checkbox-list } }
+
+  - echo: The empty editor shows its placeholder
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: initial_placeholder, cropOn: { id: editor-input }, maxMismatch: 0.1 }
