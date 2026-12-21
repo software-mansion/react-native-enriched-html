@@ -231,7 +231,7 @@ Argent Cloud has more than one Android emulator host, and they draw the edges of
 coloured text a little differently. `custom_style_colors_visual` (red text) differs by up to
 about 0.9% between hosts, so its snapshot allows `maxMismatch: 1.5`; text in a wrong colour
 still changes far more than that. Raise a snapshot's limit only for a difference like this,
-after looking at the diff image.
+after looking at the diff image (see **How strict a snapshot is** in Writing tests).
 
 ### Argent's tool-server
 
@@ -306,6 +306,13 @@ Rules for this repo:
   Maestro's `inputText`. Do not use `type:` on the editor: it taps the centre of its target
   first, which moves the caret inside the editor. `type:` is right for the modals' text
   fields (the fragments use it).
+- **Type or paste.** What a user would type into the editor is always typed, one key at a
+  time: reacting to key presses is what those tests check. HTML for the example app's Set
+  Value modal is only a way to get content into the editor (through `setValue`), and the
+  modal's field is a plain React Native `TextInput`, not ours. So on iOS the
+  `set_editor_value` and `set_enriched_text_value` fragments paste it: typing took about
+  14 s per value there, and keystrokes could go missing in a long one. Android types it,
+  which is fast there and keeps the system's "copied" popup off the screen.
 - **No on-screen keyboard tricks.** Argent cannot tell whether a keyboard is up, so a test
   never depends on it. Tap `blur-button` (top of the test screen) before a snapshot. The
   device setup turns off autocorrection, spell checking, auto-capitalization, predictive
@@ -346,6 +353,11 @@ Rules for this repo:
   and Enter presses go missing. A Release build does not change that. `stableFor: 500` keeps
   the wait from settling in a gap between keystrokes. `idle` reports the blinking caret as
   "a small part kept moving"; that warning is expected.
+- **Do not wait twice.** An `idle` costs about 2 s in CI. After opening another screen of the
+  example app, `await: { visible: ... }` for one of its controls is enough: the app swaps
+  screens without an animation. The `set_*_value`, `insert_link` and `insert_image` fragments
+  already end with an `idle`. Waiting for the typed text itself is no alternative on iOS:
+  neither the e2e selectors nor `describe` see the text in the editor there.
 - **Toolbar buttons.** On the test screen the toolbar is a grid inside the `full-screen`
   scroll view, below the editor. While the keyboard is up, and as the editor grows with
   text, its buttons can sit under the keyboard or below the screen. Argent does not scroll
@@ -362,6 +374,11 @@ Rules for this repo:
   the folder or the files: `<snapshot name>__<platform>-<width>x<height>.png`, plus
   `-crop-<hash>` when the snapshot has `cropOn` (the hash identifies the crop selector, so a
   changed `cropOn` gets a new baseline instead of being compared with the old one).
+- **How strict a snapshot is.** Give every snapshot `maxMismatch: 0.1` (percent of its pixels;
+  Argent's default is 0.5). A single wrong digit or letter is about 0.2% of a small editor,
+  so the default lets it through. iOS frames repeat exactly and most Android ones stay under
+  0.1%; the few snapshots without the option are those with more noise than that on Android
+  (up to 0.3%, at the edges of bold or coloured text).
 - **Recording a baseline.** A new snapshot step fails until it has a baseline. Record it with
   `yarn e2e --update-baselines <test file>`, then compare each image with the Maestro
   screenshot of the same name in `.maestro/<suite>/screenshots/ios/`: the text and styles
@@ -375,8 +392,9 @@ Rules for this repo:
 
 ## Ported tests
 
-All 71 Maestro flows are ported, one Argent test per flow with the same name, and
-every snapshot keeps the Maestro screenshot's name. Each baseline was compared with the
+All 71 Maestro flows are ported: 66 as an Argent test with the same name, and 5 as part of
+another test that already did the same steps (listed below the table). Every snapshot keeps
+the Maestro screenshot's name. Each baseline was compared with the
 Maestro screenshot of the same name and platform when it was recorded. A test for one platform
 only is one whose Maestro flow was tagged that way, or only checked something on that
 platform.
@@ -388,7 +406,6 @@ platform.
 | `enrichedInput/checkbox_after_images.yaml`                            | `.maestro/enrichedInput/flows/checkbox_after_images.yaml`                            | iOS only     |
 | `enrichedInput/checkbox_toggle.yaml`                                  | `.maestro/enrichedInput/flows/checkbox_toggle.yaml`                                  | both         |
 | `enrichedInput/codeblock_br_preservation.yaml`                        | `.maestro/enrichedInput/flows/codeblock_br_preservation.yaml`                        | iOS only     |
-| `enrichedInput/codeblock_no_link_detection.yaml`                      | `.maestro/enrichedInput/flows/codeblock_no_link_detection.yaml`                      | both         |
 | `enrichedInput/codeblock_style_blocking.yaml`                         | `.maestro/enrichedInput/flows/codeblock_style_blocking.yaml`                         | both         |
 | `enrichedInput/conflicting_paragraph_merge.yaml`                      | `.maestro/enrichedInput/flows/conflicting_paragraph_merge.yaml`                      | both         |
 | `enrichedInput/core_controls_smoke.yaml`                              | `.maestro/enrichedInput/flows/core_controls_smoke.yaml`                              | both         |
@@ -428,9 +445,7 @@ platform.
 | `enrichedInput/paragraph_styles_headings_visual.yaml`                 | `.maestro/enrichedInput/flows/paragraph_styles_headings_visual.yaml`                 | both         |
 | `enrichedInput/paragraph_styles_lists_visual.yaml`                    | `.maestro/enrichedInput/flows/paragraph_styles_lists_visual.yaml`                    | both         |
 | `enrichedInput/paragraph_styles_no_crash.yaml`                        | `.maestro/enrichedInput/flows/paragraph_styles_no_crash.yaml`                        | both         |
-| `enrichedInput/placeholder_visual.yaml`                               | `.maestro/enrichedInput/flows/placeholder_visual.yaml`                               | both         |
 | `enrichedInput/preserve_typing_attributes_on_selection_change.yaml`   | `.maestro/enrichedInput/flows/preserve_typing_attributes_on_selection_change.yaml`   | both         |
-| `enrichedInput/scrolling_after_typing.yaml`                           | `.maestro/enrichedInput/flows/scrolling_after_typing.yaml`                           | both         |
 | `enrichedInput/scrolling_set_value.yaml`                              | `.maestro/enrichedInput/flows/scrolling_set_value.yaml`                              | both         |
 | `enrichedInput/scrolling_with_paragraph_styles.yaml`                  | `.maestro/enrichedInput/flows/scrolling_with_paragraph_styles.yaml`                  | both         |
 | `enrichedInput/set_value_detects_links.yaml`                          | `.maestro/enrichedInput/flows/set_value_detects_links.yaml`                          | both         |
@@ -448,12 +463,20 @@ platform.
 | `enrichedText/image_press.yaml`                                       | `.maestro/enrichedText/flows/image_press.yaml`                                       | both         |
 | `enrichedText/inline_styles_display.yaml`                             | `.maestro/enrichedText/flows/inline_styles_display.yaml`                             | both         |
 | `enrichedText/link_attribute_entity_decoding.yaml`                    | `.maestro/enrichedText/flows/link_attribute_entity_decoding.yaml`                    | both         |
-| `enrichedText/link_press.yaml`                                        | `.maestro/enrichedText/flows/link_press.yaml`                                        | both         |
 | `enrichedText/mention_attribute_entity_decoding.yaml`                 | `.maestro/enrichedText/flows/mention_attribute_entity_decoding.yaml`                 | both         |
 | `enrichedText/mention_background_mixed_fonts.yaml`                    | `.maestro/enrichedText/flows/mention_background_mixed_fonts.yaml`                    | both         |
-| `enrichedText/mention_press.yaml`                                     | `.maestro/enrichedText/flows/mention_press.yaml`                                     | both         |
 | `enrichedText/named_html_entities.yaml`                               | `.maestro/enrichedText/flows/named_html_entities.yaml`                               | both         |
 | `enrichedText/paragraph_styles_display.yaml`                          | `.maestro/enrichedText/flows/paragraph_styles_display.yaml`                          | both         |
+
+Maestro flows without a test of their own:
+
+| Maestro flow                                | Covered by                                            | How                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `enrichedInput/codeblock_no_link_detection` | `enrichedInput/codeblock_style_blocking.yaml`         | It types the same kind of link-like word in a code block and checks the link button too. |
+| `enrichedInput/placeholder_visual`          | `enrichedInput/core_controls_smoke.yaml`              | It ends with the placeholder snapshot.                                                   |
+| `enrichedInput/scrolling_after_typing`      | `enrichedInput/scrolling_with_paragraph_styles.yaml`  | It checks that the editor follows the caret, then scrolls up and back down.              |
+| `enrichedText/link_press`                   | `enrichedText/link_attribute_entity_decoding.yaml`    | It presses a link and checks the whole message.                                          |
+| `enrichedText/mention_press`                | `enrichedText/mention_attribute_entity_decoding.yaml` | It presses a mention and checks its text, indicator and attributes.                      |
 
 The Maestro suite stays until the port is reviewed; it goes in a separate change.
 
