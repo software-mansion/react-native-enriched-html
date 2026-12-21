@@ -322,7 +322,9 @@ Rules for this repo:
   caret, tapping a checkbox inside the editor) has no YAML form. Use the step script:
   `script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.5" } }`.
   `X` and `Y` are fractions of the element's width and height; `GESTURE` is `tap` (default),
-  `double-tap` or `long-press` (`HOLD_MS`). Use it only where the point is what the test is
+  `double-tap` or `long-press` (`HOLD_MS`). Give a double-tap `UNTIL: Copy`: it makes the
+  gesture again if the selection menu did not open, as on a slow connection the device can
+  take the two taps for single ones. Use it only where the point is what the test is
   about; a plain `tap: { id }` hits the centre. Step scripts run on the computer that runs
   the tool-server and drive the device through the argent CLI (`fragments/scripts/lib.mjs`);
   the runner passes them its Argent home as the `ARGENT_E2E_HOME` test var.

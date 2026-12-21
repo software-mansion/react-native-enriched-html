@@ -11,7 +11,7 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Select the word and cut it
-  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5", GESTURE: double-tap } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5", GESTURE: double-tap, UNTIL: Cut } }
   - await: { visible: { text: { equals: Cut } } }
   - tap: { text: { equals: Cut } }
   - await: { idle: true, stableFor: 500 }

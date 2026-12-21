@@ -25,7 +25,7 @@ steps:
 
   - echo: Select the inline code word and copy it
   - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
-  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.3", GESTURE: double-tap } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.3", GESTURE: double-tap, UNTIL: Copy } }
   - await: { visible: { text: { equals: Copy } } }
   - tap: { text: { equals: Copy } }
   - await: { idle: true, stableFor: 500 }

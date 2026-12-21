@@ -12,10 +12,14 @@
 //   WAIT_MS  how long to wait for the element to appear (default 0)
 //   SETTLE_MS  once the element is there, wait this long and find it again,
 //            for UI that animates in (default 0)
+//   UNTIL    text the gesture must bring on screen (e.g. Copy, from the menu a
+//            double-tap opens). Without it the gesture is made again, up to 3
+//            times: argent sends the two taps of a double-tap one by one, and
+//            on a slow connection the device can take them for single taps
 //   INDEX    which element when several have the ID, in reading order: a
 //            number from 0 (default 0) or "last"
 
-import { argentTool, env, findElement } from './lib.mjs';
+import { argentTool, env, findElement, textAppears } from './lib.mjs';
 
 const target = env('TARGET');
 const fx = Number(env('X', '0.5'));
@@ -34,17 +38,32 @@ const x = el.x + el.w * fx;
 const y = el.y + el.h * fy;
 const at = { x: +x.toFixed(4), y: +y.toFixed(4) };
 
-if (gesture === 'tap') argentTool('gesture-tap', at);
-else if (gesture === 'double-tap')
-  argentTool('gesture-tap', { ...at, clickCount: 2 });
-else if (gesture === 'long-press')
-  argentTool('gesture-custom', {
-    events: [
-      { type: 'Down', ...at },
-      { type: 'Move', ...at, delayMs: Number(env('HOLD_MS', '800')) },
-      { type: 'Up', ...at, delayMs: 50 },
-    ],
-  });
-else throw new Error(`unknown GESTURE "${gesture}"`);
+function make() {
+  if (gesture === 'tap') argentTool('gesture-tap', at);
+  else if (gesture === 'double-tap')
+    argentTool('gesture-tap', { ...at, clickCount: 2 });
+  else if (gesture === 'long-press')
+    argentTool('gesture-custom', {
+      events: [
+        { type: 'Down', ...at },
+        { type: 'Move', ...at, delayMs: Number(env('HOLD_MS', '800')) },
+        { type: 'Up', ...at, delayMs: 50 },
+      ],
+    });
+  else throw new Error(`unknown GESTURE "${gesture}"`);
+}
+
+const until = env('UNTIL', '');
+const attempts = until ? 3 : 1;
+for (let attempt = 1; attempt <= attempts; attempt++) {
+  make();
+  if (!until) break;
+  if (textAppears(until, 3000)) break;
+  if (attempt === attempts)
+    throw new Error(
+      `no "${until}" on screen after ${attempts} times ${gesture} at ${at.x}, ${at.y}`
+    );
+  console.log(`no "${until}" after ${gesture} number ${attempt}; once more`);
+}
 
 console.log(`${gesture} at ${at.x}, ${at.y} (${fx}, ${fy} of ${target})`);

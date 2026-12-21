@@ -25,7 +25,7 @@ steps:
 
   - echo: Select a word on the last line, then put the caret at the end of the first line
   - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
-  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.75", GESTURE: double-tap } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.75", GESTURE: double-tap, UNTIL: Copy } }
   - await: { idle: true, stableFor: 500 }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.15" } }
   - await: { idle: true, stableFor: 500 }

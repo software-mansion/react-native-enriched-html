@@ -13,7 +13,7 @@ steps:
 
   - echo: "Copy the automatic link: pasting it breaks the automatic link"
   - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
-  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap, UNTIL: Copy } }
   - await: { visible: { text: { equals: Copy } } }
   - tap: { text: { equals: Copy } }
   - await: { idle: true, stableFor: 500 }
@@ -53,7 +53,7 @@ steps:
 
   - echo: Copy the manual link
   - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
-  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap } }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap, UNTIL: Copy } }
   - await: { visible: { text: { equals: Copy } } }
   - tap: { text: { equals: Copy } }
   - await: { idle: true, stableFor: 500 }

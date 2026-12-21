@@ -45,6 +45,22 @@ export function argentTool(tool, args = {}) {
   return JSON.parse(res.stdout);
 }
 
+/** Whether an element with this text comes on screen within timeoutMs. */
+export function textAppears(text, timeoutMs) {
+  try {
+    argentTool('await-ui-element', {
+      condition: 'visible',
+      selector: { text },
+      timeoutMs,
+    });
+    return true;
+  } catch (e) {
+    // The CLI exits with an error when the element does not appear in time.
+    if (/condition not met/.test(String(e.message))) return false;
+    throw e;
+  }
+}
+
 /**
  * An element with this test ID on screen: its frame as screen fractions
  * { x, y, w, h } and its label. `labelPrefix` also accepts an element whose
