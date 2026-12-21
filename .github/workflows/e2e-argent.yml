@@ -5,12 +5,16 @@
 # screenshots as a run on your computer. It only checks: baselines are recorded
 # locally with `yarn e2e --update-baselines` and committed.
 #
-# On a pull request the tests wait for a maintainer: the run builds what it
-# needs, then the test jobs wait in the `argent-cloud` environment until one of
-# its reviewers approves them (Review deployments, on the run's page). The
-# result is the PR's "Mobile E2E (Argent Cloud)" commit status, required for merging.
-# Every push starts a new run that needs a new approval. A PR whose changes the
-# tests do not cover (docs, the web example, ...) passes without a run.
+# On a pull request the tests run only when asked for: adding the `run-e2e`
+# label starts a run for the PR's current commit, and the run removes the label
+# again. The run builds what it needs, then the test jobs wait in the
+# `argent-cloud` environment until one of its reviewers approves them (Review
+# deployments, on the run's page). GitHub notifies every reviewer of each run
+# waiting there, so asking only for runs someone wants keeps that down. The
+# result is the PR's "Mobile E2E (Argent Cloud)" commit status, required for
+# merging; a push without the label sets it to pending, asking for the label.
+# A PR whose changes the tests do not cover (docs, the web example, ...) passes
+# without a run.
 #
 # PRs from forks get no secrets, so nothing runs for them. A maintainer reviews
 # the code (also .argent/ and .github/) and then runs it on the PR's commit:
@@ -36,6 +40,9 @@ name: Mobile E2E (Argent Cloud)
 on:
   pull_request:
     branches: [main]
+    # `labeled`: adding the run-e2e label (the name is repeated in the
+    # concurrency group and the prepare job). Other labels start nothing.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       pr:
@@ -82,9 +89,10 @@ permissions:
 
 # One run per PR (or branch) at a time. A newer run replaces the older one,
 # also one still waiting for approval. Runs of different PRs take turns for
-# the Argent Cloud devices in the e2e job's first step.
+# the Argent Cloud devices in the e2e job's first step. Adding another label
+# gets a group of its own, so it does not cancel a running test.
 concurrency:
-  group: e2e-argent-${{ (github.event.pull_request.number || inputs.pr) && format('pr-{0}', github.event.pull_request.number || inputs.pr) || format('{0}-{1}', github.event_name, github.ref) }}
+  group: e2e-argent-${{ github.event.action == 'labeled' && github.event.label.name != 'run-e2e' && format('other-label-{0}', github.run_id) || (github.event.pull_request.number || inputs.pr) && format('pr-{0}', github.event.pull_request.number || inputs.pr) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: true
 
 env:
@@ -94,12 +102,13 @@ env:
 jobs:
   prepare:
     name: Prepare
-    # PRs from forks get no secrets: see the top of this file.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # PRs from forks get no secrets: see the top of this file. Adding a label
+    # other than run-e2e starts nothing.
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event.action != 'labeled' || github.event.label.name == 'run-e2e')
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write # read the PR's files; remove the run-e2e label
       statuses: write
     outputs:
       sha: ${{ steps.target.outputs.sha }}
@@ -114,8 +123,9 @@ jobs:
       platforms: ${{ steps.platforms.outputs.list }}
     steps:
       # sha: the commit to test (a PR's head commit). report: whether this run
-      # sets that commit's e2e status. run-tests: whether the changes are
-      # covered by the e2e tests (pushes to main only build).
+      # sets that commit's e2e status. covered: whether the e2e tests cover the
+      # changes. run-tests: covered and asked for (on a PR, the run-e2e label;
+      # pushes to main only build).
       - name: What to test
         id: target
         env:
@@ -123,14 +133,15 @@ jobs:
           EVENT: ${{ github.event_name }}
           EVENT_PR: ${{ github.event.pull_request.number }}
           EVENT_PR_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}
           INPUT_PR: ${{ inputs.pr }}
           TESTS: ${{ inputs.tests }}
           PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
-          pr=""; sha="$GITHUB_SHA"; report=false; run_tests=true
+          pr=""; sha="$GITHUB_SHA"; report=false; covered=true; asked=true
           if [ "$EVENT" = pull_request ]; then
-            pr="$EVENT_PR"; sha="$EVENT_PR_SHA"; report=true
+            pr="$EVENT_PR"; sha="$EVENT_PR_SHA"; report=true; asked="$LABELED"
           elif [ "$EVENT" = workflow_dispatch ] && [ -n "$INPUT_PR" ]; then
             [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a PR number, got '$INPUT_PR'."; exit 1; }
             pr="$INPUT_PR"
@@ -141,33 +152,47 @@ jobs:
             if [ -z "$TESTS" ] && [ "${PLATFORM:-both}" = both ]; then report=true; fi
           fi
           if [ "$EVENT" = push ]; then
-            run_tests=false
+            asked=false
           elif [ -n "$pr" ]; then
             # The same areas as the ios/android filters in ci.yml, plus the
             # e2e setup itself.
             files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --paginate --jq '.[].filename')
-            run_tests=false
+            covered=false
             while IFS= read -r f; do
               case "$f" in
                 src/*|android/*|ios/*|cpp/*|apps/example/*|*.podspec|Package.swift|package.json|yarn.lock|react-native.config.js|babel.config.js|.argent/*|.github/workflows/e2e-argent.yml|.github/actions/*)
-                  run_tests=true; break ;;
+                  covered=true; break ;;
               esac
             done <<< "$files"
           fi
-          echo "PR: ${pr:-none}, commit: $sha, sets the e2e status: $report, runs the tests: $run_tests"
-          { echo "sha=$sha"; echo "report=$report"; echo "run-tests=$run_tests"; } >> "$GITHUB_OUTPUT"
+          run_tests=false
+          if [ "$covered" = true ] && [ "$asked" = true ]; then run_tests=true; fi
+          echo "PR: ${pr:-none}, commit: $sha, sets the e2e status: $report, covered: $covered, asked for: $asked, runs the tests: $run_tests"
+          { echo "sha=$sha"; echo "report=$report"; echo "covered=$covered"; echo "run-tests=$run_tests"; } >> "$GITHUB_OUTPUT"
+
+      # The label asks for one run, of the commit the PR has now: the next
+      # push asks for the label again.
+      - name: Remove the run-e2e label
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-e2e')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/run-e2e" > /dev/null || true
 
       - name: Set the e2e status
         if: steps.target.outputs.report == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.target.outputs.sha }}
+          COVERED: ${{ steps.target.outputs.covered }}
           RUN_TESTS: ${{ steps.target.outputs.run-tests }}
         run: |
-          if [ "$RUN_TESTS" = true ]; then
+          if [ "$COVERED" != true ]; then
+            state=success; desc="Not needed: no changes the e2e tests cover"
+          elif [ "$RUN_TESTS" = true ]; then
             state=pending; desc="Waiting for a maintainer: open the run, Review deployments"
           else
-            state=success; desc="Not needed: no changes the e2e tests cover"
+            state=pending; desc="Not run yet: add the run-e2e label to test this commit"
           fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" -f context="$STATUS_CONTEXT" -f description="$desc" -f target_url="$RUN_URL" > /dev/null

@@ -79,24 +79,28 @@ checks: baselines are recorded locally and committed.
 
 ### On a pull request
 
-Every PR gets a **Mobile E2E (Argent Cloud)** status, and `main` requires it to pass.
+Every PR gets a **Mobile E2E (Argent Cloud)** status, and `main` requires it to pass. The
+tests run only when someone asks for them, because each run that waits for approval
+notifies every reviewer of the `argent-cloud` environment by email, and GitHub has no
+setting to turn that off.
 
-1. On every push the workflow starts, builds the apps it has no cached build for, and sets
-   the status to pending.
-2. The test jobs then wait for approval, so the Argent Cloud devices are only used when
-   someone decides the PR is ready. Open the run from the PR's checks, click
+1. A push sets the status to pending: "Not run yet: add the run-e2e label".
+2. When the PR is ready to test, add the **`run-e2e`** label. The workflow starts a run for
+   the PR's current commit, removes the label again, builds the apps it has no cached
+   build for, and sets the status to "Waiting for a maintainer".
+3. The test jobs then wait for approval. Open the run from the PR's checks, click
    **Review deployments**, tick `argent-cloud` and approve. One approval starts both
    platforms; the author may approve their own PR.
-3. Across the repository, one test job per platform holds Argent Cloud devices at a time
+4. Across the repository, one test job per platform holds Argent Cloud devices at a time
    (they share 4). A job that has to wait says so in its first step, **Wait for Argent
    Cloud devices**, with a link to the run it waits for; on a PR, the e2e status says
    "queued behind …" and its Details link opens that run. Jobs take turns in the order
    their runs started; a job gives up after 2 hours of waiting.
-4. When the tests finish, the status turns green or red and links to the run.
+5. When the tests finish, the status turns green or red and links to the run.
 
-A new push cancels the waiting run and starts a new one, which needs a new approval: an
-approval covers exactly the commit it was given for. You do not have to approve every
-push, only the one you want tested.
+The label asks for one run of one commit. A new push cancels a run that has not finished
+and sets the status back to pending; to test the new commit, add the label again. Other
+labels start nothing.
 
 A PR that changes nothing the tests cover (docs, the web example, `.maestro/`, GitHub
 templates, ...) gets a passing status straight away, without a run. The covered paths are
