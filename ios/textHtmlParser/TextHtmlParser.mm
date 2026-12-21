@@ -45,7 +45,7 @@
     [self applyProcessedStyles:processedStyles];
     [self applyProcessedAlignments:alignments];
   } @catch (NSException *exception) {
-    RCTLogWarn(@"[EnrichedTextView]: Failed to parse HTML: (%@), falling back "
+    RCTLogWarn(@"[EnrichedHTML] Failed to parse HTML: (%@), falling back "
                @"to raw input.",
                exception.reason);
     [_view->textView.textStorage
