@@ -20,7 +20,7 @@ yarn e2e hold [--platform ios|android]
 | Argument / option    | Effect                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `test ...`           | Test files or directories under `.argent/e2e/`, relative to where you run `yarn`. Default: every test.                                      |
-| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (Android on two devices, iOS on one).                                         |
+| `--platform <p>`     | Only `ios` or only `android`. Default: both, at the same time (two devices each).                                                           |
 | `--update-baselines` | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
 | `--rebuild`          | Full native build, even if a cached one fits.                                                                                               |
 | `--pr <number>`      | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`).           |
@@ -165,11 +165,15 @@ devices. To move to a new device, update the pin and re-record the baselines wit
 
 A run uses the number of devices `devicesPerPlatform` gives per platform (there is no
 option for more, so nobody fills Argent Cloud's queue by accident), and never more than it
-has tests (one test: one device). Android uses two emulators, each its own lease: the suite
-takes about 32 min instead of about 70. iOS uses one simulator (about 45 min). It can boot
-several on its leased machine, but with two, Argent Cloud's remote app restarts started
-failing on both simulators after about 8 minutes, in both CI runs that tried it; set it to 2
-again once that is fixed on Argent Cloud's side.
+has tests (one test: one device). Both use two: Android two emulators, each its own lease;
+iOS two simulators on one leased machine. In CI that takes the suite from about 70 min per platform to about 32 min on
+Android and 42 min on iOS.
+
+On 2026-12-18 two CI runs with two iOS simulators failed after 8 to 10 minutes: app
+restarts kept failing with `Terminating iOS app … failed, so it was not restarted`. We reported it
+to the Argent team, and a full run on 2026-12-21 was clean. If it comes back, the run log
+has a `simctl terminate by hand` line with the actual error; setting `ios` to 1 works around
+it.
 
 With more than one device, the tests are shared out as they go: each device takes the next
 test when it is free, longest first (a test file's size goes with its running time), and
