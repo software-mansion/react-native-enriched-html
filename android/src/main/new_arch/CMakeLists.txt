@@ -12,9 +12,33 @@ set(LIB_CPP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../cpp)
 
 file(GLOB LIB_MODULE_SRCS CONFIGURE_DEPENDS *.cpp react/renderer/components/${LIB_LITERAL}/*.cpp)
 file(GLOB LIB_CODEGEN_SRCS CONFIGURE_DEPENDS ${LIB_ANDROID_GENERATED_COMPONENTS_DIR}/*.cpp)
-file(GLOB LIB_CPP_SRCS CONFIGURE_DEPENDS ${LIB_CPP_DIR}/parser/GumboParser.cpp ${LIB_CPP_DIR}/parser/GumboNormalizer.c)
 
-set_source_files_properties(${LIB_CPP_DIR}/parser/GumboNormalizer.c PROPERTIES LANGUAGE C COMPILE_FLAGS "-std=c99")
+# The HTML normalizer doesn't depend on React Native, so it's built as its own
+# library instead of being part of the codegen target.
+set(LIB_NORMALIZER_TARGET_NAME ${LIB_TARGET_NAME}_normalizer)
+
+add_library(
+        ${LIB_NORMALIZER_TARGET_NAME}
+        STATIC
+        ${LIB_CPP_DIR}/parser/GumboParser.cpp
+        ${LIB_CPP_DIR}/parser/GumboNormalizer.c
+)
+
+target_include_directories(
+        ${LIB_NORMALIZER_TARGET_NAME}
+        PUBLIC
+        ${LIB_CPP_DIR}/parser
+        ${LIB_CPP_DIR}/GumboParser
+)
+
+set_target_properties(
+        ${LIB_NORMALIZER_TARGET_NAME}
+        PROPERTIES
+        C_STANDARD 99
+        C_EXTENSIONS OFF
+        CXX_STANDARD 20
+        POSITION_INDEPENDENT_CODE ON
+)
 
 if(NOT DEFINED REACT_NATIVE_MINOR_VERSION)
   set(REACT_NATIVE_MINOR_VERSION ${ReactAndroid_VERSION_MINOR})
@@ -28,7 +52,6 @@ add_library(
         ${LIB_MODULE_SRCS}
         ${LIB_CUSTOM_SRCS}
         ${LIB_CODEGEN_SRCS}
-        ${LIB_CPP_SRCS}
 )
 
 target_include_directories(
@@ -38,9 +61,6 @@ target_include_directories(
         ./react/renderer/components/${LIB_LITERAL}
         ${LIB_ANDROID_GENERATED_JNI_DIR}
         ${LIB_ANDROID_GENERATED_COMPONENTS_DIR}
-        ${LIB_CPP_DIR}
-        ${LIB_CPP_DIR}/parser
-        ${LIB_CPP_DIR}/GumboParser
 )
 
 find_package(fbjni REQUIRED CONFIG)
@@ -51,6 +71,7 @@ target_link_libraries(
         fbjni::fbjni
         ReactAndroid::jsi
         ReactAndroid::reactnative
+        ${LIB_NORMALIZER_TARGET_NAME}
 )
 
 target_compile_reactnative_options(${LIB_TARGET_NAME} PRIVATE)
