@@ -37,7 +37,7 @@ import type {
 
 const warnMentionIndicators = (indicator: string) => {
   console.warn(
-    `Looks like you are trying to set a "${indicator}" but it's not in the mentionIndicators prop`
+    `[EnrichedHTML] startMention: "${indicator}" is not in mentionIndicators`
   );
 };
 

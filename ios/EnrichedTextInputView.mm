@@ -19,6 +19,7 @@
 #import "utils/StyleUtils.h"
 #import "utils/TextBlockTapGestureRecognizer.h"
 #import "utils/TextInsertionUtils.h"
+#import "utils/TextMeasurementUtils.h"
 #import "utils/WordsUtils.h"
 #import "utils/ZeroWidthSpaceUtils.h"
 #import <React/RCTConversions.h>
@@ -999,12 +1000,12 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   CGFloat height = 0;
 
   for (NSAttributedString *string in snapshot) {
-    CGRect boundingBox =
-        [string boundingRectWithSize:CGSizeMake(maxWidth, CGFLOAT_MAX)
-                             options:NSStringDrawingUsesLineFragmentOrigin |
-                                     NSStringDrawingUsesFontLeading
-                             context:nullptr];
-    height = MAX(height, ceil(boundingBox.size.height));
+    CGFloat stringHeight = [TextMeasurementUtils
+        heightOfAttributedString:string
+                        maxWidth:maxWidth
+            maximumNumberOfLines:0
+                   lineBreakMode:NSLineBreakByWordWrapping];
+    height = MAX(height, stringHeight);
   }
 
   return CGSizeMake(maxWidth, height);

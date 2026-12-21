@@ -7,7 +7,7 @@ export function startMention(
 ): void {
   if (!indicators.includes(indicator)) {
     console.warn(
-      `[EnrichedMention] startMention: "${indicator}" is not in mentionIndicators`
+      `[EnrichedHTML] startMention: "${indicator}" is not in mentionIndicators`
     );
   }
   editor.chain().focus().insertContent(indicator).run();
