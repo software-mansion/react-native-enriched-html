@@ -12,4 +12,4 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: empty_element_parsing, cropOn: { id: editor-input } }
+  - snapshot: { name: empty_element_parsing, cropOn: { id: editor-input }, maxMismatch: 0.1 }

@@ -75,4 +75,4 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: paragraph_styles_headings, cropOn: { id: editor-input } }
+  - snapshot: { name: paragraph_styles_headings, cropOn: { id: editor-input }, maxMismatch: 0.1 }

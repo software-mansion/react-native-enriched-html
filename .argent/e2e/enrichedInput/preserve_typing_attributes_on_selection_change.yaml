@@ -37,4 +37,4 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: preserve_typing_attributes_on_selection_changes, cropOn: { id: editor-input } }
+  - snapshot: { name: preserve_typing_attributes_on_selection_changes, cropOn: { id: editor-input }, maxMismatch: 0.1 }

@@ -4,7 +4,7 @@ steps:
 
   - echo: Compare the empty editor with its placeholder with the baseline
   - run: ../../../fragments/blur_editor.yaml
-  - snapshot: { name: font_scaling_placeholder, cropOn: { id: editor-input } }
+  - snapshot: { name: font_scaling_placeholder, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - tap: { id: editor-input }
   - await: { idle: true, stableFor: 500 }

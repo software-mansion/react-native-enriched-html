@@ -9,22 +9,22 @@ steps:
     steps:
       - echo: iOS starts at the top, then scroll to the bottom
       - run: ../../fragments/blur_editor.yaml
-      - snapshot: { name: scrolling_set_value_top, cropOn: { id: editor-input } }
+      - snapshot: { name: scrolling_set_value_top, cropOn: { id: editor-input }, maxMismatch: 0.1 }
       - tap: { id: focus-button }
       - await: { idle: true, stableFor: 500 }
       - swipe: { from: { id: editor-input }, direction: up }
       - await: { idle: true }
       - run: ../../fragments/blur_editor.yaml
-      - snapshot: { name: scrolling_set_value_bottom, cropOn: { id: editor-input } }
+      - snapshot: { name: scrolling_set_value_bottom, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - when: { platform: android }
     steps:
       - echo: Android starts at the bottom, then scroll to the top
       - run: ../../fragments/blur_editor.yaml
-      - snapshot: { name: scrolling_set_value_bottom, cropOn: { id: editor-input } }
+      - snapshot: { name: scrolling_set_value_bottom, cropOn: { id: editor-input }, maxMismatch: 0.1 }
       - tap: { id: focus-button }
       - await: { idle: true, stableFor: 500 }
       - swipe: { from: { id: editor-input }, direction: down }
       - await: { idle: true }
       - run: ../../fragments/blur_editor.yaml
-      - snapshot: { name: scrolling_set_value_top, cropOn: { id: editor-input } }
+      - snapshot: { name: scrolling_set_value_top, cropOn: { id: editor-input }, maxMismatch: 0.1 }

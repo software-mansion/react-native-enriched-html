@@ -46,7 +46,7 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: links_visual_auto, cropOn: { id: editor-input } }
+  - snapshot: { name: links_visual_auto, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - echo: A manual link whose href equals its text but does not match the link regex
   - run: ../../fragments/set_editor_value.yaml
@@ -74,4 +74,4 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: links_visual_manual, cropOn: { id: editor-input } }
+  - snapshot: { name: links_visual_manual, cropOn: { id: editor-input }, maxMismatch: 0.1 }

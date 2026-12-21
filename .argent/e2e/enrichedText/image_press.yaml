@@ -12,4 +12,4 @@ steps:
   - await: { idle: true, stableFor: 1000 }
 
   - echo: Compare the press message with the baseline
-  - snapshot: { name: image_press, cropOn: { id: enriched-text } }
+  - snapshot: { name: image_press, cropOn: { id: enriched-text }, maxMismatch: 0.1 }

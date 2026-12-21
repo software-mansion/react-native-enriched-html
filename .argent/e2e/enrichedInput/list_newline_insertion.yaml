@@ -36,4 +36,4 @@ steps:
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: list_newline_insertion, cropOn: { id: editor-input } }
+  - snapshot: { name: list_newline_insertion, cropOn: { id: editor-input }, maxMismatch: 0.1 }

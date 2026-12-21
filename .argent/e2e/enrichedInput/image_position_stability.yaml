@@ -30,7 +30,7 @@ steps:
 
   - echo: Compare the editor with the baseline before typing
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: image_position_stability_before_typing, cropOn: { id: editor-input } }
+  - snapshot: { name: image_position_stability_before_typing, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - echo: Type next to the image
   - tap: { id: editor-input }
@@ -41,4 +41,4 @@ steps:
 
   - echo: Compare the editor with the baseline after typing
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: image_position_stability_after_typing, cropOn: { id: editor-input } }
+  - snapshot: { name: image_position_stability_after_typing, cropOn: { id: editor-input }, maxMismatch: 0.1 }

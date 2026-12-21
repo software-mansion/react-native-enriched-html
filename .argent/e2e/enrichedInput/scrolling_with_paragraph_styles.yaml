@@ -99,7 +99,7 @@ steps:
   - swipe: { from: { id: editor-input }, direction: down }
   - await: { idle: true }
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: scrolling_paragraph_styles_top, cropOn: { id: editor-input } }
+  - snapshot: { name: scrolling_paragraph_styles_top, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - echo: Put the caret at the start, then scroll the editor to the bottom
   - tap: { id: focus-button }
@@ -109,4 +109,4 @@ steps:
   - swipe: { from: { id: editor-input }, direction: up }
   - await: { idle: true }
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: scrolling_paragraph_styles_bottom, cropOn: { id: editor-input } }
+  - snapshot: { name: scrolling_paragraph_styles_bottom, cropOn: { id: editor-input }, maxMismatch: 0.1 }

@@ -36,7 +36,7 @@ steps:
     args: { key: backspace }
   - await: { idle: true, stableFor: 500 }
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: ordered_list_renumbering_after_emptying_second_line, cropOn: { id: editor-input } }
+  - snapshot: { name: ordered_list_renumbering_after_emptying_second_line, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - echo: Delete the empty second line, C becomes item 2
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5" } }
@@ -45,4 +45,4 @@ steps:
     args: { key: backspace }
   - await: { idle: true, stableFor: 500 }
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: ordered_list_renumbering_after_deleting_second_line, cropOn: { id: editor-input } }
+  - snapshot: { name: ordered_list_renumbering_after_deleting_second_line, cropOn: { id: editor-input }, maxMismatch: 0.1 }

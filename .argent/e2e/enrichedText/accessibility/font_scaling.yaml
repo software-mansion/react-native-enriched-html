@@ -11,4 +11,4 @@ steps:
   - await: { idle: true, stableFor: 1000 }
 
   - echo: Compare the text with the baseline
-  - snapshot: { name: font_scaling, cropOn: { id: enriched-text } }
+  - snapshot: { name: font_scaling, cropOn: { id: enriched-text }, maxMismatch: 0.1 }

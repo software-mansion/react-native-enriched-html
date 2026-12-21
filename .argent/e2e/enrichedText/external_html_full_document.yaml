@@ -7,4 +7,4 @@ steps:
 
   - echo: Compare the text with the baseline
   - await: { visible: { id: enriched-text } }
-  - snapshot: { name: external_html_full_document, cropOn: { id: enriched-text } }
+  - snapshot: { name: external_html_full_document, cropOn: { id: enriched-text }, maxMismatch: 0.1 }

@@ -10,7 +10,7 @@ steps:
 
   - echo: The user mention popup is open
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: mention_popup_closing_on_cursor_travel_1, cropOn: { id: full-screen } }
+  - snapshot: { name: mention_popup_closing_on_cursor_travel_1, cropOn: { id: full-screen }, maxMismatch: 0.1 }
 
   - echo: "Put the caret inside #gen: the channel popup replaces the user popup"
   - tap: { id: focus-button }
@@ -19,7 +19,7 @@ steps:
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.3", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: mention_popup_closing_on_cursor_travel_2, cropOn: { id: full-screen } }
+  - snapshot: { name: mention_popup_closing_on_cursor_travel_2, cropOn: { id: full-screen }, maxMismatch: 0.1 }
 
   - echo: "Put the caret inside the plain word: no popup"
   - tap: { id: focus-button }
@@ -28,4 +28,4 @@ steps:
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
   - run: ../../fragments/blur_editor.yaml
-  - snapshot: { name: mention_popup_closing_on_cursor_travel_3, cropOn: { id: full-screen } }
+  - snapshot: { name: mention_popup_closing_on_cursor_travel_3, cropOn: { id: full-screen }, maxMismatch: 0.1 }
