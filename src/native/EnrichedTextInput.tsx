@@ -37,7 +37,7 @@ import type {
 
 const warnMentionIndicators = (indicator: string) => {
   console.warn(
-    `Looks like you are trying to set a "${indicator}" but it's not in the mentionIndicators prop`
+    `[EnrichedHTML] startMention: "${indicator}" is not in mentionIndicators`
   );
 };
 
@@ -96,7 +96,6 @@ export const EnrichedTextInput = ({
   submitBehavior,
   contextMenuItems,
   textShortcuts = ENRICHED_TEXT_INPUT_DEFAULT_PROPS.textShortcuts,
-  androidExperimentalSynchronousEvents = ENRICHED_TEXT_INPUT_DEFAULT_PROPS.androidExperimentalSynchronousEvents,
   useHtmlNormalizer = ENRICHED_TEXT_INPUT_DEFAULT_PROPS.useHtmlNormalizer,
   scrollEnabled = ENRICHED_TEXT_INPUT_DEFAULT_PROPS.scrollEnabled,
   allowFontScaling = ENRICHED_TEXT_INPUT_DEFAULT_PROPS.allowFontScaling,
@@ -410,9 +409,6 @@ export const EnrichedTextInput = ({
       returnKeyType={returnKeyType}
       returnKeyLabel={returnKeyLabel}
       submitBehavior={submitBehavior}
-      androidExperimentalSynchronousEvents={
-        androidExperimentalSynchronousEvents
-      }
       useHtmlNormalizer={useHtmlNormalizer}
       scrollEnabled={scrollEnabled}
       allowFontScaling={allowFontScaling}

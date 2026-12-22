@@ -1,0 +1,37 @@
+appId: swmansion.enriched.example
+---
+# verifies a clamped image shrinks when a list is toggled on its paragraph
+# and gets its full width back when the list is toggled off
+- launchApp
+
+- tapOn:
+    id: "toggle-screen-button"
+
+- runFlow:
+    file: "../subflows/set_editor_value.yaml"
+    env:
+      VALUE: >
+        <html><p><img src="https://picsum.photos/id/140/500/100" width="500" height="100"/></p></html>
+
+# the only paragraph gets the cursor wherever the tap lands
+- tapOn:
+    id: "editor-input"
+
+- tapOn:
+    id: "toolbar-unordered-list"
+
+- runFlow:
+    file: "../subflows/capture_or_assert_screenshot.yaml"
+    env:
+      SCREENSHOT_NAME: "image_width_clamping_list_toggle_on"
+
+- tapOn:
+    id: "editor-input"
+
+- tapOn:
+    id: "toolbar-unordered-list"
+
+- runFlow:
+    file: "../subflows/capture_or_assert_screenshot.yaml"
+    env:
+      SCREENSHOT_NAME: "image_width_clamping_list_toggle_off"

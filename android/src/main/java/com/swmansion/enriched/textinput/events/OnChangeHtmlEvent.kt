@@ -8,7 +8,6 @@ class OnChangeHtmlEvent(
   surfaceId: Int,
   viewId: Int,
   private val html: String,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnChangeHtmlEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -18,8 +17,6 @@ class OnChangeHtmlEvent(
 
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onChangeHtml"

@@ -16,7 +16,7 @@ export function setMention(
 
   if (!triggerState?.active) {
     console.warn(
-      '[EnrichedMention] setMention called but there is no active mention trigger'
+      '[EnrichedHTML] setMention called but there is no active mention trigger'
     );
     return;
   }
@@ -27,7 +27,7 @@ export function setMention(
   const $from = state.selection.$from;
   if (isCaretInBlockedContext($from, state.schema)) {
     console.warn(
-      '[EnrichedMention] setMention called but caret is inside a blocked context'
+      '[EnrichedHTML] setMention called but caret is inside a blocked context'
     );
     return;
   }

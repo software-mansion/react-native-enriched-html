@@ -8,11 +8,7 @@ import { MentionPopup } from '../components/MentionPopup';
 import { HtmlSection } from '../components/HtmlSection';
 import { ImageModal } from '../components/ImageModal';
 import { useEditorState } from '../hooks/useEditorState';
-import {
-  LINK_REGEX,
-  htmlStyle,
-  ANDROID_EXPERIMENTAL_SYNCHRONOUS_EVENTS,
-} from '../constants/editorConfig';
+import { LINK_REGEX, htmlStyle } from '../constants/editorConfig';
 import { useState } from 'react';
 import { TextRenderer } from '../components/TextRenderer';
 
@@ -70,9 +66,6 @@ export function DevScreen({ onSwitch }: DevScreenProps) {
               editor.handleSubmitEditingEvent(e.nativeEvent)
             }
             onKeyPress={(e) => editor.handleKeyPress(e.nativeEvent)}
-            androidExperimentalSynchronousEvents={
-              ANDROID_EXPERIMENTAL_SYNCHRONOUS_EVENTS
-            }
             onPasteImages={(e) => editor.handlePasteImagesEvent(e.nativeEvent)}
             testID="editor-input"
           />
