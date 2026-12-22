@@ -445,12 +445,13 @@ static void const *kInputKey = &kInputKey;
                                        if ([markerFormat
                                                isEqualToString:
                                                    @"EnrichedOrderedList"]) {
-                                         CGPoint glyphLocation =
-                                             [self locationForGlyphAtIndex:
-                                                       lineGlyphRange.location];
                                          CGFloat absoluteBaselineY =
                                              origin.y + rect.origin.y +
-                                             glyphLocation.y;
+                                             [self baselineForGlyphAtIndex:
+                                                       lineGlyphRange.location
+                                                          lineFragmentRect:rect
+                                                             textContainer:
+                                                                 container];
                                          NSString *marker = [self
                                              getDecimalMarkerForList:host
                                                            charIndex:charIdx];
@@ -528,6 +529,32 @@ static void const *kInputKey = &kInputKey;
   }
 
   return [NSString stringWithFormat:@"%ld.", (long)(itemNumber)];
+}
+
+// Returns the baseline of the glyph's line, relative to the line fragment.
+- (CGFloat)baselineForGlyphAtIndex:(NSUInteger)glyphIndex
+                  lineFragmentRect:(CGRect)lineRect
+                     textContainer:(NSTextContainer *)textContainer {
+  CGPoint location = [self locationForGlyphAtIndex:glyphIndex];
+  NSUInteger charIndex = [self characterIndexForGlyphAtIndex:glyphIndex];
+  if (charIndex >= self.textStorage.length) {
+    return location.y;
+  }
+
+  NSTextAttachment *attachment =
+      [self.textStorage attribute:NSAttachmentAttributeName
+                          atIndex:charIndex
+                   effectiveRange:NULL];
+  if (attachment == nil) {
+    return location.y;
+  }
+
+  CGRect bounds = [attachment attachmentBoundsForTextContainer:textContainer
+                                          proposedLineFragment:lineRect
+                                                 glyphPosition:location
+                                                characterIndex:charIndex];
+  // move the point up by the font's descender
+  return location.y + bounds.origin.y;
 }
 
 // Drops whitespace glyphs from the end of a glyph range, used so a mention

@@ -5,10 +5,39 @@
 #import "interfaces/StyleHeaders.h"
 #import "utils/RangeUtils.h"
 #import <React/RCTFont.h>
+#import <React/RCTLog.h>
 
 static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
 
 @implementation CustomStyle
+
+- (void)warnMissingFont:(NSString *)family {
+  static NSMutableSet<NSString *> *reportedFonts;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    reportedFonts = [NSMutableSet new];
+    // React Native posts this on the JS thread after each bundle load.
+    [[NSNotificationCenter defaultCenter]
+        addObserverForName:@"RCTInstanceDidLoadBundle"
+                    object:nil
+                     queue:nil
+                usingBlock:^(NSNotification *note) {
+                  @synchronized(reportedFonts) {
+                    [reportedFonts removeAllObjects];
+                  }
+                }];
+  });
+
+  @synchronized(reportedFonts) {
+    if ([reportedFonts containsObject:family]) {
+      return;
+    }
+    [reportedFonts addObject:family];
+  }
+  RCTLogWarn(@"[EnrichedHTML] Font family '%@' not found, keeping the "
+             @"current font.",
+             family);
+}
 
 + (StyleType)getType {
   return Custom;
@@ -47,9 +76,7 @@ static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
                          scaleMultiplier:1];
       resolvedFont = [resolvedFont withFontTraits:originalFont];
     } else {
-      NSLog(@"[EnrichedTextInput] Font family '%@' not found, keeping the "
-            @"current font.",
-            data.fontFamily);
+      [self warnMissingFont:data.fontFamily];
     }
   }
 

@@ -854,8 +854,10 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
     } else if ([tagName isEqualToString:@"code"]) {
       [styleArr addObject:@([InlineCodeStyle getType])];
     } else if ([tagName isEqualToString:@"a"]) {
+      // the value ends at the first quote, so an attribute after href stays
+      // out of the url
       NSRegularExpression *hrefRegex =
-          [NSRegularExpression regularExpressionWithPattern:@"href=\".+\""
+          [NSRegularExpression regularExpressionWithPattern:@"href=\"[^\"]+\""
                                                     options:0
                                                       error:nullptr];
       NSTextCheckingResult *match =

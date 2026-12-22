@@ -47,7 +47,7 @@
     [self applyProcessedAlignments:alignments offset:0];
     [_input anyTextMayHaveBeenModified];
   } @catch (NSException *exception) {
-    RCTLogWarn(@"[EnrichedTextInput]: Failed to parse HTML: (%@), falling back "
+    RCTLogWarn(@"[EnrichedHTML] Failed to parse HTML: (%@), falling back "
                @"to raw input.",
                exception.reason);
 
@@ -77,7 +77,7 @@
     [self applyProcessedAlignments:alignments offset:range.location];
     [_input anyTextMayHaveBeenModified];
   } @catch (NSException *exception) {
-    RCTLogWarn(@"[EnrichedTextInput]: Failed to parse HTML: (%@), falling back "
+    RCTLogWarn(@"[EnrichedHTML] Failed to parse HTML: (%@), falling back "
                @"to raw input.",
                exception.reason);
     [TextInsertionUtils replaceText:html
@@ -109,7 +109,7 @@
     [self applyProcessedAlignments:alignments offset:location];
     [_input anyTextMayHaveBeenModified];
   } @catch (NSException *exception) {
-    RCTLogWarn(@"[EnrichedTextInput]: Failed to parse HTML: (%@), falling back "
+    RCTLogWarn(@"[EnrichedHTML] Failed to parse HTML: (%@), falling back "
                @"to raw input.",
                exception.reason);
     [TextInsertionUtils insertText:html

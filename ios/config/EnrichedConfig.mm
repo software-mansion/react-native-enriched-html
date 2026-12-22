@@ -716,7 +716,7 @@ static NSRegularExpression *defaultLinkRegex(void) {
       anchoredLinkRegex(newValue.pattern, options, &regexInitError);
 
   if (regexInitError) {
-    RCTLogWarn(@"[EnrichedTextInput]: Couldn't parse the user-defined link "
+    RCTLogWarn(@"[EnrichedHTML] Couldn't parse the user-defined link "
                @"regex, falling back to a default regex.");
     _linkRegex = defaultLinkRegex();
   } else {
