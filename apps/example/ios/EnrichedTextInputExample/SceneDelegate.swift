@@ -29,16 +29,17 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     reactNativeFactory?.devMenuConfiguration = devMenuConfiguration
     #endif
 
-    // Forwards Maestro launch arguments to the JS app as initial props.
-    // Maestro passes them as plain `key value` process arguments (no leading `-`),
-    // so they don't end up in UserDefaults.
+    // Forwards the e2e tests' launch arguments to the JS app as initial props.
+    // They are plain `key value` process arguments (no leading `-`), as Maestro
+    // passes them, so they don't end up in UserDefaults.
     let arguments = ProcessInfo.processInfo.arguments
-    let showScrollOffset = zip(arguments, arguments.dropFirst()).contains {
-      $0 == "showScrollOffset" && $1 == "true"
-    }
-    let initialProperties: [AnyHashable: Any] = [
-      "showScrollOffset": showScrollOffset
+    let pairs = zip(arguments, arguments.dropFirst())
+    var initialProperties: [AnyHashable: Any] = [
+      "showScrollOffset": pairs.contains { $0 == "showScrollOffset" && $1 == "true" }
     ]
+    if let screen = pairs.first(where: { $0.0 == "initialScreen" })?.1 {
+      initialProperties["initialScreen"] = screen
+    }
 
     reactNativeFactory?.startReactNative(
       withModuleName: "EnrichedTextInputExample",

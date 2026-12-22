@@ -20,13 +20,21 @@ class MainActivity : ReactActivity() {
    */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
       object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
-        // Forwards Maestro launch arguments (intent extras) to the JS app as initial props
+        // Forwards what the e2e tests ask for at launch to the JS app as initial props: Maestro
+        // passes intent extras; Argent cannot, so it starts one of the activity aliases in
+        // AndroidManifest.xml, named after the screen to open
         override fun getLaunchOptions(): Bundle =
             Bundle().apply {
               putBoolean(
                   "showScrollOffset",
                   intent?.getBooleanExtra("showScrollOffset", false) ?: false,
               )
+              intent
+                  ?.component
+                  ?.className
+                  ?.substringAfter(".screen.", "")
+                  ?.takeIf { it.isNotEmpty() }
+                  ?.let { putString("initialScreen", it) }
             }
       }
 }

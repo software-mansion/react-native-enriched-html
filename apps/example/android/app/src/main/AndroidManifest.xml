@@ -23,5 +23,18 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+      <!-- Open the app on a given screen, for the e2e tests: see MainActivity -->
+      <activity-alias
+        android:name=".screen.test"
+        android:targetActivity=".MainActivity"
+        android:exported="true" />
+      <activity-alias
+        android:name=".screen.testScrollOffset"
+        android:targetActivity=".MainActivity"
+        android:exported="true" />
+      <activity-alias
+        android:name=".screen.enrichedText"
+        android:targetActivity=".MainActivity"
+        android:exported="true" />
     </application>
 </manifest>

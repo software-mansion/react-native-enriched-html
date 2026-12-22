@@ -8,20 +8,15 @@ import { MentionPopup } from '../components/MentionPopup';
 import { HtmlSection } from '../components/HtmlSection';
 import { ImageModal } from '../components/ImageModal';
 import { useEditorState } from '../hooks/useEditorState';
-import {
-  LINK_REGEX,
-  htmlStyle,
-  ANDROID_EXPERIMENTAL_SYNCHRONOUS_EVENTS,
-} from '../constants/editorConfig';
+import { LINK_REGEX, htmlStyle } from '../constants/editorConfig';
 import { useState } from 'react';
 import { TextRenderer } from '../components/TextRenderer';
 
 interface DevScreenProps {
   onSwitch: () => void;
-  onSwitchScrollOffset: () => void;
 }
 
-export function DevScreen({ onSwitch, onSwitchScrollOffset }: DevScreenProps) {
+export function DevScreen({ onSwitch }: DevScreenProps) {
   const editor = useEditorState();
   const [textNodes, setTextNodes] = useState<Array<string>>([]);
 
@@ -71,9 +66,6 @@ export function DevScreen({ onSwitch, onSwitchScrollOffset }: DevScreenProps) {
               editor.handleSubmitEditingEvent(e.nativeEvent)
             }
             onKeyPress={(e) => editor.handleKeyPress(e.nativeEvent)}
-            androidExperimentalSynchronousEvents={
-              ANDROID_EXPERIMENTAL_SYNCHRONOUS_EVENTS
-            }
             onPasteImages={(e) => editor.handlePasteImagesEvent(e.nativeEvent)}
             testID="editor-input"
           />
@@ -103,12 +95,6 @@ export function DevScreen({ onSwitch, onSwitchScrollOffset }: DevScreenProps) {
           onPress={onSwitch}
           style={styles.valueButton}
           testID="toggle-screen-button"
-        />
-        <Button
-          title="Test Screen (scroll offset)"
-          onPress={onSwitchScrollOffset}
-          style={styles.valueButton}
-          testID="toggle-scroll-offset-screen-button"
         />
         <TextRenderer nodes={textNodes} />
       </ScrollView>

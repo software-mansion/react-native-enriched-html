@@ -283,9 +283,16 @@ Rules for this repo:
 - **Opening a screen.** Start every test with a fragment from `.argent/fragments/`:
   `run: ../../fragments/open_test_screen.yaml` (the EnrichedTextInput test screen),
   `open_scroll_offset_test_screen.yaml` (the same with the editor's scroll offset shown) or
-  `open_enriched_text_screen.yaml` (the EnrichedText test screen). They launch the app,
-  wait for the start screen (a tap during app start-up goes nowhere) and prove the screen
-  they open by a control only it has: the start screen (DevScreen) has an `editor-input` too.
+  `open_enriched_text_screen.yaml` (the EnrichedText test screen). They launch the app
+  straight on that screen and wait for a control only it has (the app's usual start screen,
+  DevScreen, has an `editor-input` too). The example app reads the screen's name from the
+  `initialScreen` launch argument on iOS (`SceneDelegate.swift`). Argent cannot pass
+  launch arguments on Android, so there the fragments start an activity alias named after
+  the screen (`AndroidManifest.xml`, `MainActivity.kt`). A new screen needs its name in
+  `App.tsx` and an alias.
+- **The first tap on a fresh device** can get lost. The runner runs
+  `.argent/fragments/warm_up.yaml` on each device before its first test, so the tests do
+  not wait for that themselves.
 - **Fragments.** `run:` paths are relative to the file that has the step; from a test in
   `<suite>/` that is `../../fragments/…`, from `<suite>/accessibility/` `../../../fragments/…`.
   A fragment sees the test's `vars:`, which is how the fragments below take their input; a

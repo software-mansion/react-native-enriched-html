@@ -2,31 +2,25 @@ import { useState } from 'react';
 import { DevScreen } from './screens/DevScreen';
 import { TestScreen } from './screens/TestScreen';
 import { EnrichedTextScreen } from './screens/EnrichedTextScreen';
-import { ScrollOffsetTestScreen } from './screens/ScrollOffsetTestScreen';
 
 type Screen = 'dev' | 'test' | 'testScrollOffset' | 'enrichedText';
 
 interface AppProps {
-  // Passed by Maestro as a launch argument, see MainActivity and SceneDelegate
+  // Set by the e2e tests at launch, see MainActivity and SceneDelegate
+  initialScreen?: Screen;
   showScrollOffset?: boolean;
 }
 
-export default function App({ showScrollOffset = false }: AppProps) {
-  const [screen, setScreen] = useState<Screen>('dev');
+export default function App({
+  initialScreen = 'dev',
+  showScrollOffset = false,
+}: AppProps) {
+  const [screen, setScreen] = useState<Screen>(initialScreen);
 
-  if (screen === 'test') {
+  if (screen === 'test' || screen === 'testScrollOffset') {
     return (
       <TestScreen
-        showScrollOffset={showScrollOffset}
-        onSwitch={() => setScreen('dev')}
-        onSwitchEnrichedText={() => setScreen('enrichedText')}
-      />
-    );
-  }
-
-  if (screen === 'testScrollOffset') {
-    return (
-      <ScrollOffsetTestScreen
+        showScrollOffset={showScrollOffset || screen === 'testScrollOffset'}
         onSwitch={() => setScreen('dev')}
         onSwitchEnrichedText={() => setScreen('enrichedText')}
       />
@@ -37,10 +31,5 @@ export default function App({ showScrollOffset = false }: AppProps) {
     return <EnrichedTextScreen onSwitch={() => setScreen('test')} />;
   }
 
-  return (
-    <DevScreen
-      onSwitch={() => setScreen('test')}
-      onSwitchScrollOffset={() => setScreen('testScrollOffset')}
-    />
-  );
+  return <DevScreen onSwitch={() => setScreen('test')} />;
 }

@@ -1,6 +1,10 @@
 steps:
-  - run: open_test_screen.yaml
   - echo: Open the EnrichedText test screen
-  - scroll-to: { target: { id: toggle-enriched-text-screen-button }, direction: down, within: { id: full-screen } }
-  - tap: { id: toggle-enriched-text-screen-button }
-  - await: { visible: { id: set-enriched-text-button } }
+  - when: { platform: ios }
+    steps:
+      - launch: { ios: { app: swmansion.enriched.example, args: ["initialScreen", "enrichedText"] } }
+  - when: { platform: android }
+    steps:
+      - tool: restart-app
+        args: { bundleId: swmansion.enriched.example, activity: .screen.enrichedText }
+  - await: { visible: { id: set-enriched-text-button }, timeout: 20000 }

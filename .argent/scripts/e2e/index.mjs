@@ -606,6 +606,26 @@ async function cmdRun(opts) {
             data.info ??= device.info;
             reporter.device(lane.key, device.info);
             await device.install(app.path, phase);
+            // The first tap on a fresh device can get lost, and the tests tap
+            // right after they open their screen. A failure here is not a
+            // test's: the tests show what is wrong.
+            const warmUp = path.join(root, '.argent/fragments/warm_up.yaml');
+            if (fs.existsSync(warmUp)) {
+              phase('warming up the app');
+              const r = await runTest({
+                argent,
+                root,
+                test: { id: 'warm_up', file: warmUp },
+                device,
+                outDir: path.join(runDir, p),
+                logFile: lane.log,
+              });
+              if (r.status !== 'passed')
+                note(
+                  lane.key,
+                  `The warm-up failed: ${r.failure?.message.split('\n')[0]}`
+                );
+            }
             let scale = 'default';
             await device.setFontScale(scale);
             // A device that hits Argent Cloud errors pauses (30 s, doubling to
