@@ -53,7 +53,7 @@ export async function e2eJobs({ repo, platforms, exceptRunId }) {
         what: r.pull_requests?.[0]?.number
           ? `PR #${r.pull_requests[0].number}`
           : r.head_branch,
-        // When it got a runner (job.started_at includes the approval wait).
+        // When it got a runner.
         startedAt: job.steps?.[0]?.started_at ?? job.started_at,
         holding: !wait || wait.status === 'completed',
       });

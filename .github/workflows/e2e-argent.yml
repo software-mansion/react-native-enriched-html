@@ -7,18 +7,18 @@
 #
 # On a pull request the tests run only when asked for: adding the `run-e2e`
 # label starts a run for the PR's current commit, and the run removes the label
-# again. The run builds what it needs, then the test jobs wait in the
-# `argent-cloud` environment until one of its reviewers approves them (Review
-# deployments, on the run's page). GitHub notifies every reviewer of each run
-# waiting there, so asking only for runs someone wants keeps that down. The
-# result is the PR's "Mobile E2E (Argent Cloud)" commit status, required for
-# merging; a push without the label sets it to pending, asking for the label.
+# again. Nobody has to approve the run: GitHub lets only people with triage
+# access or higher add labels, and only people with write access start the
+# workflow by hand. The result is the PR's "Mobile E2E (Argent Cloud)" commit
+# status, required for merging; a push without the label sets it to pending,
+# asking for the label.
 # A PR whose changes the tests do not cover (docs, the web example, ...) passes
 # without a run.
 #
 # PRs from forks get no secrets, so nothing runs for them. A maintainer reviews
-# the code (also .argent/ and .github/) and then runs it on the PR's commit:
-#   gh workflow run e2e-argent.yml -f pr=<number>
+# the code (also .argent/ and .github/) and then runs it on the commit they
+# reviewed; the run refuses to start if the PR has moved on since:
+#   gh workflow run e2e-argent.yml -f pr=<number> -f sha=<full commit SHA>
 #
 # Started by hand (Actions tab or `gh workflow run e2e-argent.yml --ref <branch>`)
 # it runs any branch, also a subset of tests; that does not set a PR's status
@@ -29,12 +29,13 @@
 #                             code; look up the cached apps
 #   build-ios       (macOS)   only on a cache miss: build the iOS app, cache it
 #   build-android   (ubuntu)  only on a cache miss: build the Android APK, cache it
-#   e2e             (ubuntu)  per platform, after approval: restore the app, swap
-#                             in this commit's JS, run the tests on a cloud device
+#   e2e             (ubuntu)  per platform: restore the app, swap in this commit's
+#                             JS, run the tests on cloud devices
 #   report          (ubuntu)  set the PR's commit status
 #
 # The only secret is ARGENT_CLOUD_API_KEY, an environment secret of
-# `argent-cloud` (Settings > Environments). Only the login step sees it.
+# `argent-cloud` (Settings > Environments). Only the login step sees it. Anyone
+# with write access can push a workflow that reads it.
 name: Mobile E2E (Argent Cloud)
 
 on:
@@ -47,6 +48,10 @@ on:
     inputs:
       pr:
         description: 'Pull request number: run its head commit and set its e2e status (full runs only). For PRs from forks.'
+        required: false
+        default: ''
+      sha:
+        description: 'With pr: the full SHA of the commit you reviewed. Required for PRs from forks.'
         required: false
         default: ''
       tests:
@@ -87,8 +92,7 @@ on:
 permissions:
   contents: read
 
-# One run per PR (or branch) at a time. A newer run replaces the older one,
-# also one still waiting for approval. Runs of different PRs take turns for
+# One run per PR (or branch) at a time. A newer run replaces the older one. Runs of different PRs take turns for
 # the Argent Cloud devices in the e2e job's first step. Adding another label
 # gets a group of its own, so it does not cancel a running test.
 concurrency:
@@ -135,6 +139,7 @@ jobs:
           EVENT_PR_SHA: ${{ github.event.pull_request.head.sha }}
           LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}
           INPUT_PR: ${{ inputs.pr }}
+          INPUT_SHA: ${{ inputs.sha }}
           TESTS: ${{ inputs.tests }}
           PLATFORM: ${{ inputs.platform }}
         run: |
@@ -145,9 +150,17 @@ jobs:
           elif [ "$EVENT" = workflow_dispatch ] && [ -n "$INPUT_PR" ]; then
             [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a PR number, got '$INPUT_PR'."; exit 1; }
             pr="$INPUT_PR"
-            info=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"')
-            state=${info%% *}; sha=${info#* }
+            info=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json state,headRefOid,isCrossRepository --jq '"\(.state) \(.headRefOid) \(.isCrossRepository)"')
+            read -r state sha fork <<< "$info"
             [ "$state" = OPEN ] || { echo "::error::PR #$pr is $state."; exit 1; }
+            # A fork's author can push at any time: run only the commit that
+            # was reviewed.
+            if [ "$fork" != false ] && [ -z "$INPUT_SHA" ]; then
+              echo "::error::PR #$pr comes from a fork: review its code, then pass the full SHA of the commit you reviewed as sha."; exit 1
+            fi
+            if [ -n "$INPUT_SHA" ] && [ "$INPUT_SHA" != "$sha" ]; then
+              echo "::error::PR #$pr is at $sha, not at the sha you passed. Review the new commits, or pass the full 40-character SHA."; exit 1
+            fi
             # Only a full run counts as the PR's e2e check.
             if [ -z "$TESTS" ] && [ "${PLATFORM:-both}" = both ]; then report=true; fi
           fi
@@ -190,7 +203,7 @@ jobs:
           if [ "$COVERED" != true ]; then
             state=success; desc="Not needed: no changes the e2e tests cover"
           elif [ "$RUN_TESTS" = true ]; then
-            state=pending; desc="Waiting for a maintainer: open the run, Review deployments"
+            state=pending; desc="Running: open the run to follow it"
           else
             state=pending; desc="Not run yet: add the run-e2e label to test this commit"
           fi
@@ -338,8 +351,7 @@ jobs:
     # Runs after the builds, also when one was skipped (cache hit). A failed
     # build stops its own platform only (first step below).
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run-tests == 'true' }}
-    # Waits for a reviewer of the environment to approve it (both platforms at
-    # once); the environment holds the Argent Cloud key.
+    # Holds the Argent Cloud key. It has no reviewers, so nothing waits here.
     environment: argent-cloud
     # Android runs on macOS: argent captures Android screenshots through its own
     # screen server, built separately per OS, and the Linux build's frames differ

@@ -80,23 +80,20 @@ checks: baselines are recorded locally and committed.
 ### On a pull request
 
 Every PR gets a **Mobile E2E (Argent Cloud)** status, and `main` requires it to pass. The
-tests run only when someone asks for them, because each run that waits for approval
-notifies every reviewer of the `argent-cloud` environment by email, and GitHub has no
-setting to turn that off.
+tests run only when someone asks for them, because the project shares 4 Argent Cloud
+devices. Nobody has to approve a run: GitHub lets only people with triage access or higher
+add labels, and only people with write access start the workflow by hand.
 
 1. A push sets the status to pending: "Not run yet: add the run-e2e label".
 2. When the PR is ready to test, add the **`run-e2e`** label. The workflow starts a run for
    the PR's current commit, removes the label again, builds the apps it has no cached
-   build for, and sets the status to "Waiting for a maintainer".
-3. The test jobs then wait for approval. Open the run from the PR's checks, click
-   **Review deployments**, tick `argent-cloud` and approve. One approval starts both
-   platforms; the author may approve their own PR.
-4. Across the repository, one test job per platform holds Argent Cloud devices at a time
+   build for, and runs the tests.
+3. Across the repository, one test job per platform holds Argent Cloud devices at a time
    (they share 4). A job that has to wait says so in its first step, **Wait for Argent
    Cloud devices**, with a link to the run it waits for; on a PR, the e2e status says
    "queued behind …" and its Details link opens that run. Jobs take turns in the order
    their runs started; a job gives up after 2 hours of waiting.
-5. When the tests finish, the status turns green or red and links to the run.
+4. When the tests finish, the status turns green or red and links to the run.
 
 The label asks for one run of one commit. A new push cancels a run that has not finished
 and sets the status back to pending; to test the new commit, add the label again. Other
@@ -106,34 +103,33 @@ A PR that changes nothing the tests cover (docs, the web example, `.maestro/`, G
 templates, ...) gets a passing status straight away, without a run. The covered paths are
 the ones `ci.yml` uses for its iOS and Android builds, plus `.argent/` and this workflow.
 
-The reviewers are the people listed in the `argent-cloud` environment (Settings →
-Environments); repository admins can approve too. Add new maintainers there. It holds at
-most six reviewers.
-
 ### PRs from forks
 
 A fork's PR gets no secrets, so nothing runs for it and its e2e status never appears:
 it cannot be merged yet. A maintainer reviews its code first, including `.argent/` and
-`.github/`, because that code then runs with the Argent Cloud key. Then:
+`.github/`, because that code then runs with the Argent Cloud key. Then they start it for
+the commit they reviewed (copy its full SHA from the PR's **Commits** tab):
 
 ```sh
-gh workflow run e2e-argent.yml -f pr=<number>
+gh workflow run e2e-argent.yml -f pr=<number> -f sha=<full commit SHA>
 ```
 
-That run uses `main`'s workflow, tests the PR's head commit, waits for the same approval and
-sets the PR's status. A new push to the PR needs a new run.
+That run uses `main`'s workflow, tests that commit and sets the PR's status. If the PR has
+newer commits by then, the run stops with an error, so code nobody reviewed never runs. A
+new push to the PR needs a new review and a new run.
 
 ### Running it by hand
 
 From the Actions tab (**Mobile E2E (Argent Cloud)** → **Run workflow**, pick the branch) or with
-`gh workflow run e2e-argent.yml --ref <branch> -f platform=both -f tests=...`. It also waits
-for approval.
+`gh workflow run e2e-argent.yml --ref <branch> -f platform=both -f tests=...`. It needs
+write access to the repository.
 
-| Input      | Default | Meaning                                                                |
-| ---------- | ------- | ---------------------------------------------------------------------- |
-| `pr`       | empty   | A PR number: test its head commit and, for a full run, set its status. |
-| `tests`    | empty   | Test files or directories, space separated. Empty runs every test.     |
-| `platform` | `both`  | `both`, `ios` or `android`.                                            |
+| Input      | Default | Meaning                                                                          |
+| ---------- | ------- | -------------------------------------------------------------------------------- |
+| `pr`       | empty   | A PR number: test its head commit and, for a full run, set its status.           |
+| `sha`      | empty   | With `pr`: the full SHA of the commit you reviewed. Required for PRs from forks. |
+| `tests`    | empty   | Test files or directories, space separated. Empty runs every test.               |
+| `platform` | `both`  | `both`, `ios` or `android`.                                                      |
 
 ### Results, caching and the key
 
@@ -145,7 +141,8 @@ A push to `main` that changes native code only builds and caches the apps, so br
 start with a cache hit.
 
 The Argent Cloud API key is the `ARGENT_CLOUD_API_KEY` secret of the `argent-cloud`
-environment, so only an approved test job can read it, and only its login step gets it.
+environment, and only the test jobs' login step gets it. Anyone with write access can push
+a workflow that reads it, so give write access only to people you would give the key to.
 It is not in the repository and nobody needs it locally.
 
 ## How it works
