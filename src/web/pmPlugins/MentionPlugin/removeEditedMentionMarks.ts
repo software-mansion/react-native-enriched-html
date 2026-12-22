@@ -49,7 +49,7 @@ function mergeContiguousSameMarkRanges(
   const merged: MentionMarkRange[] = [];
   for (const range of ranges) {
     const prev = merged[merged.length - 1];
-    if (prev && prev.mark === range.mark && prev.to === range.from) {
+    if (prev && prev.mark.eq(range.mark) && prev.to === range.from) {
       prev.to = range.to;
     } else {
       merged.push({ ...range });
