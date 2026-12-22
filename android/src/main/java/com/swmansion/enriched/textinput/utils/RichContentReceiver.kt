@@ -73,7 +73,7 @@ class RichContentReceiver(
   private fun emitOnPasteImageEvent(images: List<OnPasteImagesEvent.Companion.PastedImage>) {
     val surfaceId = UIManagerHelper.getSurfaceId(context)
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(context, view.id)
-    dispatcher?.dispatchEvent(OnPasteImagesEvent(surfaceId, view.id, images, false))
+    dispatcher?.dispatchEvent(OnPasteImagesEvent(surfaceId, view.id, images))
   }
 
   private fun saveUriToTempFile(

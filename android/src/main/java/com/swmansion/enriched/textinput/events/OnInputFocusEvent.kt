@@ -7,7 +7,6 @@ import com.facebook.react.uimanager.events.Event
 class OnInputFocusEvent(
   surfaceId: Int,
   viewId: Int,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnInputFocusEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -16,8 +15,6 @@ class OnInputFocusEvent(
 
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onInputFocus"
