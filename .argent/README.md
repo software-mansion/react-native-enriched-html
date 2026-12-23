@@ -223,10 +223,14 @@ notices and builds. CI uses the same fingerprint for its GitHub Actions cache: i
 jobs fill it (iOS on macOS, Android on Linux), and the test jobs only repack. The cache
 keeps the last two builds per platform.
 
-The Android test job runs on macOS, like the computers that record the baselines: Argent
-takes Android screenshots through its own screen server, built separately per OS, and the
-Linux build's frames differ slightly at text edges (enough to fail about one snapshot in
-six). iOS screenshots come from the simulator itself, so the iOS test job runs on Linux.
+Both test jobs run on Linux: GitHub's macOS machines can take hours to get. iOS screenshots
+come from the simulator itself, so they match the baselines there. Android's do not quite:
+Argent takes them through its own screen server, built separately per OS, and the Linux
+build's frames differ at text edges from the macOS one's that recorded the baselines (by up
+to 1.9% of a snapshot). Until Argent takes lossless Android screenshots, the Android job
+allows every snapshot 2.5% (the step "Allow for Android frames decoded on Linux"), so a small
+Android-only drawing change can pass CI. `yarn e2e --platform android` on a Mac compares with
+the tests' own limits.
 
 Argent Cloud has more than one Android emulator host, and they draw the edges of strongly
 coloured text a little differently. `custom_style_colors_visual` (red text) differs by up to
