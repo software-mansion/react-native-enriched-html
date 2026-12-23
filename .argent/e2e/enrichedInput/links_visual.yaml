@@ -49,6 +49,7 @@ steps:
 
   - echo: A manual link whose href equals its text but does not match the link regex
   - run: ../../fragments/set_editor_value.yaml
+  - await: { idle: true, stableFor: 500 }
 
   - echo: Copy the manual link
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap, UNTIL: Copy } }

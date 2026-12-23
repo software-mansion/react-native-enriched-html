@@ -6,7 +6,6 @@ steps:
   - run: ../../../fragments/set_enriched_text_value.yaml
 
   - echo: Scroll the text fully into view
-  - await: { visible: { id: enriched-text } }
   - swipe: { direction: up }
   - await: { idle: true, stableFor: 1000 }
 

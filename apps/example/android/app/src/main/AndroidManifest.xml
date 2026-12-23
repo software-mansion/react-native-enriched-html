@@ -22,6 +22,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- enriched-example://set-value?..., for the e2e tests: see useSetValueLink -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="enriched-example" />
+        </intent-filter>
       </activity>
       <!-- Open the app on a given screen, for the e2e tests: see MainActivity -->
       <activity-alias

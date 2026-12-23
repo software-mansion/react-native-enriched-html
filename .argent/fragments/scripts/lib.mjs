@@ -45,6 +45,17 @@ export function argentTool(tool, args = {}) {
   return JSON.parse(res.stdout);
 }
 
+/**
+ * The lines of a `describe` result, without the test screen's `editor-status`
+ * label: it repeats the text before the caret, so a check of the text on screen
+ * would find it there too.
+ */
+export function screenLines(description) {
+  return String(description)
+    .split('\n')
+    .filter((l) => !/(focused|blurred), values set: \d+, caret after/.test(l));
+}
+
 /** Whether an element with this text comes on screen within timeoutMs. */
 export function textAppears(text, timeoutMs) {
   try {

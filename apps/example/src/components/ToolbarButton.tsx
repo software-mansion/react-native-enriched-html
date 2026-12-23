@@ -50,6 +50,7 @@ export const ToolbarButton: FC<ToolbarButtonProps> = ({
         containerStyle,
       ]}
       disabled={isDisabled}
+      accessibilityState={{ selected: isActive, disabled: isDisabled }}
       onPress={onPress}
       testID={testID}
     >

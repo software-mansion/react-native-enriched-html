@@ -47,6 +47,9 @@ class CloudDevice {
     await this.argent.run(['cloud', 'release', '--lease', id]);
   }
 
+  /** Resolves once the photo a test may pick is in the device's library. */
+  async photosReady() {}
+
   /** What `yarn e2e hold` saves, so later runs can use the held device. */
   toState() {
     return { platform: this.platform, leaseId: this.leaseId, info: this.info };
@@ -178,7 +181,8 @@ export class IosDevice extends CloudDevice {
     // double space. No predictive text bar either, so the keyboard looks the
     // same on every run. Written through `defaults` inside the simulator, as a
     // hosted machine's files are out of reach.
-    for (const key of [
+    // One command for all of them: right after the boot each takes 2-30 s.
+    const off = [
       'KeyboardAutocorrection',
       'KeyboardCheckSpelling',
       'KeyboardAutocapitalization',
@@ -186,29 +190,43 @@ export class IosDevice extends CloudDevice {
       'KeyboardPeriodShortcut',
       'SmartQuotesEnabled',
       'SmartDashesEnabled',
-    ]) {
-      await this.simctl([
-        'spawn',
-        this.udid,
-        'defaults',
-        'write',
-        'com.apple.keyboard.preferences',
-        key,
-        '-bool',
-        'NO',
-      ]);
-    }
-    const media = await this.argent.run([
-      'cloud',
-      'simctl',
-      'addmedia',
+    ];
+    await this.writeDefaults(
+      'com.apple.keyboard.preferences',
+      `<dict>${off.map((key) => `<key>${key}</key><false/>`).join('')}</dict>`
+    );
+    // Without this iOS asks "Open in EnrichedTextInputExample?" for the links
+    // that set a screen's value (.argent/fragments/set_*_value.yaml).
+    await this.writeDefaults(
+      'com.apple.launchservices.schemeapproval',
+      `<dict><key>com.apple.CoreSimulator.CoreSimulatorBridge--&gt;enriched-example</key><string>${this.config.ios.bundleId}</string></dict>`
+    );
+
+    // Can take 2 min on a fresh simulator, so only the tests that pick a photo
+    // wait for it (see photosReady).
+    this.photos = this.argent
+      .run(['cloud', 'simctl', 'addmedia', this.udid, SAMPLE_IMAGE])
+      .then((media) => {
+        if (media.code !== 0)
+          this.log(
+            `Could not add the sample image to the photo library: ${(media.stderr || media.stdout).trim()}`
+          );
+      });
+  }
+
+  photosReady() {
+    return this.photos;
+  }
+
+  writeDefaults(domain, plist) {
+    return this.simctl([
+      'spawn',
       this.udid,
-      SAMPLE_IMAGE,
+      'defaults',
+      'write',
+      domain,
+      plist,
     ]);
-    if (media.code !== 0)
-      this.log(
-        `Could not add the sample image to the photo library: ${(media.stderr || media.stdout).trim()}`
-      );
   }
 
   simctl(args) {

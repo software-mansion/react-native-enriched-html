@@ -6,5 +6,4 @@ steps:
   - run: ../../fragments/set_enriched_text_value.yaml
 
   - echo: Compare the text with the baseline
-  - await: { visible: { id: enriched-text } }
   - snapshot: { name: alignment_visual, cropOn: { id: enriched-text }, maxMismatch: 0.1 }

@@ -338,6 +338,8 @@ async function cmdHold(opts) {
         });
         devices.push(device);
         await device.acquire((t) => say(p, t));
+        // A later run cannot see whether the photo is there yet.
+        await device.photosReady();
         fs.writeFileSync(
           heldFile(p),
           JSON.stringify({ ...device.toState(), pid: process.pid }, null, 2)
@@ -645,6 +647,7 @@ async function cmdRun(opts) {
                   throw err;
                 }
               }
+              if (test.needsPhotos) await device.photosReady();
               reporter.testStart(lane.key, test, ++begun, tests.length);
               const r = await runTest({
                 argent,

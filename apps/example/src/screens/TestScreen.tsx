@@ -9,7 +9,9 @@ import { ImageModal } from '../components/ImageModal';
 import { ValueModal } from '../components/ValueModal';
 import { HtmlSection } from '../components/HtmlSection';
 import { useEditorState } from '../hooks/useEditorState';
+import { useEditorStatus } from '../hooks/useEditorStatus';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
+import { useSetValueLink } from '../hooks/useSetValueLink';
 import {
   LINK_REGEX,
   htmlStyle,
@@ -28,6 +30,7 @@ export function TestScreen({
   onSwitchEnrichedText,
 }: TestScreenProps) {
   const editor = useEditorState();
+  const editorStatus = useEditorStatus();
   const [sizeMode, setSizeMode] = useState<'base' | 'max'>('base');
   // The displayed offset is committed to state only once scrolling settles,
   // so the screen doesn't re-render on every scroll event.
@@ -36,6 +39,11 @@ export function TestScreen({
   const keyboardHeight = useKeyboardHeight();
 
   useEffect(() => () => clearTimeout(scrollSettleTimeout.current), []);
+
+  useSetValueLink((value) => {
+    editorStatus.onSetValue();
+    editor.submitSetValue(value);
+  });
 
   return (
     <View style={styles.container}>
@@ -89,16 +97,28 @@ export function TestScreen({
             cursorColor="dodgerblue"
             autoCapitalize="sentences"
             linkRegex={LINK_REGEX}
-            onChangeText={(e) => editor.handleChangeText(e.nativeEvent)}
-            onChangeHtml={(e) => editor.handleChangeHtml(e.nativeEvent)}
+            onChangeText={(e) => {
+              editor.handleChangeText(e.nativeEvent);
+              editorStatus.onTextChange(e.nativeEvent.value);
+            }}
+            onChangeHtml={(e) => {
+              editor.handleChangeHtml(e.nativeEvent);
+              editorStatus.onHtmlChange();
+            }}
             onChangeState={(e) => editor.handleChangeState(e.nativeEvent)}
             onLinkDetected={editor.handleLinkDetected}
             onMentionDetected={console.log}
             onStartMention={editor.handleStartMention}
             onChangeMention={editor.handleChangeMention}
             onEndMention={editor.handleEndMention}
-            onFocus={editor.handleFocusEvent}
-            onBlur={editor.handleBlurEvent}
+            onFocus={() => {
+              editor.handleFocusEvent();
+              editorStatus.onFocusChange(true);
+            }}
+            onBlur={() => {
+              editor.handleBlurEvent();
+              editorStatus.onFocusChange(false);
+            }}
             onScroll={(e) => {
               editor.handleScroll(e.nativeEvent);
               if (showScrollOffset) {
@@ -110,9 +130,10 @@ export function TestScreen({
                 );
               }
             }}
-            onChangeSelection={(e) =>
-              editor.handleSelectionChangeEvent(e.nativeEvent)
-            }
+            onChangeSelection={(e) => {
+              editor.handleSelectionChangeEvent(e.nativeEvent);
+              editorStatus.onCaretChange(e.nativeEvent.end);
+            }}
             onKeyPress={(e) => editor.handleKeyPress(e.nativeEvent)}
             onSubmitEditing={(e) =>
               editor.handleSubmitEditingEvent(e.nativeEvent)
@@ -163,6 +184,13 @@ export function TestScreen({
           />
         </View>
       </ScrollView>
+      <Text
+        testID="editor-status"
+        numberOfLines={2}
+        style={styles.editorStatus}
+      >
+        {editorStatus.status}
+      </Text>
       <LinkModal
         avoidKeyboard
         isOpen={editor.isLinkModalOpen}
@@ -208,6 +236,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'white',
     paddingTop: 100,
+  },
+  // In the empty space above the scroll view, so it is always on screen
+  editorStatus: {
+    position: 'absolute',
+    top: 64,
+    left: 16,
+    right: 16,
+    height: 32,
+    color: 'rgb(0, 26, 114)',
+    fontSize: 12,
   },
   scrollContainer: {
     flex: 1,

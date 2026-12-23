@@ -11,5 +11,4 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Compare the editor with the baseline
-  - run: ../../fragments/blur_editor.yaml
   - snapshot: { name: codeblock_br_preservation, cropOn: { id: editor-input }, maxMismatch: 0.1 }

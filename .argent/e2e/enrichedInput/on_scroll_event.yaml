@@ -4,6 +4,7 @@ steps:
   - echo: The editor reports its scroll offset through onScroll
   - run: ../../fragments/open_scroll_offset_test_screen.yaml
   - run: ../../fragments/set_editor_value.yaml
+  - await: { idle: true, stableFor: 500 }
 
   - when: { platform: android }
     steps:

@@ -1,15 +1,6 @@
 steps:
   - echo: Set the EnrichedText value
-  - tap: { id: set-enriched-text-button }
-  - await: { visible: { id: value-modal-input } }
-  - when: { platform: ios }
-    steps:
-      - tap: { id: value-modal-input }
-      - tool: paste
-        args: { text: "{{var:VALUE}}" }
-  - when: { platform: android }
-    steps:
-      - type: { into: { id: value-modal-input }, text: "{{var:VALUE}}", submit: false }
-  - tap: { id: value-modal-submit-button }
-  - await: { hidden: { id: value-modal-input } }
-  - await: { idle: true, stableFor: 500 }
+  - tool: open-url
+    args: { url: "enriched-example://set-value?{{var:VALUE}}" }
+  - await: { visible: { id: enriched-text } }
+  - await: { idle: true, stableFor: 1000 }

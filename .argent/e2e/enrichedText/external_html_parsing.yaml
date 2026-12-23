@@ -6,6 +6,4 @@ steps:
   - run: ../../fragments/set_enriched_text_value.yaml
 
   - echo: Compare the text with the baseline
-  - await: { visible: { id: enriched-text } }
-  - await: { idle: true, stableFor: 1000 }
   - snapshot: { name: external_html_parsing, cropOn: { id: enriched-text }, maxMismatch: 0.1 }

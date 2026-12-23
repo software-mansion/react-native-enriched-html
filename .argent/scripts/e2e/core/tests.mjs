@@ -107,6 +107,9 @@ export async function discoverTests({ argent, root, cwd, targets, platforms }) {
       id,
       name: path.basename(id),
       accessibility: id.split('/').includes('accessibility'),
+      needsPhotos: fs
+        .readFileSync(path.join(root, file), 'utf8')
+        .includes('insert_image.yaml'),
     };
     for (const p of platforms) if (!req || req.has(p)) result[p].push(test);
   }

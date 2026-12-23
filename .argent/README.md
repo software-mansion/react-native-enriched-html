@@ -301,7 +301,7 @@ Rules for this repo:
 
   | Fragment                       | Does                                                             | Vars                    |
   | ------------------------------ | ---------------------------------------------------------------- | ----------------------- |
-  | `set_editor_value.yaml`        | Set Value modal on the test screen: sets the editor's HTML       | `VALUE`                 |
+  | `set_editor_value.yaml`        | opens a link that sets the test screen's editor HTML             | `VALUE`                 |
   | `set_enriched_text_value.yaml` | the same on the EnrichedText screen                              | `VALUE`                 |
   | `insert_link.yaml`             | toolbar link button, fills the link modal and submits            | `LINK_TEXT`, `LINK_URL` |
   | `insert_image.yaml`            | toolbar image button, picks the sample image in the photo picker | none                    |
@@ -318,13 +318,15 @@ Rules for this repo:
   Maestro's `inputText`. Do not use `type:` on the editor: it taps the centre of its target
   first, which moves the caret inside the editor. `type:` is right for the modals' text
   fields (the fragments use it).
-- **Type or paste.** What a user would type into the editor is always typed, one key at a
-  time: reacting to key presses is what those tests check. HTML for the example app's Set
-  Value modal is only a way to get content into the editor (through `setValue`), and the
-  modal's field is a plain React Native `TextInput`, not ours. So on iOS the
-  `set_editor_value` and `set_enriched_text_value` fragments paste it: typing took about
-  14 s per value there, and keystrokes could go missing in a long one. Android types it,
-  which is fast there and keeps the system's "copied" popup off the screen.
+- **Type, or set through a link.** What a user would type into the editor is always typed,
+  one key at a time: reacting to key presses is what those tests check. HTML that a test
+  only needs as content goes in through `setValue`: the `set_*_value` fragments open
+  `enriched-example://set-value?<html>`, which the example app handles on the test and
+  EnrichedText screens (`useSetValueLink.ts`). That takes about 1 s, the Set Value dialog
+  took 8 to 10 s and now and then lost the pasted text. The editor fragment waits for
+  `values set: 1` in the `editor-status` label, so it works once per launch of the app; for
+  another value wait for `values set: 2`. iOS would ask "Open in EnrichedTextInputExample?"
+  first; the device setup approves the link in advance.
 - **No on-screen keyboard tricks.** Argent cannot tell whether a keyboard is up, so a test
   never depends on it. Tap `blur-button` (top of the test screen) before a snapshot. The
   device setup turns off autocorrection, spell checking, auto-capitalization, predictive
@@ -350,7 +352,8 @@ Rules for this repo:
   element's value). There, check text with `fragments/scripts/assert-screen-text.mjs`
   (`CONTAINS`, `NOT_CONTAINS`, `WAIT_MS`), which reads the screen through `describe`; on
   Android use the normal selectors, in `when: { platform }` blocks. Blur the editor first so
-  the keyboard does not cover `html-output`. Prove an absence check once with an inverted
+  the keyboard does not cover `html-output`. The scripts skip the `editor-status` label, which
+  repeats the text before the caret. Prove an absence check once with an inverted
   probe, so it cannot pass vacuously.
 - **Points inside elements `describe` does not list.** `enriched-text` is a plain View that
   only the e2e selectors see; `fragments/scripts/gesture-at-tree.mjs` takes the same env as
@@ -369,8 +372,9 @@ Rules for this repo:
   "a small part kept moving"; that warning is expected.
 - **Do not wait twice.** An `idle` costs about 2 s in CI. After opening another screen of the
   example app, `await: { visible: ... }` for one of its controls is enough: the app swaps
-  screens without an animation. The `set_*_value`, `insert_link` and `insert_image` fragments
-  already end with an `idle`. Waiting for the typed text itself is no alternative on iOS:
+  screens without an animation. The `set_enriched_text_value`, `insert_link` and
+  `insert_image` fragments already end with an `idle`. `set_editor_value` ends once the
+  editor has reported the new HTML; before a snapshot or a gesture, add an `idle`. Waiting for the typed text itself is no alternative on iOS:
   neither the e2e selectors nor `describe` see the text in the editor there.
 - **Toolbar buttons.** On the test screen the toolbar is a grid inside the `full-screen`
   scroll view, below the editor, and nearly always on screen, also with the keyboard up.

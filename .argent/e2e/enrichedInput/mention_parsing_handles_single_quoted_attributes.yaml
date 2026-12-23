@@ -6,5 +6,5 @@ steps:
   - run: ../../fragments/set_editor_value.yaml
 
   - echo: Compare the editor with the baseline
-  - run: ../../fragments/blur_editor.yaml
+  - await: { idle: true }
   - snapshot: { name: mention_parsing_single_quoted_attributes, cropOn: { id: editor-input }, maxMismatch: 0.1 }

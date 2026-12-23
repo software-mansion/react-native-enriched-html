@@ -10,6 +10,7 @@ import {
 import { Button } from '../components/Button';
 import { ValueModal } from '../components/ValueModal';
 import { enrichedTextHtmlStyle } from '../constants/editorConfig';
+import { useSetValueLink } from '../hooks/useSetValueLink';
 
 type EllipsizeMode = EnrichedTextProps['ellipsizeMode'];
 
@@ -27,6 +28,8 @@ export function EnrichedTextScreen({ onSwitch }: EnrichedTextScreenProps) {
     setHtml(value);
     setIsModalOpen(false);
   };
+
+  useSetValueLink(setHtml);
 
   const handleLinkPress = (e: OnLinkPressEvent) => {
     setHtml(`You pressed the link: ${e.url}`);

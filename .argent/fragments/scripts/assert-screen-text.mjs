@@ -13,7 +13,7 @@
 // Matching is a plain, case-sensitive substring of a `describe` line (its
 // label or value, quotes unescaped as `describe` prints them).
 
-import { argentTool, env } from './lib.mjs';
+import { argentTool, env, screenLines } from './lib.mjs';
 
 const contains = process.env.CONTAINS || '';
 const notContains = process.env.NOT_CONTAINS || '';
@@ -25,7 +25,7 @@ const deadline = Date.now() + waitMs;
 let problems = [];
 for (;;) {
   const { description } = argentTool('describe', { raw: true });
-  const lines = String(description).split('\n');
+  const lines = screenLines(description);
   problems = [];
   if (contains && !lines.some((l) => l.includes(contains)))
     problems.push(`no line on screen contains "${contains}"`);

@@ -17,19 +17,9 @@ steps:
 
   - echo: Relaunch and load two adjacent links that the link regex would match as one
   - run: ../../fragments/open_test_screen.yaml
-  - tap: { id: set-value-button }
-  - await: { visible: { id: value-modal-input } }
-  - when: { platform: ios }
-    steps:
-      - tap: { id: value-modal-input }
-      - tool: paste
-        args: { text: '<html><p><a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end</p></html>' }
-  - when: { platform: android }
-    steps:
-      - type: { into: { id: value-modal-input }, text: '<html><p><a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end</p></html>', submit: false }
-  - tap: { id: value-modal-submit-button }
-  - await: { hidden: { id: value-modal-input } }
-  - await: { idle: true, stableFor: 500 }
+  - tool: open-url
+    args: { url: 'enriched-example://set-value?<html><p><a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end</p></html>' }
+  - await: { text: { in: { id: editor-status }, contains: "values set: 1," } }
 
   - echo: Both links are kept, not merged into one automatic link
   - tap: { id: toggle-html-button }

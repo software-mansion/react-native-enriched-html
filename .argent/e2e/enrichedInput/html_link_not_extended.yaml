@@ -4,6 +4,7 @@ steps:
   - echo: "Regression test: a link loaded from HTML must not be destroyed when the user types immediately after it."
   - run: ../../fragments/open_test_screen.yaml
   - run: ../../fragments/set_editor_value.yaml
+  - await: { idle: true, stableFor: 500 }
 
   - echo: Put the caret right after the link
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.5" } }

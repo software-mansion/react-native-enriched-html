@@ -373,6 +373,7 @@ export const Toolbar: FC<ToolbarProps> = ({
       return (
         <Pressable
           testID="toolbar-text-color"
+          accessibilityState={{ selected: activeFgColor.length > 0 }}
           onPress={() =>
             setOpenPicker((prev) =>
               prev === 'text-color' ? null : 'text-color'
@@ -402,6 +403,7 @@ export const Toolbar: FC<ToolbarProps> = ({
       return (
         <Pressable
           testID="toolbar-bg-color"
+          accessibilityState={{ selected: activeBgColor.length > 0 }}
           onPress={() =>
             setOpenPicker((prev) => (prev === 'bg-color' ? null : 'bg-color'))
           }
@@ -430,6 +432,7 @@ export const Toolbar: FC<ToolbarProps> = ({
       return (
         <Pressable
           testID="toolbar-font-size"
+          accessibilityState={{ selected: activeFontSize > 0 }}
           onPress={() =>
             setOpenPicker((prev) => (prev === 'font-size' ? null : 'font-size'))
           }
@@ -450,6 +453,7 @@ export const Toolbar: FC<ToolbarProps> = ({
       return (
         <Pressable
           testID="toolbar-font-family"
+          accessibilityState={{ selected: activeFontFamily.length > 0 }}
           onPress={() =>
             setOpenPicker((prev) =>
               prev === 'font-family' ? null : 'font-family'

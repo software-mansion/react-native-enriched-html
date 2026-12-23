@@ -4,6 +4,7 @@ steps:
   - echo: Scrollability when the content is set with setValue
   - run: ../../fragments/open_test_screen.yaml
   - run: ../../fragments/set_editor_value.yaml
+  - await: { idle: true, stableFor: 500 }
 
   - when: { platform: ios }
     steps:
