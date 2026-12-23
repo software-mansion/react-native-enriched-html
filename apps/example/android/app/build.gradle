@@ -117,17 +117,3 @@ dependencies {
         implementation jscFlavor
     }
 }
-
-// Run Codegen during development for the example app.
-tasks.register('invokeLibraryCodegen', Exec) {
-  workingDir "$rootDir/../../../"
-  def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
-
-  if (isWindows) {
-    commandLine 'cmd', '/c', 'yarn bob build --target codegen'
-  } else {
-    commandLine 'sh', '-c', 'yarn bob build --target codegen'
-  }
-}
-
-preBuild.dependsOn invokeLibraryCodegen

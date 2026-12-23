@@ -124,9 +124,10 @@
     "@eslint/js": "^9.22.0",
     "@evilmartians/lefthook": "^1.5.0",
     "@playwright/test": "1.58.2",
-    "@react-native-community/cli": "20.2.0",
-    "@react-native/eslint-config": "^0.88.0",
-    "@react-native/jest-preset": "^0.88.0",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native/community-cli-plugin": "0.89.1",
+    "@react-native/eslint-config": "^0.89.1",
+    "@react-native/jest-preset": "^0.89.1",
     "@release-it/conventional-changelog": "^9.0.2",
     "@types/jest": "^29.5.5",
     "@types/node": "^22.20.2",
@@ -144,7 +145,7 @@
     "prettier": "^3.0.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.0",
+    "react-native": "0.89.1",
     "react-native-builder-bob": "^0.43.0",
     "release-it": "^17.10.0",
     "turbo": "^1.10.7",
@@ -152,7 +153,7 @@
   },
   "peerDependencies": {
     "react": "*",
-    "react-native": ">=0.82.0"
+    "react-native": ">=0.84.0"
   },
   "workspaces": [
     "apps/example",
@@ -232,7 +233,6 @@
     "source": "src",
     "output": "lib",
     "targets": [
-      "codegen",
       [
         "module",
         {
@@ -251,10 +251,6 @@
     "name": "ReactNativeEnrichedSpec",
     "type": "components",
     "jsSrcsDir": "src/spec",
-    "outputDir": {
-      "ios": "ios/generated",
-      "android": "android/generated"
-    },
     "android": {
       "javaPackageName": "com.swmansion.enriched"
     },
@@ -263,8 +259,7 @@
         "EnrichedTextView": "EnrichedTextView",
         "EnrichedTextInputView": "EnrichedTextInputView"
       }
-    },
-    "includesGeneratedCode": true
+    }
   },
   "create-react-native-library": {
     "languages": "kotlin-objc",
