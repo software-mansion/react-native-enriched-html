@@ -31,7 +31,12 @@ echo "=== Installing pods ===" >&2
   export LANG=en_US.UTF-8 BUNDLE_FROZEN=true
   cd "$IOS_DIR"
   bundle check >/dev/null 2>&1 || bundle install
-  bundle exec pod install
+  # After a React Native upgrade, pod install stops over the old version's specs
+  # it kept in Pods; without them it reads the new ones
+  if ! bundle exec pod install; then
+    rm -rf 'Pods/Local Podspecs'
+    bundle exec pod install
+  fi
 ) >&2
 
 echo "=== Building EnrichedTextInputExample ($CONFIGURATION, iphonesimulator) ===" >&2
