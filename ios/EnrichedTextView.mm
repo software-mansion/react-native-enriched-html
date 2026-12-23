@@ -2,8 +2,6 @@
 #import "enrichedTextTextView/EnrichedTextTextView.h"
 #import "extensions/LayoutManagerExtension.h"
 #import "extensions/StringExtension.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/EventEmitters.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
 #import "interfaces/EnrichedTextStyleHeaders.h"
 #import "interfaces/LinkData.h"
 #import "interfaces/MentionParams.h"
@@ -18,6 +16,8 @@
 #import <React/RCTConversions.h>
 #import <React/RCTFabricComponentsPlugins.h>
 #import <folly/dynamic.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/EventEmitters.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/Props.h>
 #import <react/utils/ManagedObjectWrapper.h>
 
 using namespace facebook::react;

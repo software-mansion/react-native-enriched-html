@@ -232,7 +232,6 @@
     "source": "src",
     "output": "lib",
     "targets": [
-      "codegen",
       [
         "module",
         {
@@ -251,10 +250,6 @@
     "name": "ReactNativeEnrichedSpec",
     "type": "components",
     "jsSrcsDir": "src/spec",
-    "outputDir": {
-      "ios": "ios/generated",
-      "android": "android/generated"
-    },
     "android": {
       "javaPackageName": "com.swmansion.enriched"
     },
@@ -263,8 +258,7 @@
         "EnrichedTextView": "EnrichedTextView",
         "EnrichedTextInputView": "EnrichedTextInputView"
       }
-    },
-    "includesGeneratedCode": true
+    }
   },
   "create-react-native-library": {
     "languages": "kotlin-objc",

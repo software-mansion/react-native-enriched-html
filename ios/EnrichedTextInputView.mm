@@ -3,9 +3,6 @@
 #import "extensions/ColorExtension.h"
 #import "extensions/LayoutManagerExtension.h"
 #import "extensions/StringExtension.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/EventEmitters.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/RCTComponentViewHelpers.h"
 #import "htmlParser/HtmlParser.h"
 #import "interfaces/ImageAttachment.h"
 #import "interfaces/StyleHeaders.h"
@@ -27,6 +24,9 @@
 #import <React/RCTFabricComponentsPlugins.h>
 #import <React/UIView+React.h>
 #import <folly/dynamic.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/EventEmitters.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/Props.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/RCTComponentViewHelpers.h>
 #import <react/utils/ManagedObjectWrapper.h>
 
 #define GET_STYLE_STATE(TYPE_ENUM)                                             \
