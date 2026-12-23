@@ -19,7 +19,6 @@ class EnrichedTextInputConnectionWrapper(
   target: InputConnection,
   private val reactContext: ReactContext,
   private val editText: EnrichedTextInputView,
-  private val experimentalSynchronousEvents: Boolean,
 ) : InputConnectionWrapper(target, false) {
   private var isBatchEdit = false
   private var key: String? = null
@@ -195,7 +194,6 @@ class EnrichedTextInputConnectionWrapper(
         surfaceId = surfaceId,
         viewId = editText.id,
         key = resolvedKey,
-        experimentalSynchronousEvents = experimentalSynchronousEvents,
       ),
     )
   }

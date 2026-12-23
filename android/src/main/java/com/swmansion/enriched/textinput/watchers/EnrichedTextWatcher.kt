@@ -95,7 +95,6 @@ class EnrichedTextWatcher(
         surfaceId,
         view.id,
         editable,
-        view.experimentalSynchronousEvents,
       ),
     )
   }
