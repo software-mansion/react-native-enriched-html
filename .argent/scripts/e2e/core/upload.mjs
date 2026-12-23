@@ -161,7 +161,7 @@ export async function uploadIosApp({ config, root, rebuild, workDir, say }) {
       }
     );
 
-  let key = await fingerprint('ios', config, root);
+  const key = await fingerprint('ios', config, root);
   const dir = () => path.join(CACHE_DIR, 'ios', key);
   if (!rebuild) {
     const upload = await withGit(async (git) =>
@@ -180,24 +180,10 @@ export async function uploadIosApp({ config, root, rebuild, workDir, say }) {
     return meta?.xcodeVersion === pin && meta.depsInSync === true;
   };
   if (rebuild || !usable()) {
-    // The fingerprint has the lockfiles, not what is installed: bring that up
-    // to date first.
-    if (dependencyProblem(root)) {
-      say('Installing the dependencies the lockfiles ask for');
-      await runOk('yarn', ['install', '--immutable'], { cwd: root });
-      await runOk('pod', ['install'], {
-        cwd: path.join(root, 'apps/example/ios'),
-      });
-      const problem = dependencyProblem(root);
-      if (problem) throw new RunError(problem);
-      const after = await fingerprint('ios', config, root);
-      if (after !== key) {
-        say(
-          'pod install changed Podfile.lock. Commit it, or CI does not find this app.'
-        );
-        key = after;
-      }
-    }
+    // The fingerprint has yarn.lock, not what is installed. (The build itself
+    // installs the pods.)
+    say('Installing the npm packages yarn.lock asks for');
+    await runOk('yarn', ['install', '--immutable'], { cwd: root });
     rebuild = true;
   }
   const logFile = path.join(workDir, 'upload.log');
@@ -211,7 +197,16 @@ export async function uploadIosApp({ config, root, rebuild, workDir, say }) {
       onPhase: say,
       warn: say,
     });
-  if (rebuild) await prepare(true);
+  if (rebuild) {
+    await prepare(true);
+    if ((await fingerprint('ios', config, root)) !== key)
+      throw new RunError(
+        'The build changed files the fingerprint covers, so CI would not find this app.',
+        {
+          hint: 'Most likely pod install updated apps/example/ios/Podfile.lock: commit it and run this again.',
+        }
+      );
+  }
   if (!usable())
     throw new RunError(
       `The build is not usable for CI: ${dependencyProblem(root) ?? 'its Xcode version is unknown'}`

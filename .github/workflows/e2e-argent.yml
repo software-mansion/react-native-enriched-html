@@ -82,6 +82,8 @@ on:
       - 'yarn.lock'
       - 'react-native.config.js'
       - 'apps/example/ios/**'
+      - 'apps/example/Gemfile*'
+      - 'apps/example/.bundle/config'
       - 'apps/example/android/**'
       - 'apps/example/assets/**'
       - 'apps/example/package.json'

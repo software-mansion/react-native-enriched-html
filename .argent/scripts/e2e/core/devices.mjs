@@ -67,16 +67,6 @@ class CloudDevice {
 
   /** Makes sure that the photo a test may pick is in the device's library. */
   async photosReady() {}
-
-  /** What `yarn e2e hold` saves, so later runs can use the held device. */
-  toState() {
-    return { platform: this.platform, leaseId: this.leaseId, info: this.info };
-  }
-
-  restore(state) {
-    Object.assign(this, state);
-    return this;
-  }
 }
 
 export class IosDevice extends CloudDevice {
@@ -85,11 +75,6 @@ export class IosDevice extends CloudDevice {
 
   get id() {
     return `remote:${this.udid}`;
-  }
-
-  async acquire(onPhase) {
-    await this.lease(onPhase);
-    await this.setup(onPhase);
   }
 
   /**
@@ -294,20 +279,6 @@ export class IosDevice extends CloudDevice {
     this.keepalive?.kill();
     await super.release();
   }
-
-  toState() {
-    return {
-      ...super.toState(),
-      udid: this.udid,
-      machine: this.machine,
-      photos: this.photos ? true : undefined, // already added, do not add again
-    };
-  }
-
-  /** Resets the idle timeout of the lease (hold mode pings now and then). */
-  async ping() {
-    await this.argent.run(['cloud', 'keepalive']);
-  }
 }
 
 export class AndroidDevice extends CloudDevice {
@@ -489,15 +460,6 @@ export class AndroidDevice extends CloudDevice {
     const serial = this.serial;
     await super.release();
     if (serial) await run(adbBin(), ['disconnect', serial]).catch(() => {});
-  }
-
-  toState() {
-    return { ...super.toState(), serial: this.serial };
-  }
-
-  async ping() {
-    await this.argent.run(['cloud', 'keepalive']);
-    await run(adbBin(), ['-s', this.serial, 'shell', 'true']);
   }
 }
 

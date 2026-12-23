@@ -23,10 +23,16 @@ if ! command -v xcodebuild >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -d "$IOS_DIR/Pods" ]; then
-  echo "=== Installing pods ===" >&2
-  (cd "$IOS_DIR" && pod install) >&2
-fi
+# Every time, as pods only see files added to ios/ after a pod install. With the
+# CocoaPods of apps/example/Gemfile.lock: another version changes Podfile.lock,
+# and with it the fingerprint.
+echo "=== Installing pods ===" >&2
+(
+  export LANG=en_US.UTF-8 BUNDLE_FROZEN=true
+  cd "$IOS_DIR"
+  bundle check >/dev/null 2>&1 || bundle install
+  bundle exec pod install
+) >&2
 
 echo "=== Building EnrichedTextInputExample ($CONFIGURATION, iphonesimulator) ===" >&2
 # Argent Cloud's machines are Apple Silicon, so arm64 is the only slice we need.

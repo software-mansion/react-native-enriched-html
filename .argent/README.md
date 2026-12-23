@@ -13,8 +13,7 @@ PR without checking it out.
 ## Running the tests: `yarn e2e`
 
 ```
-yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [--pr <number>] [--held]
-yarn e2e hold [--platform ios|android]
+yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [--pr <number>]
 yarn e2e upload-ios-app [--pr <number>] [--rebuild]
 ```
 
@@ -25,7 +24,6 @@ yarn e2e upload-ios-app [--pr <number>] [--rebuild]
 | `--update-baselines` | Record snapshot baselines instead of comparing them. They go straight into `__baselines__/`: review them with `git diff` before committing. |
 | `--rebuild`          | Full native build, even if a cached one fits.                                                                                               |
 | `--pr <number>`      | Run a pull request's code from a temporary git worktree, without switching your checkout. Needs the GitHub CLI (`gh auth login`).           |
-| `--held`             | Run on the devices `yarn e2e hold` holds instead of leasing new ones (see below).                                                           |
 | `-h`, `--help`       | Show the help.                                                                                                                              |
 
 Examples:
@@ -39,14 +37,6 @@ yarn e2e --pr 912                                          # check a PR
 
 A local run never sets a PR's e2e status, also not with `--pr`: only a full CI run does
 (see **CI** below).
-
-**Writing tests: `yarn e2e hold`.** Leasing and setting up a device takes a minute or two
-per run. While you write tests, run `yarn e2e hold` in a second terminal: it leases one
-device per platform, sets it up and keeps it until you press Ctrl-C (at most 3 hours). Then
-`yarn e2e --held <test>` runs on those devices straight away; it still installs this
-checkout's app every time. A held device keeps state between runs (the photo picker's last
-scroll position, a keyboard left open), so run the whole suite without `--held` before
-you commit.
 
 While it runs, finished tests scroll by and a live line per platform shows the test and
 step in progress. At the end you get a summary per platform with a link to each failed test
@@ -129,8 +119,8 @@ not notice an upload; start it again (on a PR, add the label again).
 
 - It needs write access to the repository and the Xcode version in `e2e.config.json`. With
   another Xcode it stops: either switch, or move the pin for everyone.
-- The fingerprint covers the lockfiles, not what is installed. When `node_modules` or the
-  pods do not match them, the command installs them and builds again.
+- The fingerprint covers the lockfiles, not what is installed, so before it builds, the
+  command installs the npm packages of `yarn.lock`.
 - The uploads are public. The command stops if the app contains your home folder's path.
 - Pushes to `main` ignore uploads, so the app `main` caches always comes from CI.
 - Every upload deletes the oldest ones, so that the newest 10 stay (`keepIosUploads` in
@@ -225,7 +215,7 @@ tests.
 The project may hold at most 4 Argent Cloud devices at once (`maxDevices`), across every run
 by anyone. Nothing on Argent Cloud enforces that, so the runs take turns through GitHub:
 CI's e2e jobs queue (one per platform at a time; see the CI section), and a local
-run or `yarn e2e hold` first waits while a CI job holds devices for its platforms, saying
+run first waits while a CI job holds devices for its platforms, saying
 which run (this needs the GitHub CLI, logged in; without it the run goes ahead and says
 so). CI cannot see local runs, so a CI job started during your run does not wait for it:
 keep long local runs for when CI is idle.
@@ -243,7 +233,8 @@ under `accessibility/` run with a large system text size.
 
 Building the native app takes minutes; swapping in new JS takes seconds. So the runner
 fingerprints everything that changes the native build (native sources, the example's native
-projects, `package.json`, `yarn.lock`, the build scripts, the pinned Xcode or ABI) and keeps
+projects, `package.json`, `yarn.lock`, for iOS the example's `Gemfile.lock` with the
+CocoaPods version, the build scripts, the pinned Xcode or ABI) and keeps
 the build in `.argent/cache/<platform>/<fingerprint>/`:
 
 - **Cache hit**: `repack-ios-app.sh` / `repack-android-app.sh` bundle this checkout's JS,
@@ -251,7 +242,9 @@ the build in `.argent/cache/<platform>/<fingerprint>/`:
   signed again with the example's debug keystore).
 - **Cache miss**, or `--rebuild`: `build-ios-app.sh` / `build-android-app.sh` make a full
   Release build (iOS: unsigned simulator build, arm64; Android: one ABI, x86_64, the one
-  Argent Cloud's emulators run), which is then cached.
+  Argent Cloud's emulators run), which is then cached. The iOS build first runs
+  `bundle exec pod install`, which uses the CocoaPods version of `Gemfile.lock` (not the
+  `pod` you have installed) and picks up files added to `ios/`.
 
 A JS change that adds or changes an image asset needs a full Android build; the runner
 notices and builds. CI uses the same fingerprint for its GitHub Actions cache: its build

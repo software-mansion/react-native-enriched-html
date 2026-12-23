@@ -29,6 +29,9 @@ const PLATFORM_PATHS = {
     ':(glob)*.podspec',
     'Package.swift',
     'apps/example/ios',
+    'apps/example/Gemfile', // CocoaPods
+    'apps/example/Gemfile.lock',
+    'apps/example/.bundle/config',
     ':(exclude)apps/example/ios/Pods',
     ':(exclude)apps/example/ios/build',
     '.argent/scripts/build-ios-app.sh',

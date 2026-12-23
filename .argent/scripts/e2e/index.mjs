@@ -10,18 +10,9 @@
 //   --rebuild             Full native build, even if a cached one fits.
 //   --pr <number>         Run a pull request's code from a temporary worktree,
 //                         without switching your checkout.
-//   --held                Run on the devices `yarn e2e hold` holds, instead of
-//                         leasing new ones (the app is reinstalled each run).
 //   --ci                  CI mode: plain output, GitHub job summary, and no
 //                         native builds (the workflow's build jobs make them).
 //   -h, --help            Show this help.
-//
-// Writing tests:
-//   yarn e2e hold [--platform <p>]
-//                         Lease and prepare the devices once and keep them (up
-//                         to 3 h) until you press Ctrl-C. Meanwhile, run
-//                         `yarn e2e --held <test>` as often as you like: no
-//                         leasing or device setup per run.
 //
 // Skipping CI's iOS build (its macOS machines can take hours to get):
 //   yarn e2e upload-ios-app [--pr <number>] [--rebuild]
@@ -74,7 +65,6 @@ import {
 import { createReporter, platformLabel } from './core/ui.mjs';
 import { downloadUpload, printUpload, uploadIosApp } from './core/upload.mjs';
 import {
-  CACHE_DIR,
   PLATFORMS,
   REPO_ROOT,
   RunError,
@@ -115,12 +105,10 @@ function parseArgs(argv) {
     rebuild: false,
     pr: null,
     ci: false,
-    held: false,
   };
   const commands = [
     'fingerprint',
     'build',
-    'hold',
     'wait',
     'upload-ios-app',
     'find-ios-upload',
@@ -157,9 +145,6 @@ function parseArgs(argv) {
       case '--ci':
         opts.ci = true;
         break;
-      case '--held':
-        opts.held = true;
-        break;
       case '-h':
       case '--help':
         help();
@@ -176,8 +161,6 @@ function parseArgs(argv) {
     );
   if (['build', 'wait'].includes(opts.command) && !opts.platform)
     throw new UsageError(`${opts.command} needs --platform`);
-  if (opts.held && (opts.pr || opts.ci))
-    throw new UsageError('--held cannot be used with --pr or --ci.');
   return opts;
 }
 
@@ -296,36 +279,6 @@ async function cmdUploadIosApp(opts) {
   }
 }
 
-// --- held devices (`yarn e2e hold`) ---------------------------------------------------
-
-const HELD_DIR = path.join(CACHE_DIR, 'held');
-const HOLD_MAX_MS = 3 * 60 * 60 * 1000;
-
-function heldFile(p) {
-  return path.join(HELD_DIR, `${p}.json`);
-}
-
-function isAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The device `yarn e2e hold` holds for this platform, or null. */
-function readHeld(p) {
-  try {
-    const state = JSON.parse(fs.readFileSync(heldFile(p), 'utf8'));
-    if (isAlive(state.pid)) return state;
-  } catch {
-    /* none */
-  }
-  fs.rmSync(heldFile(p), { force: true });
-  return null;
-}
-
 async function preflight(config, platforms, note) {
   const argent = await Argent.create({
     config,
@@ -348,107 +301,22 @@ async function preflight(config, platforms, note) {
   return argent;
 }
 
-async function cmdHold(opts) {
-  const config = loadConfig();
-  const platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
-  for (const p of platforms)
-    if (readHeld(p))
-      throw new UsageError(
-        `${platformLabel(p)} is already held by another \`yarn e2e hold\`.`
-      );
-  const say = (p, m) => console.log(`${p ? `[${platformLabel(p)}] ` : ''}${m}`);
-  const argent = await preflight(config, platforms, say);
-  let lastPhase = null;
-  await waitForCi({
-    platforms,
-    onPhase: (t) => t !== lastPhase && say(null, (lastPhase = t)),
-    note: say,
-  });
-  fs.mkdirSync(HELD_DIR, { recursive: true });
-  const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-hold-'));
-  const devices = [];
-  let done = false;
-  const releaseAll = async () => {
-    if (done) return;
-    done = true;
-    clearInterval(pinger);
-    for (const d of devices) fs.rmSync(heldFile(d.platform), { force: true });
-    await Promise.all(devices.map((d) => d.release().catch(() => {})));
-    console.log('Released the devices.');
-  };
-  let pinger = null;
-  const onSignal = async () => {
-    await releaseAll();
-    process.exit(0);
-  };
-  process.on('SIGINT', onSignal);
-  process.on('SIGTERM', onSignal);
-  try {
-    await Promise.all(
-      platforms.map(async (p) => {
-        const logFile = path.join(logDir, `${p}.log`);
-        const device = createDevice(p, {
-          argent,
-          config,
-          log: (m) => say(p, m),
-          logFile,
-        });
-        devices.push(device);
-        await device.acquire((t) => say(p, t));
-        await device.photosReady();
-        fs.writeFileSync(
-          heldFile(p),
-          JSON.stringify({ ...device.toState(), pid: process.pid }, null, 2)
-        );
-        say(p, `holding ${device.info.device} · ${device.info.runtime}`);
-      })
-    );
-  } catch (err) {
-    await releaseAll();
-    throw err;
-  }
-  console.log(
-    `\nHolding the devices for up to ${HOLD_MAX_MS / 3600000} h. Run tests with \`yarn e2e --held <test>\`; press Ctrl-C here to release them.`
-  );
-  pinger = setInterval(
-    () => devices.forEach((d) => d.ping().catch(() => {})),
-    4 * 60 * 1000
-  );
-  await new Promise((resolve) => setTimeout(resolve, HOLD_MAX_MS));
-  await releaseAll();
-}
-
 // --- the run --------------------------------------------------------------------
 
 async function cmdRun(opts) {
   const config = loadConfig();
   const startedAt = new Date();
   const cwd = process.env.INIT_CWD || process.cwd();
-  let platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
-  const held = {};
-  if (opts.held) {
-    for (const p of platforms) held[p] = readHeld(p);
-    if (opts.platform && !held[opts.platform])
-      throw new UsageError(
-        `No ${platformLabel(opts.platform)} device is held. Start \`yarn e2e hold --platform ${opts.platform}\` first.`
-      );
-    platforms = platforms.filter((p) => held[p]);
-    if (!platforms.length)
-      throw new UsageError(
-        'No device is held. Start `yarn e2e hold` in another terminal first.'
-      );
-  }
+  const platforms = opts.platform ? [opts.platform] : [...PLATFORMS];
   // Devices per platform (devicesPerPlatform in .argent/e2e.config.json; no
   // option changes it, so nobody fills Argent Cloud's queue by accident).
   // Argent Cloud lets the project hold maxDevices at once, across every run
   // (CI runs one job per platform at a time). A platform never leases more
   // devices than it has tests.
   const devicesFor = (p) =>
-    opts.held
-      ? 1
-      : typeof config.devicesPerPlatform === 'object'
-        ? (config.devicesPerPlatform[p] ?? 1)
-        : (config.devicesPerPlatform ?? 1);
+    typeof config.devicesPerPlatform === 'object'
+      ? (config.devicesPerPlatform[p] ?? 1)
+      : (config.devicesPerPlatform ?? 1);
   const total = platforms.reduce((n, p) => n + devicesFor(p), 0);
   if (total > config.maxDevices)
     throw new UsageError(
@@ -499,10 +367,9 @@ async function cmdRun(opts) {
   try {
     // --- preflight
     reporter.phase('setup', 'checking argent and Argent Cloud');
-    // Held devices are leased already: only the login matters for them.
-    const argent = await preflight(config, opts.held ? [] : platforms, note);
-    // Take turns with CI for Argent Cloud's devices (held ones are leased).
-    if (!opts.held && !opts.ci)
+    const argent = await preflight(config, platforms, note);
+    // Take turns with CI for Argent Cloud's devices.
+    if (!opts.ci)
       await waitForCi({
         platforms,
         onPhase: (t) => reporter.phase('setup', t),
@@ -595,7 +462,7 @@ async function cmdRun(opts) {
         }
       };
       const release = async (device, key) => {
-        if (held[p] || !devices.has(device)) return;
+        if (!devices.has(device)) return;
         devices.delete(device);
         await device
           .release()
@@ -625,12 +492,9 @@ async function cmdRun(opts) {
             lane: lane.n,
           });
           made.push(device);
-          if (!held[p]) devices.add(device);
+          devices.add(device);
         }
-        if (held[p]) {
-          // `yarn e2e hold` owns the lease and releases it.
-          made[0].restore(held[p]);
-        } else if (p === 'ios') {
+        if (p === 'ios') {
           // One machine for all the simulators (setup() boots each).
           await made[0].lease(onPhase);
           for (const d of made.slice(1)) d.shareLease(made[0]);
@@ -657,10 +521,8 @@ async function cmdRun(opts) {
         const work = async (device, lane) => {
           const phase = (t) => reporter.phase(lane.key, t);
           try {
-            if (!held[p]) {
-              if (p === 'ios') await device.setup(phase);
-              else await device.acquire(phase);
-            }
+            if (p === 'ios') await device.setup(phase);
+            else await device.acquire(phase);
             data.info ??= device.info;
             reporter.device(lane.key, device.info);
             await device.install(app.path, phase);
@@ -883,7 +745,6 @@ try {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.command === 'fingerprint') await cmdFingerprint();
   else if (opts.command === 'build') await cmdBuild(opts);
-  else if (opts.command === 'hold') await cmdHold(opts);
   else if (opts.command === 'wait') await cmdWait(opts);
   else if (opts.command === 'upload-ios-app') await cmdUploadIosApp(opts);
   else if (opts.command === 'find-ios-upload')
