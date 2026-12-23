@@ -23,6 +23,13 @@
 //                         `yarn e2e --held <test>` as often as you like: no
 //                         leasing or device setup per run.
 //
+// Skipping CI's iOS build (its macOS machines can take hours to get):
+//   yarn e2e upload-ios-app [--pr <number>] [--rebuild]
+//                         Upload this checkout's (or the PR's) iOS app for CI,
+//                         building it if no cached build fits. Do it before
+//                         the CI run starts. Needs the pinned Xcode and write
+//                         access to the repository.
+//
 // Each run leases iOS simulators and/or Android emulators from Argent Cloud
 // (see .argent/e2e.config.json for the pinned versions and how many), installs the
 // example app (a cached native build with this checkout's JS swapped in, or a
@@ -35,6 +42,9 @@
 //   build --platform <p>  Build the native app into .argent/cache.
 //   wait --platform <p>   Wait until no other run's e2e job holds Argent Cloud
 //                         devices for the platform (see core/queue.mjs).
+//   find-ios-upload       Print whether the iOS app this commit needs has been
+//                         uploaded, as key=value lines for $GITHUB_OUTPUT.
+//   download-ios-upload   Put that app into .argent/cache.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -62,6 +72,7 @@ import {
   runTest,
 } from './core/tests.mjs';
 import { createReporter, platformLabel } from './core/ui.mjs';
+import { downloadUpload, printUpload, uploadIosApp } from './core/upload.mjs';
 import {
   CACHE_DIR,
   PLATFORMS,
@@ -106,8 +117,16 @@ function parseArgs(argv) {
     ci: false,
     held: false,
   };
-  if (['fingerprint', 'build', 'hold', 'wait'].includes(argv[0]))
-    opts.command = argv.shift();
+  const commands = [
+    'fingerprint',
+    'build',
+    'hold',
+    'wait',
+    'upload-ios-app',
+    'find-ios-upload',
+    'download-ios-upload',
+  ];
+  if (commands.includes(argv[0])) opts.command = argv.shift();
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i];
     let inline = null;
@@ -237,6 +256,44 @@ async function cmdWait(opts) {
             process.env.RUN_URL
           ),
   });
+}
+
+// --- the iOS app for CI (`yarn e2e upload-ios-app`) -----------------------------------
+
+async function cmdUploadIosApp(opts) {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-upload-'));
+  let prInfo = null;
+  const cleanup = async () => {
+    if (prInfo) await cleanupWorktree(prInfo.dir).catch(() => {});
+    fs.rmSync(workDir, { recursive: true, force: true });
+  };
+  process.on('SIGINT', async () => {
+    for (const child of children) child.kill('SIGTERM');
+    await cleanup();
+    process.exit(130);
+  });
+  const say = (m) => console.log(m);
+  try {
+    if (opts.pr)
+      prInfo = await preparePrWorktree(opts.pr, {
+        onPhase: say,
+        logFile: path.join(workDir, 'pr.log'),
+      });
+    await uploadIosApp({
+      config: loadConfig(),
+      root: prInfo?.dir ?? REPO_ROOT,
+      rebuild: opts.rebuild,
+      workDir,
+      say,
+    });
+  } catch (err) {
+    // The log goes away with the work folder.
+    if (err.log) console.error(c.dim(tailOfFile(err.log, 25)));
+    err.log = undefined;
+    throw err;
+  } finally {
+    await cleanup();
+  }
 }
 
 // --- held devices (`yarn e2e hold`) ---------------------------------------------------
@@ -828,6 +885,11 @@ try {
   else if (opts.command === 'build') await cmdBuild(opts);
   else if (opts.command === 'hold') await cmdHold(opts);
   else if (opts.command === 'wait') await cmdWait(opts);
+  else if (opts.command === 'upload-ios-app') await cmdUploadIosApp(opts);
+  else if (opts.command === 'find-ios-upload')
+    await printUpload(loadConfig(), REPO_ROOT);
+  else if (opts.command === 'download-ios-upload')
+    await downloadUpload(loadConfig(), REPO_ROOT);
   else process.exitCode = await cmdRun(opts);
 } catch (err) {
   if (err instanceof UsageError) {

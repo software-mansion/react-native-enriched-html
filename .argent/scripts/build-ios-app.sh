@@ -30,6 +30,10 @@ fi
 
 echo "=== Building EnrichedTextInputExample ($CONFIGURATION, iphonesimulator) ===" >&2
 # Argent Cloud's machines are Apple Silicon, so arm64 is the only slice we need.
+# No debug info, and source paths (__FILE__) relative to the checkout: the app
+# can be uploaded for CI (yarn e2e upload-ios-app), where anyone can download it,
+# and must not carry the paths of the computer that built it.
+PATH_MAP="\"-ffile-prefix-map=$REPO_ROOT=.\""
 xcodebuild \
   -workspace "$IOS_DIR/EnrichedTextInputExample.xcworkspace" \
   -scheme EnrichedTextInputExample \
@@ -39,6 +43,9 @@ xcodebuild \
   -derivedDataPath "$DERIVED_DATA" \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO \
   CODE_SIGNING_ALLOWED=NO \
+  GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+  OTHER_CFLAGS="\$(inherited) $PATH_MAP" \
+  OTHER_CPLUSPLUSFLAGS="\$(inherited) $PATH_MAP" \
   build >&2
 
 [ -d "$APP_PATH" ] || { echo "Error: build finished but $APP_PATH is missing" >&2; exit 1; }

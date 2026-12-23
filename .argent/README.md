@@ -15,6 +15,7 @@ PR without checking it out.
 ```
 yarn e2e [test ...] [--platform ios|android] [--update-baselines] [--rebuild] [--pr <number>] [--held]
 yarn e2e hold [--platform ios|android]
+yarn e2e upload-ios-app [--pr <number>] [--rebuild]
 ```
 
 | Argument / option    | Effect                                                                                                                                      |
@@ -35,6 +36,9 @@ yarn e2e --platform android .argent/e2e/enrichedInput      # one directory, Andr
 yarn e2e --update-baselines .argent/e2e/enrichedInput/inline_styles_visual.yaml
 yarn e2e --pr 912                                          # check a PR
 ```
+
+A local run never sets a PR's e2e status, also not with `--pr`: only a full CI run does
+(see **CI** below).
 
 **Writing tests: `yarn e2e hold`.** Leasing and setting up a device takes a minute or two
 per run. While you write tests, run `yarn e2e hold` in a second terminal: it leases one
@@ -104,6 +108,33 @@ A PR that changes nothing the tests cover (docs, the web example, `.maestro/`, G
 templates, ...) gets a passing status straight away, without a run. The covered paths are
 the ones `ci.yml` uses for its iOS and Android builds, plus `.argent/` and this workflow.
 
+### Skipping the iOS build: `yarn e2e upload-ios-app`
+
+When the native code changed, CI has to build the iOS app first, and GitHub's macOS
+machines can take hours to get. If you have a Mac with the pinned Xcode, upload the app
+instead, **before** you start the CI run:
+
+```sh
+yarn e2e upload-ios-app             # the app of your checkout
+yarn e2e upload-ios-app --pr 912    # the app of a PR
+```
+
+It takes the cached build of your last `yarn e2e` run, or builds the app, and puts it on the
+[`e2e-apps`](https://github.com/software-mansion/react-native-enriched-html/releases/tag/e2e-apps)
+pre-release under its fingerprint. A CI run that needs exactly that fingerprint uses it and
+skips the iOS build; the JS still comes from the commit it tests, so one upload lasts until
+the native code changes. This is optional: without an upload CI builds the app itself. A run
+that already waits for its iOS build does not notice an upload; start it again (on a PR, add
+the label again).
+
+- It needs write access to the repository and the Xcode version in `e2e.config.json`. With
+  another Xcode it stops: either switch, or move the pin for everyone.
+- The fingerprint covers the lockfiles, not what is installed. When `node_modules` or the
+  pods do not match them, the command installs them and builds again.
+- The uploads are public. The command stops if the app contains your home folder's path.
+- Pushes to `main` ignore uploads, so the app `main` caches always comes from CI.
+- Old uploads can be deleted from the release at any time.
+
 ### PRs from forks
 
 A fork's PR gets no secrets, so nothing runs for it and its e2e status never appears:
@@ -116,7 +147,8 @@ gh workflow run e2e-argent.yml -f pr=<number> -f sha=<full commit SHA>
 ```
 
 That run uses `main`'s workflow, tests that commit and sets the PR's status. If the PR has
-newer commits by then, the run stops with an error, so code nobody reviewed never runs. A
+newer commits by then, the run stops with an error, so code nobody reviewed never runs.
+`upload-ios-app --pr` runs the PR's code on your Mac, so review it before that too. A
 new push to the PR needs a new review and a new run.
 
 ### Running it by hand
@@ -222,7 +254,8 @@ the build in `.argent/cache/<platform>/<fingerprint>/`:
 
 A JS change that adds or changes an image asset needs a full Android build; the runner
 notices and builds. CI uses the same fingerprint for its GitHub Actions cache: its build
-jobs fill it (iOS on macOS, Android on Linux), and the test jobs only repack. The cache
+jobs fill it (iOS on macOS, Android on Linux), or an uploaded iOS app replaces the build
+(`yarn e2e upload-ios-app`, see **CI**), and the test jobs only repack. The cache
 keeps the last two builds per platform.
 
 Both test jobs run on Linux: GitHub's macOS machines can take hours to get. iOS screenshots

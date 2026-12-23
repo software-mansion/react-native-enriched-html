@@ -50,6 +50,16 @@ const PLATFORM_PINS = {
   android: (config) => [`abi=${config.android.abi}`],
 };
 
+/** Uncommitted changes to the files of the fingerprint (`git status` lines). */
+export async function nativeChanges(platform, root) {
+  const res = await run(
+    'git',
+    ['status', '--porcelain', '--', ...COMMON, ...PLATFORM_PATHS[platform]],
+    { cwd: root }
+  );
+  return res.stdout.split('\n').filter(Boolean);
+}
+
 export async function fingerprint(platform, config, root) {
   const specs = [...COMMON, ...PLATFORM_PATHS[platform]];
   const res = await run(

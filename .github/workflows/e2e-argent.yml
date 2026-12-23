@@ -27,7 +27,9 @@
 # Flow (see .argent/README.md):
 #   prepare         (ubuntu)  what to test; pending status; fingerprint the native
 #                             code; look up the cached apps
-#   build-ios       (macOS)   only on a cache miss: build the iOS app, cache it
+#   build-ios       (macOS)   only on a cache miss: build the iOS app, cache it.
+#                             Skipped too when someone uploaded the app this
+#                             commit needs (`yarn e2e upload-ios-app`)
 #   build-android   (ubuntu)  only on a cache miss: build the Android APK, cache it
 #   e2e-ios,        (ubuntu)  restore the app, swap in this commit's JS, run the
 #   e2e-android               tests on cloud devices. Each waits only for its own
@@ -124,6 +126,7 @@ jobs:
       xcode-version: ${{ steps.fp.outputs.xcode-version }}
       argent-version: ${{ steps.fp.outputs.argent-version }}
       ios-hit: ${{ steps.ios.outputs.cache-hit }}
+      ios-uploaded: ${{ steps.ios-upload.outputs.ios-uploaded }}
       android-hit: ${{ steps.android.outputs.cache-hit }}
       platforms: ${{ steps.platforms.outputs.list }}
     steps:
@@ -254,12 +257,25 @@ jobs:
           lookup-only: true
           enableCrossOsArchive: true
 
+      # An app from a developer's Mac, which saves the wait for a macOS machine.
+      # Not on pushes to main: the app main caches always comes from CI.
+      - name: Look for an uploaded iOS app
+        id: ios-upload
+        if: github.event_name != 'push' && steps.ios.outputs.cache-hit != 'true' && contains(steps.platforms.outputs.list, 'ios')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .argent/scripts/e2e/index.mjs find-ios-upload | tee -a "$GITHUB_OUTPUT"
+
       - name: Report
+        env:
+          UPLOADED_BY: ${{ steps.ios-upload.outputs.ios-uploaded-by }}
         run: |
           for p in ios android; do
             hit=$([ "$p" = ios ] && echo "${{ steps.ios.outputs.cache-hit }}" || echo "${{ steps.android.outputs.cache-hit }}")
             if [ "$hit" = "true" ]; then
               echo "- $p: native code unchanged, reusing the cached app." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$p" = ios ] && [ -n "$UPLOADED_BY" ]; then
+              echo "- ios: using the app uploaded by $UPLOADED_BY." >> "$GITHUB_STEP_SUMMARY"
             else
               echo "- $p: no cached app for this native code, building it." >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -268,7 +284,7 @@ jobs:
   build-ios:
     name: Build the iOS app (cache miss only)
     needs: prepare
-    if: (needs.prepare.outputs.run-tests == 'true' || github.event_name == 'push') && needs.prepare.outputs.ios-hit != 'true' && contains(needs.prepare.outputs.platforms, 'ios')
+    if: (needs.prepare.outputs.run-tests == 'true' || github.event_name == 'push') && needs.prepare.outputs.ios-hit != 'true' && needs.prepare.outputs.ios-uploaded != 'true' && contains(needs.prepare.outputs.platforms, 'ios')
     # The Xcode 27 image: macos-26 has no Xcode 27, which .argent/e2e.config.json pins.
     runs-on: xcode-27
     timeout-minutes: 90
@@ -352,7 +368,7 @@ jobs:
   e2e-ios:
     name: E2E tests (ios)
     needs: [prepare, build-ios]
-    # Runs after the build, also when that was skipped (cache hit). A failed
+    # Runs after the build, also when that was skipped (cached or uploaded). A failed
     # build fails the job in its first step.
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run-tests == 'true' && contains(needs.prepare.outputs.platforms, 'ios') }}
     # Holds the Argent Cloud key. It has no reviewers, so nothing waits here.
@@ -417,7 +433,14 @@ jobs:
       - name: Install Argent
         run: npm install -g @swmansion/argent@${{ needs.prepare.outputs.argent-version }}
 
+      - name: Download the uploaded iOS app
+        if: env.E2E_PLATFORM == 'ios' && needs.prepare.outputs.ios-uploaded == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .argent/scripts/e2e/index.mjs download-ios-upload
+
       - name: Restore the app from the cache
+        if: env.E2E_PLATFORM != 'ios' || needs.prepare.outputs.ios-uploaded != 'true'
         uses: actions/cache/restore@v5
         with:
           path: .argent/cache/${{ env.E2E_PLATFORM }}/${{ env.APP_KEY }}

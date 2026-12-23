@@ -30,12 +30,48 @@ const ARTIFACT = {
   },
 };
 
-function readMeta(dir) {
+export function readMeta(dir) {
   try {
     return JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
   } catch {
     return null;
   }
+}
+
+/** The version of the selected Xcode, or null. */
+export async function localXcodeVersion() {
+  const res = await run('xcodebuild', ['-version']);
+  return res.stdout.match(/Xcode (\S+)/)?.[1] ?? null;
+}
+
+/**
+ * Why the installed npm packages or pods are not the ones of the lockfiles, or
+ * null. The fingerprint only covers the lockfiles.
+ */
+export function dependencyProblem(root) {
+  const read = (file) => {
+    try {
+      return fs.readFileSync(path.join(root, file), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const state = read('node_modules/.yarn-state.yml');
+  if (!state) return 'node_modules is not installed (yarn install).';
+  const locked = new Set(
+    [...(read('yarn.lock') ?? '').matchAll(/^ {2}resolution: "(.+)"$/gm)].map(
+      (m) => m[1]
+    )
+  );
+  const stale = [...state.matchAll(/^"(.+)":$/gm)]
+    .map((m) => m[1].replace(/@virtual:[0-9a-f]+#/, '@'))
+    .find((pkg) => pkg.includes('@npm:') && !locked.has(pkg));
+  if (stale)
+    return `node_modules has ${stale}, which yarn.lock does not (yarn install).`;
+  const pods = read('apps/example/ios/Pods/Manifest.lock');
+  if (!pods || pods !== read('apps/example/ios/Podfile.lock'))
+    return 'The installed pods are not the ones of Podfile.lock (pod install).';
+  return null;
 }
 
 function prune(platformDir, keep) {
@@ -66,17 +102,16 @@ async function build(
   { config, root, key, logFile, onPhase, stream, warn }
 ) {
   const spec = ARTIFACT[platform];
+  let xcodeVersion;
   if (platform === 'ios') {
     if (process.platform !== 'darwin')
       throw new RunError('Building the iOS app needs macOS with Xcode.');
     // The SDK an app is built with changes some UIKit behaviour, so local and
     // CI builds should come from the same Xcode.
-    const xcode = (await run('xcodebuild', ['-version'])).stdout.match(
-      /Xcode (\S+)/
-    )?.[1];
-    if (xcode && xcode !== config.ios.xcodeVersion) {
+    xcodeVersion = await localXcodeVersion();
+    if (xcodeVersion && xcodeVersion !== config.ios.xcodeVersion) {
       warn?.(
-        `Building with Xcode ${xcode}, but the e2e setup is pinned to Xcode ${config.ios.xcodeVersion} (.argent/e2e.config.json). Screenshots may differ from CI's.`
+        `Building with Xcode ${xcodeVersion}, but the e2e setup is pinned to Xcode ${config.ios.xcodeVersion} (.argent/e2e.config.json). Screenshots may differ from CI's.`
       );
     }
   }
@@ -102,6 +137,11 @@ async function build(
     key,
     builtAt: new Date().toISOString(),
     assetsHash: parseOut(res.stdout, 'ASSETS_HASH'),
+    // What `yarn e2e upload-ios-app` needs to know about a cached build.
+    ...(platform === 'ios' && {
+      xcodeVersion,
+      depsInSync: !dependencyProblem(root),
+    }),
   };
   fs.writeFileSync(
     path.join(dir, 'meta.json'),
