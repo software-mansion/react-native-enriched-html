@@ -3,10 +3,10 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tool: keyboard
     args: { text: "mentions #gen @J" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'mentions #gen @J"' } }
 
   - echo: The user mention popup is open
   - run: ../../fragments/blur_editor.yaml

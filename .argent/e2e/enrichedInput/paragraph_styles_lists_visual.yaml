@@ -1,74 +1,75 @@
+version: 3
 steps:
   - echo: Visually validates rendering of all list types
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Ordered list
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: true } }
   - tool: keyboard
     args: { text: "First" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First⏎"' } }
   - tool: keyboard
     args: { text: "Second" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second⏎"' } }
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: false } }
 
   - echo: Normal paragraph
   - tool: keyboard
     args: { text: "Normal" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Normal"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Normal⏎"' } }
 
   - echo: Unordered list
   - tap: { id: toolbar-unordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-unordered-list, selected: true } }
   - tool: keyboard
     args: { text: "First" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First⏎"' } }
   - tool: keyboard
     args: { text: "Second" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second⏎"' } }
   - tap: { id: toolbar-unordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-unordered-list, selected: false } }
 
   - echo: Normal paragraph
   - tool: keyboard
     args: { text: "Normal" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Normal"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Normal⏎"' } }
 
   - echo: Checkbox list
   - tap: { id: toolbar-checkbox-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-checkbox-list, selected: true } }
   - tool: keyboard
     args: { text: "First" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First⏎"' } }
   - tool: keyboard
     args: { text: "Second" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second"' } }
 
   - echo: Grow the editor to its max size
   - tap: { id: size-max-button }

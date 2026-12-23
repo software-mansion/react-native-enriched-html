@@ -1,26 +1,27 @@
+version: 3
 steps:
   - echo: "PR #306: fix: handle conflicts between paragraphs"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Code block line, then an H1 line
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: true } }
   - tool: keyboard
     args: { text: "Code text" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code text"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code text⏎"' } }
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: false } }
   - tap: { id: toolbar-heading-1 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-1, selected: true } }
   - tool: keyboard
     args: { text: "H1" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H1"' } }
 
   - echo: Caret at the start of the H1 line, merge it into the code block
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.75" } }
@@ -47,7 +48,7 @@ steps:
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Inline code" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Inline code"' } }
 
   - echo: Caret at the start of the second line, merge it into the code block
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.75" } }

@@ -13,7 +13,7 @@ steps:
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: " extra" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: ' extra"' } }
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml

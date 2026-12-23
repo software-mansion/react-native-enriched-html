@@ -1,176 +1,177 @@
+version: 3
 steps:
   - echo: Validates custom font size and font family on plain text, inline styles, and paragraph styles.
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: "Section 1: plain text with custom fonts"
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-size }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-size }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-size-clear } }
   - tap: { id: font-size-24 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-size, selected: true } }
   - tool: keyboard
     args: { text: "24px plain" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: '24px plain"' } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-size }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-size }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-size-clear } }
   - tap: { id: font-size-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-size, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: '24px plain "' } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-Nunito-Bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: true } }
   - tool: keyboard
     args: { text: "Bold family" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: '24px plain Bold family"' } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: '24px plain Bold family "' } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-size }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-size }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-size-clear } }
   - tap: { id: font-size-32 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-size, selected: true } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-Courier }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: true } }
   - tool: keyboard
     args: { text: "32 Courier" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'x plain Bold family 32 Courier"' } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-size }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-size }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-size-clear } }
   - tap: { id: font-size-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-size, selected: false } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: ' plain Bold family 32 Courier "' } }
 
   - echo: "Section 2: inline styles with custom fonts"
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: true } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-size }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-size }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-size-clear } }
   - tap: { id: font-size-20 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-size, selected: true } }
   - tool: keyboard
     args: { text: "Bold 20px" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'ld family 32 Courier Bold 20px"' } }
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: false } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-size }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-size }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-size-clear } }
   - tap: { id: font-size-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-size, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'd family 32 Courier Bold 20px "' } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: true } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-Nunito-Italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: true } }
   - tool: keyboard
     args: { text: "Italic family" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'ourier Bold 20px Italic family"' } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: false } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'urier Bold 20px Italic family "' } }
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: true } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-CascadiaCode-Bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: true } }
   - tool: keyboard
     args: { text: "Code bold" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'd 20px Italic family Code bold"' } }
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: false } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: ' 20px Italic family Code bold "' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: '20px Italic family Code bold ⏎"' } }
 
   - echo: "Section 3: paragraph styles with custom fonts"
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: true } }
   - when: { platform: android }
     steps:
       - scroll-to: { target: { id: toolbar-font-family }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-font-family }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: font-family-clear } }
   - tap: { id: font-family-CascadiaCode-Regular }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-font-family, selected: true } }
   - tool: keyboard
     args: { text: "Quote code family" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote code family"' } }
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml

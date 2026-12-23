@@ -2,6 +2,7 @@ steps:
   - echo: Insert a link
   - tap: { id: toolbar-link }
   - await: { visible: { id: link-modal-submit-button } }
+  - await: { idle: true }
   - type: { into: { id: link-modal-text-input }, text: "{{var:LINK_TEXT}}", clear: true, submit: false }
   - type: { into: { id: link-modal-url-input }, text: "{{var:LINK_URL}}", submit: false }
   - tap: { id: link-modal-submit-button }

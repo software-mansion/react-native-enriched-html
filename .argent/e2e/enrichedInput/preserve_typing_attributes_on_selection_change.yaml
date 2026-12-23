@@ -1,26 +1,27 @@
+version: 3
 steps:
   - echo: Typing attributes are preserved on selection changes
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: true } }
   - tool: keyboard
     args: { text: "bold text" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'bold text"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'bold text⏎"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'bold text⏎⏎"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'bold text⏎⏎⏎"' } }
   - tool: keyboard
     args: { text: "another line" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'another line"' } }
 
   - echo: Select a word on the last line, then put the caret at the end of the first line
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.75", GESTURE: double-tap, UNTIL: Copy } }

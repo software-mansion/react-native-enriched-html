@@ -1,34 +1,35 @@
+version: 3
 steps:
   - echo: "Fix: merge inline styles with plain text"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: First line in bold, italic and underline
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: true } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: true } }
   - tap: { id: toolbar-underline }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-underline, selected: true } }
   - tool: keyboard
     args: { text: "First line" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First line"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First line⏎"' } }
 
   - echo: Second line in plain text
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: false } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: false } }
   - tap: { id: toolbar-underline }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-underline, selected: false } }
   - tool: keyboard
     args: { text: "Second line" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second line"' } }
 
   - echo: Put the caret at the start of the second line and merge it into the first
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.75" } }

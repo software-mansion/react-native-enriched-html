@@ -1,18 +1,19 @@
+version: 3
 steps:
   - echo: "PR #401: fix(Android): newline insertion in lists"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: An ordered list item with the caret in the middle of a long word
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: true } }
   - when: { platform: android }
     steps:
       - tool: keyboard
         args: { text: "XXXXXXXXXXXXXXXXXXXXXXXX" }
-      - await: { idle: true, stableFor: 500 }
+      - await: { text: { in: { id: editor-status }, contains: 'XXXXXXXXXXXXXXXXXXXXXXXX"' } }
       - tap: { id: editor-input }
       - await: { idle: true, stableFor: 500 }
   - when: { platform: ios }
@@ -20,7 +21,7 @@ steps:
       - echo: "iOS puts the caret on a word boundary: type two words, tap between them and delete the space"
       - tool: keyboard
         args: { text: "XXXXXXXXXXX XXXXXXXXXXXXX" }
-      - await: { idle: true, stableFor: 500 }
+      - await: { text: { in: { id: editor-status }, contains: 'XXXXXXXXXXX XXXXXXXXXXXXX"' } }
       - tap: { id: editor-input }
       - await: { idle: true, stableFor: 500 }
       - tool: keyboard

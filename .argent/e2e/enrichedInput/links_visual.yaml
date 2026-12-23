@@ -6,10 +6,10 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tool: keyboard
     args: { text: "swmansion.com" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'swmansion.com"' } }
 
   - echo: "Copy the automatic link: pasting it breaks the automatic link"
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.2", Y: "0.5", GESTURE: double-tap, UNTIL: Copy } }
@@ -34,10 +34,10 @@ steps:
   - echo: Type on a new line and paste after it
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'm⏎"' } }
   - tool: keyboard
     args: { text: "swm" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'swm"' } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.75", GESTURE: long-press } }
   - await: { visible: { text: { equals: Paste } } }
   - tap: { text: { equals: Paste } }

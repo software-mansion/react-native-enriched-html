@@ -1,133 +1,134 @@
+version: 3
 steps:
   - echo: Validates custom colors on plain text, inline styles, and paragraph styles.
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: "Section 1: plain text with colors"
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FF0000 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: true } }
   - tool: keyboard
     args: { text: "Red text" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Red text"' } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Red text "' } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FFFF00 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: true } }
   - tool: keyboard
     args: { text: "Yellow back" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Red text Yellow back"' } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Red text Yellow back "' } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FF0000 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: true } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FFFF00 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: true } }
   - tool: keyboard
     args: { text: "Red+Yellow" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'ed text Yellow back Red+Yellow"' } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: false } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'd text Yellow back Red+Yellow "' } }
 
   - echo: "Section 2: inline styles with colors"
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: true } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FF0000 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: true } }
   - tool: keyboard
     args: { text: "Bold red" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'ellow back Red+Yellow Bold red"' } }
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: false } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'llow back Red+Yellow Bold red "' } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: true } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FFFF00 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: true } }
   - tool: keyboard
     args: { text: "Italic yellow back" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'ow Bold red Italic yellow back"' } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: false } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'w Bold red Italic yellow back "' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: ' Bold red Italic yellow back ⏎"' } }
 
   - echo: "Section 3: paragraph styles with colors"
   - tap: { id: toolbar-heading-5 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-5, selected: true } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FF0000 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: true } }
   - tool: keyboard
     args: { text: "H5 red" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H5 red"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H5 red⏎"' } }
   - tap: { id: toolbar-text-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-text-color, selected: false } }
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: true } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-FFFF00 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: true } }
   - tool: keyboard
     args: { text: "Quote yellow back" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote yellow back"' } }
   - tap: { id: toolbar-bg-color }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: color-swatch-clear } }
   - tap: { id: color-swatch-clear }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bg-color, selected: false } }
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml

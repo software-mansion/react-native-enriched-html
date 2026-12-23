@@ -7,10 +7,10 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tool: keyboard
     args: { text: "Hello " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Hello "' } }
   - run: ../../fragments/insert_link.yaml
 
   - echo: The HTML output has the URL escaped, never raw

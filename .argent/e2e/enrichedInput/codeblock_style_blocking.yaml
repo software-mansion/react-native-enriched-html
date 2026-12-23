@@ -5,14 +5,14 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Type a link-like word in a code block
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: true } }
   - tool: keyboard
     args: { text: "ABC example.com" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'ABC example.com"' } }
 
   - echo: Inline style, link and mention buttons are disabled
   - assert: { visible: { id: toolbar-bold, disabled: true } }

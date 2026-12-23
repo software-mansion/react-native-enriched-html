@@ -1,25 +1,26 @@
+version: 3
 steps:
   - echo: "PR #410: fix: remove applying typing attr when toggling checkbox"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Checkbox list with two items
   - tap: { id: toolbar-checkbox-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-checkbox-list, selected: true } }
   - tool: keyboard
     args: { text: "Item one" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Item one"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Item one⏎"' } }
   - tool: keyboard
     args: { text: "Item two" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Item two"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Item two⏎"' } }
 
   - echo: Leave the list and type a plain paragraph
   - tool: keyboard
@@ -27,10 +28,10 @@ steps:
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Plain text" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain text"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain text⏎"' } }
 
   - echo: Toggle a checkbox by tapping it inside the editor
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.14", Y: "0.37" } }

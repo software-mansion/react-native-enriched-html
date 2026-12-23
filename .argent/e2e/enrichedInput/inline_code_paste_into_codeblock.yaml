@@ -4,21 +4,21 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: A line of inline code, then an empty code block below it
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: true } }
   - tool: keyboard
     args: { text: "code" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'code"' } }
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: false } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'code⏎"' } }
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: true } }
 
   - echo: Select the inline code word and copy it
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.3", GESTURE: double-tap, UNTIL: Copy } }

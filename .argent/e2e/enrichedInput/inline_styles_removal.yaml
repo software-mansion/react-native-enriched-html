@@ -1,32 +1,33 @@
+version: 3
 steps:
   - echo: "PR #672: fix: removing inline styles"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Two lines in bold, italic, underline and strikethrough
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: true } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: true } }
   - tap: { id: toolbar-underline }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-underline, selected: true } }
   - tap: { id: toolbar-strikethrough }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-strikethrough, selected: true } }
   - tool: keyboard
     args: { text: "First line" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First line"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'First line⏎"' } }
   - tool: keyboard
     args: { text: "Second line" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Second line"' } }
 
   - echo: A code block on the second line removes its inline styles
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: true } }
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml

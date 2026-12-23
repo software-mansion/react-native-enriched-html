@@ -1,28 +1,29 @@
+version: 3
 steps:
   - echo: "PR #430: fix(Android): removing paragraph styles"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Blockquote with three lines
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: true } }
   - tool: keyboard
     args: { text: "A" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'A"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'A⏎"' } }
   - tool: keyboard
     args: { text: "B" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'B"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'B⏎"' } }
   - tool: keyboard
     args: { text: "C" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'C"' } }
 
   - echo: Tap the second line
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.4", Y: "0.5" } }

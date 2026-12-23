@@ -1,28 +1,29 @@
+version: 3
 steps:
   - echo: "PR #359: fix: android span watcher"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: An ordered list A, B, C
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: true } }
   - tool: keyboard
     args: { text: "A" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'A"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'A⏎"' } }
   - tool: keyboard
     args: { text: "B" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'B"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'B⏎"' } }
   - tool: keyboard
     args: { text: "C" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'C"' } }
 
   - echo: Put the caret on the second line and empty it, removing its list item
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5" } }

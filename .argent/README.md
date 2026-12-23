@@ -201,7 +201,8 @@ lease after 15 idle minutes.
 
 Every lease is a wiped device, so the runner prepares it each time: keyboard settings (no
 autocorrection, spell checking or auto-capitalization on iOS; no soft keyboard and no spell
-checker on Android, no animations), the sample image in the gallery, and the app. Tests
+checker on Android, no animations), the sample image in the gallery (on iOS only
+on a simulator that gets a test with photos), and the app. Tests
 under `accessibility/` run with a large system text size.
 
 ### The app: a cached native build plus this checkout's JS
@@ -362,20 +363,40 @@ Rules for this repo:
   inside an element until a number on screen (the scroll offset) reaches a value, like
   Maestro's `repeat` / `while`. On Android a swipe with nothing left to scroll acts as a tap
   and moves the caret, so a fixed number of swipes is flaky.
-- **`disabled` and `equals` selectors** need `version: 3` at the top of the test file.
-- **Let the editor catch up.** Put `await: { idle: true, stableFor: 500 }` after every tap
-  on the editor or a toolbar button, and after every `tool: keyboard` step. On an Argent Cloud
-  simulator the keyboard step returns once the keystrokes are sent, not once the app has
-  them, so without the wait a following tap overtakes them: styles land on the wrong words,
-  and Enter presses go missing. A Release build does not change that. `stableFor: 500` keeps
-  the wait from settling in a gap between keystrokes. `idle` reports the blinking caret as
-  "a small part kept moving"; that warning is expected.
-- **Do not wait twice.** An `idle` costs about 2 s in CI. After opening another screen of the
-  example app, `await: { visible: ... }` for one of its controls is enough: the app swaps
-  screens without an animation. The `set_enriched_text_value`, `insert_link` and
+- **`selected`, `disabled` and `equals` selectors** need `version: 3` at the top of the test file.
+- **Let the editor catch up.** On an Argent Cloud simulator the keyboard step returns once
+  the keystrokes are sent, not once the app has them, so without a wait a following tap
+  overtakes them: styles land on the wrong words, and Enter presses go missing. So after
+  every tap on the editor or a toolbar button, and after every `tool: keyboard` step, wait
+  for what the app reports (0.2 to 1 s; an `idle` costs about 2 s in CI):
+
+  | After                        | Wait for                                                                                   |
+  | ---------------------------- | ------------------------------------------------------------------------------------------ |
+  | the first tap on the editor  | `await: { text: { in: { id: editor-status }, contains: focused } }`                        |
+  | typing `Item`                | `await: { text: { in: { id: editor-status }, contains: 'Item"' } }`                        |
+  | Enter after `Item`           | `await: { text: { in: { id: editor-status }, contains: 'Item⏎"' } }`                       |
+  | a toolbar button             | `await: { visible: { id: toolbar-bold, selected: true } }` (`false` when it was on)        |
+  | a colour or font button      | `await: { visible: { id: color-swatch-clear } }` (`font-size-clear`, `font-family-clear`)  |
+  | a colour or font in the list | `await: { visible: { id: toolbar-text-color, selected: true } }` (`false` after `…-clear`) |
+
+  `editor-status` is a small label at the top of the test screen (`useEditorStatus.ts`):
+  `focused, values set: 1, caret after "Hello⏎World"`. It shows the last 40 characters before
+  the caret, with `⏎` for a new line. The closing quote in the examples makes sure that the
+  caret is right after the text.
+
+- **Wait for a change.** Such a wait only works when its condition is false before the step:
+  otherwise it passes at once and the next step overtakes the app. Matching ignores case. When
+  the state before is not certain, use `await: { idle: true, stableFor: 500 }`: after
+  backspace, a second Enter in an empty list item (it ends the list, the text stays the
+  same), a gesture that moves the caret, or a paste, and before a gesture that aims at a
+  point in the editor. `idle` reports the blinking caret as "a small part kept moving"; that
+  warning is expected.
+- **Do not wait twice.** After opening another screen of the example app,
+  `await: { visible: ... }` for one of its controls is enough: the app swaps screens without
+  an animation. The app's dialogs do slide in, so wait for one with `visible` and then an
+  `idle` before tapping its fields. The `set_enriched_text_value`, `insert_link` and
   `insert_image` fragments already end with an `idle`. `set_editor_value` ends once the
-  editor has reported the new HTML; before a snapshot or a gesture, add an `idle`. Waiting for the typed text itself is no alternative on iOS:
-  neither the e2e selectors nor `describe` see the text in the editor there.
+  editor has reported the new HTML; before a snapshot or a gesture, add an `idle`.
 - **Toolbar buttons.** On the test screen the toolbar is a grid inside the `full-screen`
   scroll view, below the editor, and nearly always on screen, also with the keyboard up.
   Tap a button directly: a `tap` on a target that is covered or off screen fails and says

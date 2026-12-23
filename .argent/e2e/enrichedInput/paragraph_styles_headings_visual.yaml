@@ -1,66 +1,67 @@
+version: 3
 steps:
   - echo: Visually validates rendering of all heading levels (H1–H6)
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Heading 1
   - tap: { id: toolbar-heading-1 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-1, selected: true } }
   - tool: keyboard
     args: { text: "H1" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H1"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H1⏎"' } }
 
   - echo: Heading 2
   - tap: { id: toolbar-heading-2 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-2, selected: true } }
   - tool: keyboard
     args: { text: "H2" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H2"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H2⏎"' } }
 
   - echo: Heading 3
   - tap: { id: toolbar-heading-3 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-3, selected: true } }
   - tool: keyboard
     args: { text: "H3" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H3"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H3⏎"' } }
 
   - echo: Heading 4
   - tap: { id: toolbar-heading-4 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-4, selected: true } }
   - tool: keyboard
     args: { text: "H4" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H4"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H4⏎"' } }
 
   - echo: Heading 5
   - tap: { id: toolbar-heading-5 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-5, selected: true } }
   - tool: keyboard
     args: { text: "H5" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H5"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H5⏎"' } }
 
   - echo: Heading 6
   - tap: { id: toolbar-heading-6 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-6, selected: true } }
   - tool: keyboard
     args: { text: "H6" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'H6"' } }
 
   - echo: Grow the editor to its max size
   - tap: { id: size-max-button }

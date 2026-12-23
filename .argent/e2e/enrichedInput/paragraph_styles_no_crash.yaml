@@ -1,76 +1,77 @@
+version: 3
 steps:
   - echo: "PR #450: fix(iOS): nil NSParagraphStyle crashes"
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Unordered paragraph, then toggle it off
   - tap: { id: toolbar-unordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-unordered-list, selected: true } }
   - tool: keyboard
     args: { text: "Unordered" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Unordered"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Unordered⏎"' } }
   - tap: { id: toolbar-unordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-unordered-list, selected: false } }
 
   - echo: Ordered paragraph, then toggle it off
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: true } }
   - tool: keyboard
     args: { text: "Ordered" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Ordered"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Ordered⏎"' } }
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: false } }
 
   - echo: Checkbox paragraph, then toggle it off
   - tap: { id: toolbar-checkbox-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-checkbox-list, selected: true } }
   - tool: keyboard
     args: { text: "Checkbox" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Checkbox"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Checkbox⏎"' } }
   - tap: { id: toolbar-checkbox-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-checkbox-list, selected: false } }
 
   - echo: Code paragraph, then toggle it off
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: true } }
   - tool: keyboard
     args: { text: "Code" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code⏎"' } }
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: false } }
 
   - echo: Quote paragraph, then toggle it off
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: true } }
   - tool: keyboard
     args: { text: "Quote" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote⏎"' } }
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: false } }
 
   - echo: Heading 1
   - tap: { id: toolbar-heading-1 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-1, selected: true } }
   - tool: keyboard
     args: { text: "Heading" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Heading"' } }
 
   - echo: The editor is still there
   - assert: { visible: { id: editor-input } }

@@ -1,60 +1,61 @@
+version: 3
 steps:
   - echo: Visually validates text alignment rendering
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Left-aligned text
   - tool: keyboard
     args: { text: "Left aligned" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Left aligned"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Left aligned⏎"' } }
 
   - echo: Centre-aligned text
   - tap: { id: toolbar-align-center }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Centre aligned" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Centre aligned"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Centre aligned⏎"' } }
 
   - echo: Heading 6
   - tap: { id: toolbar-heading-6 }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-heading-6, selected: true } }
   - tool: keyboard
     args: { text: "Heading 6" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Heading 6"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Heading 6⏎"' } }
 
   - echo: Right-aligned text
   - tap: { id: toolbar-align-right }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Right aligned" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Right aligned"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Right aligned⏎"' } }
 
   - echo: Ordered list with right-aligned items
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: true } }
   - tool: keyboard
     args: { text: "Element 1" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Element 1"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Element 1⏎"' } }
   - tool: keyboard
     args: { text: "Element 2" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Element 2"' } }
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml

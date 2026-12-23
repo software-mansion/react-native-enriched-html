@@ -2,6 +2,7 @@ steps:
   - echo: Insert the sample image from the photo library
   - tap: { id: toolbar-image }
   - await: { visible: { id: image-modal-submit-button } }
+  - await: { idle: true }
   - tap: { id: image-modal-submit-button }
   - when: { platform: android }
     steps:

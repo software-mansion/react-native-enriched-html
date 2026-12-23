@@ -1,47 +1,48 @@
+version: 3
 steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Blockquote with two lines
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: true } }
   - tool: keyboard
     args: { text: "Quote 1" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote 1"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote 1⏎"' } }
   - tool: keyboard
     args: { text: "Quote 2" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote 2"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quote 2⏎"' } }
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: false } }
 
   - echo: Normal paragraph
   - tool: keyboard
     args: { text: "Normal paragraph" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Normal paragraph"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Normal paragraph⏎"' } }
 
   - echo: Code block with two lines
   - tap: { id: toolbar-code-block }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-code-block, selected: true } }
   - tool: keyboard
     args: { text: "Code 1" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code 1"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code 1⏎"' } }
   - tool: keyboard
     args: { text: "Code 2" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Code 2"' } }
 
   - echo: Compare the editor with the baseline
   - run: ../../fragments/blur_editor.yaml

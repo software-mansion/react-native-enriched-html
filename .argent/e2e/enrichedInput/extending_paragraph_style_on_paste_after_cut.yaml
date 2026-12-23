@@ -8,7 +8,7 @@ steps:
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "EADING" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'EADING"' } }
 
   - echo: Select the word and cut it
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5", GESTURE: double-tap, UNTIL: Cut } }

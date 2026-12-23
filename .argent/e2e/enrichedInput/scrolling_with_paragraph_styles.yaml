@@ -1,80 +1,81 @@
+version: 3
 steps:
   - echo: Scrolling with mixed block formatting (lists, quotes)
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Unordered list
   - tap: { id: toolbar-unordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-unordered-list, selected: true } }
   - tool: keyboard
     args: { text: "Bullet item one" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Bullet item one"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Bullet item one⏎"' } }
   - tool: keyboard
     args: { text: "Bullet item two" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Bullet item two"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Bullet item two⏎"' } }
   - tool: keyboard
     args: { text: "Bullet item three" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Bullet item three"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Bullet item three⏎"' } }
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
 
   - echo: Quote
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: true } }
   - tool: keyboard
     args: { text: "Quoted line one" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quoted line one"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quoted line one⏎"' } }
   - tool: keyboard
     args: { text: "Quoted line two" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quoted line two"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quoted line two⏎"' } }
   - tool: keyboard
     args: { text: "Quoted line three" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quoted line three"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Quoted line three⏎"' } }
   - tap: { id: toolbar-quote }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-quote, selected: false } }
 
   - echo: Ordered list
   - tap: { id: toolbar-ordered-list }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-ordered-list, selected: true } }
   - tool: keyboard
     args: { text: "Numbered item one" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Numbered item one"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Numbered item one⏎"' } }
   - tool: keyboard
     args: { text: "Numbered item two" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Numbered item two"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Numbered item two⏎"' } }
   - tool: keyboard
     args: { text: "Numbered item three" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Numbered item three"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Numbered item three⏎"' } }
   - tool: keyboard
     args: { key: backspace }
   - await: { idle: true, stableFor: 500 }
@@ -82,13 +83,13 @@ steps:
   - echo: Plain text
   - tool: keyboard
     args: { text: "Plain text line one" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain text line one"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain text line one⏎"' } }
   - tool: keyboard
     args: { text: "Plain text final" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain text final"' } }
 
   - echo: The editor followed the caret to the bottom while typing
   - run: ../../fragments/blur_editor.yaml

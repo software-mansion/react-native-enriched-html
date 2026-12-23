@@ -8,7 +8,7 @@ steps:
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "EADING" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'EADING"' } }
 
   - echo: Select the word and copy it
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5", GESTURE: double-tap, UNTIL: Copy } }
@@ -18,7 +18,7 @@ steps:
 
   - echo: Dismiss the edit menu, clear the editor and focus it again
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tap: { id: clear-button }
   - await: { idle: true, stableFor: 500 }
   - tap: { id: focus-button }

@@ -7,19 +7,19 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tool: keyboard
     args: { text: "Paragraph one" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Paragraph one"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Paragraph one⏎"' } }
   - tool: keyboard
     args: { key: enter }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Paragraph one⏎⏎"' } }
   - tool: keyboard
     args: { text: "Paragraph two" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Paragraph two"' } }
 
   - echo: Tap the middle of the editor, on the blank second line
   - tap: { id: editor-input }
@@ -33,10 +33,10 @@ steps:
 
   - echo: Type next to the image
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tool: keyboard
     args: { text: "Paragraph in the middle" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Paragraph in the middle"' } }
 
   - echo: Compare the editor with the baseline after typing
   - run: ../../fragments/blur_editor.yaml

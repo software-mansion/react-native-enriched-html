@@ -1,3 +1,4 @@
+version: 3
 steps:
   - echo: Inline styles and the placeholder with a large system text size
   - run: ../../../fragments/open_test_screen.yaml
@@ -7,67 +8,67 @@ steps:
   - snapshot: { name: font_scaling_placeholder, cropOn: { id: editor-input }, maxMismatch: 0.1 }
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
   - tool: keyboard
     args: { text: "Plain " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain "' } }
 
   - echo: Bold
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: true } }
   - tool: keyboard
     args: { text: "bold" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain bold"' } }
   - tap: { id: toolbar-bold }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-bold, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain bold "' } }
 
   - echo: Italic
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: true } }
   - tool: keyboard
     args: { text: "italic" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain bold italic"' } }
   - tap: { id: toolbar-italic }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-italic, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain bold italic "' } }
 
   - echo: Underline
   - tap: { id: toolbar-underline }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-underline, selected: true } }
   - tool: keyboard
     args: { text: "underline" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain bold italic underline"' } }
   - tap: { id: toolbar-underline }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-underline, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'Plain bold italic underline "' } }
 
   - echo: Strikethrough
   - tap: { id: toolbar-strikethrough }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-strikethrough, selected: true } }
   - tool: keyboard
     args: { text: "strike-through" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'talic underline strike-through"' } }
   - tap: { id: toolbar-strikethrough }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-strikethrough, selected: false } }
   - tool: keyboard
     args: { text: " " }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'alic underline strike-through "' } }
 
   - echo: Inline code
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: true } }
   - tool: keyboard
     args: { text: "code" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: ' underline strike-through code"' } }
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: false } }
 
   - echo: Compare the editor with the baseline
   - run: ../../../fragments/blur_editor.yaml

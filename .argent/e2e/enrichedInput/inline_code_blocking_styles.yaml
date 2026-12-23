@@ -4,14 +4,14 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
 
   - tap: { id: editor-input }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
 
   - echo: Type inline code
   - tap: { id: toolbar-inline-code }
-  - await: { idle: true, stableFor: 500 }
+  - await: { visible: { id: toolbar-inline-code, selected: true } }
   - tool: keyboard
     args: { text: "snippet" }
-  - await: { idle: true, stableFor: 500 }
+  - await: { text: { in: { id: editor-status }, contains: 'snippet"' } }
 
   - echo: Link, mention and image buttons are disabled
   - assert: { visible: { id: toolbar-link, disabled: true } }
