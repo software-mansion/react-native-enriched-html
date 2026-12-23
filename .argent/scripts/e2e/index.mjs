@@ -338,7 +338,6 @@ async function cmdHold(opts) {
         });
         devices.push(device);
         await device.acquire((t) => say(p, t));
-        // A later run cannot see whether the photo is there yet.
         await device.photosReady();
         fs.writeFileSync(
           heldFile(p),

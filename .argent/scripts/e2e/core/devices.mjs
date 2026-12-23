@@ -47,7 +47,25 @@ class CloudDevice {
     await this.argent.run(['cloud', 'release', '--lease', id]);
   }
 
-  /** Resolves once the photo a test may pick is in the device's library. */
+  /**
+   * Installs the app, once more if that fails: a device that was just booted
+   * can be too slow ("the install took longer than the install service allows").
+   */
+  async cloudInstall(args) {
+    const install = () =>
+      this.argent.runOk(['cloud', 'install', ...args], {
+        what: 'argent cloud install',
+      });
+    try {
+      await install();
+    } catch (err) {
+      this.log(`Installing the app failed, trying again: ${err.message}`);
+      await sleep(10_000);
+      await install();
+    }
+  }
+
+  /** Makes sure that the photo a test may pick is in the device's library. */
   async photosReady() {}
 
   /** What `yarn e2e hold` saves, so later runs can use the held device. */
@@ -201,10 +219,13 @@ export class IosDevice extends CloudDevice {
       'com.apple.launchservices.schemeapproval',
       `<dict><key>com.apple.CoreSimulator.CoreSimulatorBridge--&gt;enriched-example</key><string>${this.config.ios.bundleId}</string></dict>`
     );
+  }
 
-    // Can take 2 min on a fresh simulator, so only the tests that pick a photo
-    // wait for it (see photosReady).
-    this.photos = this.argent
+  // Can take 2 min on a fresh simulator and slows down what runs next to it, so
+  // it is not part of the setup: only a device that gets a test with photos
+  // adds one.
+  photosReady() {
+    this.photos ??= this.argent
       .run(['cloud', 'simctl', 'addmedia', this.udid, SAMPLE_IMAGE])
       .then((media) => {
         if (media.code !== 0)
@@ -212,9 +233,6 @@ export class IosDevice extends CloudDevice {
             `Could not add the sample image to the photo library: ${(media.stderr || media.stdout).trim()}`
           );
       });
-  }
-
-  photosReady() {
     return this.photos;
   }
 
@@ -242,9 +260,7 @@ export class IosDevice extends CloudDevice {
 
   async install(appPath, onPhase) {
     onPhase('uploading and installing the app');
-    await this.argent.runOk(['cloud', 'install', this.udid, appPath], {
-      what: 'argent cloud install',
-    });
+    await this.cloudInstall([this.udid, appPath]);
   }
 
   /**
@@ -280,7 +296,12 @@ export class IosDevice extends CloudDevice {
   }
 
   toState() {
-    return { ...super.toState(), udid: this.udid, machine: this.machine };
+    return {
+      ...super.toState(),
+      udid: this.udid,
+      machine: this.machine,
+      photos: this.photos ? true : undefined, // already added, do not add again
+    };
   }
 
   /** Resets the idle timeout of the lease (hold mode pings now and then). */
@@ -455,10 +476,7 @@ export class AndroidDevice extends CloudDevice {
 
   async install(appPath, onPhase) {
     onPhase('uploading and installing the app');
-    await this.argent.runOk(
-      ['cloud', 'install', '--grant-permissions', this.serial, appPath],
-      { what: 'argent cloud install' }
-    );
+    await this.cloudInstall(['--grant-permissions', this.serial, appPath]);
   }
 
   async setFontScale(size) {
