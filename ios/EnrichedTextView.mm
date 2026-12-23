@@ -2,8 +2,6 @@
 #import "enrichedTextTextView/EnrichedTextTextView.h"
 #import "extensions/LayoutManagerExtension.h"
 #import "extensions/StringExtension.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/EventEmitters.h"
-#import "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
 #import "interfaces/EnrichedTextStyleHeaders.h"
 #import "interfaces/LinkData.h"
 #import "interfaces/MentionParams.h"
@@ -14,9 +12,12 @@
 #import "utils/AttachmentLayoutUtils.h"
 #import "utils/EnrichedTextTouchHandler.h"
 #import "utils/StyleUtils.h"
+#import "utils/TextMeasurementUtils.h"
 #import <React/RCTConversions.h>
 #import <React/RCTFabricComponentsPlugins.h>
 #import <folly/dynamic.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/EventEmitters.h>
+#import <react/renderer/components/ReactNativeEnrichedSpec/Props.h>
 #import <react/utils/ManagedObjectWrapper.h>
 
 using namespace facebook::react;
@@ -684,26 +685,13 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
     return CGSizeMake(maxWidth, 0);
   }
 
-  // Use TextKit measurement so height respects:
-  // - maximumNumberOfLines / lineBreakMode
-  // - varying line heights (e.g. headings)
-  NSTextStorage *measurementStorage =
-      [[NSTextStorage alloc] initWithAttributedString:snapshot];
-  NSLayoutManager *measurementLayoutManager = [[NSLayoutManager alloc] init];
-  NSTextContainer *measurementContainer =
-      [[NSTextContainer alloc] initWithSize:CGSizeMake(maxWidth, CGFLOAT_MAX)];
-  measurementContainer.lineFragmentPadding = 0;
-  measurementContainer.maximumNumberOfLines = maximumNumberOfLines;
-  measurementContainer.lineBreakMode = lineBreakMode;
-  [measurementLayoutManager addTextContainer:measurementContainer];
-  [measurementStorage addLayoutManager:measurementLayoutManager];
-  [measurementLayoutManager ensureLayoutForTextContainer:measurementContainer];
+  CGFloat height =
+      [TextMeasurementUtils heightOfAttributedString:snapshot
+                                            maxWidth:maxWidth
+                                maximumNumberOfLines:maximumNumberOfLines
+                                       lineBreakMode:lineBreakMode];
 
-  CGRect usedRect =
-      [measurementLayoutManager usedRectForTextContainer:measurementContainer];
-  CGFloat measuredHeight = ceil(usedRect.size.height);
-
-  return CGSizeMake(maxWidth, measuredHeight);
+  return CGSizeMake(maxWidth, height);
 }
 
 - (CGSize)measureSize:(CGFloat)maxWidth {
@@ -794,7 +782,7 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
                                                            options:0
                                                              error:&error];
       if (error != nil) {
-        NSLog(@"[EnrichedTextView] Failed to parse mention attributes JSON: %@",
+        NSLog(@"[EnrichedHTML] Failed to parse mention attributes JSON: %@",
               error);
         return;
       }

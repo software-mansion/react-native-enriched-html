@@ -3,7 +3,6 @@ package swmansion.enriched.example
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
-import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
@@ -14,12 +13,9 @@ class MainActivity : ReactActivity() {
    */
   override fun getMainComponentName(): String = "EnrichedTextInputExample"
 
-  /**
-   * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]
-   * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
-   */
+  /** Returns the instance of the [ReactActivityDelegate]. */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
-      object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
+      object : DefaultReactActivityDelegate(this, mainComponentName) {
         // Forwards what the e2e tests ask for at launch to the JS app as initial props: Maestro
         // passes intent extras; Argent cannot, so it starts one of the activity aliases in
         // AndroidManifest.xml, named after the screen to open

@@ -34,6 +34,8 @@ NS_ASSUME_NONNULL_BEGIN
 @public
   BOOL blockEmitting;
 @public
+  BOOL blockHtmlEmitting;
+@public
   BOOL useHtmlNormalizer;
 @public
   NSValue *dotReplacementRange;

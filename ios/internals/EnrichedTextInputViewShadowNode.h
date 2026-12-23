@@ -1,8 +1,8 @@
 #pragma once
 #include "EnrichedTextInputViewState.h"
-#include "generated/ReactCodegen/ReactNativeEnrichedSpec/EventEmitters.h"
-#include "generated/ReactCodegen/ReactNativeEnrichedSpec/Props.h"
 #include <jsi/jsi.h>
+#include <react/renderer/components/ReactNativeEnrichedSpec/EventEmitters.h>
+#include <react/renderer/components/ReactNativeEnrichedSpec/Props.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
 #include <react/renderer/core/LayoutConstraints.h>
 

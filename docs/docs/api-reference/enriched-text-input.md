@@ -70,7 +70,6 @@ interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
   onPasteImages?: (e: NativeSyntheticEvent<OnPasteImagesEvent>) => void;
   contextMenuItems?: ContextMenuItem[];
   textShortcuts?: TextShortcut[];
-  androidExperimentalSynchronousEvents?: boolean;
   useHtmlNormalizer?: boolean;
   allowFontScaling?: boolean;
 }
@@ -820,22 +819,6 @@ that the enriched parser understands. See
 | Type      | Default | Platforms         |
 | --------- | ------- | ----------------- |
 | `boolean` | `true`  | Android, iOS, Web |
-
-### `androidExperimentalSynchronousEvents` {#androidexperimentalsynchronousevents}
-
-:::caution
-
-Experimental. This feature has not been thoroughly tested. It may be enabled by
-default in a future release.
-
-:::
-
-If `true`, Android uses experimental synchronous events. This can prevent input
-flickering when updating component size.
-
-| Type      | Default | Platforms |
-| --------- | ------- | --------- |
-| `boolean` | `false` | Android   |
 
 ### `ViewProps` {#viewprops}
 

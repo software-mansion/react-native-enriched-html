@@ -41,12 +41,14 @@ import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.swmansion.enriched.common.DEFAULT_LINK_REGEX
 import com.swmansion.enriched.common.EnrichedConstants
+import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
 import com.swmansion.enriched.common.MentionBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.setImagesContainerWidth
 import com.swmansion.enriched.textinput.events.MentionHandler
 import com.swmansion.enriched.textinput.events.OnContextMenuItemPressEvent
 import com.swmansion.enriched.textinput.events.OnInputBlurEvent
@@ -138,7 +140,6 @@ class EnrichedTextInputView :
   var shouldEmitHtml: Boolean = false
   var shouldEmitOnChangeText: Boolean = false
   var shouldEmitOnScroll: Boolean = false
-  var experimentalSynchronousEvents: Boolean = false
   var useHtmlNormalizer: Boolean = false
 
   // Pair: (trigger, style)
@@ -212,6 +213,25 @@ class EnrichedTextInputView :
     return (textHeight - maxTextHeight).toInt().coerceAtLeast(0)
   }
 
+  override fun onMeasure(
+    widthMeasureSpec: Int,
+    heightMeasureSpec: Int,
+  ) {
+    val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+    val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+
+    if (widthMode != MeasureSpec.UNSPECIFIED) {
+      // we need to update the image bounds, potentially clamping
+      // the width to the available one
+      text.setImagesContainerWidth(widthSize - totalPaddingLeft - totalPaddingRight)
+    }
+
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+  }
+
+  // The width images are clamped down to, 0 before the first layout
+  internal fun getImagesContainerWidth(): Int = (width - totalPaddingLeft - totalPaddingRight).coerceAtLeast(0)
+
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     var inputConnection = super.onCreateInputConnection(outAttrs)
 
@@ -232,7 +252,6 @@ class EnrichedTextInputView :
           inputConnection,
           context as ReactContext,
           this,
-          experimentalSynchronousEvents,
         )
     }
 
@@ -315,7 +334,6 @@ class EnrichedTextInputView :
         surfaceId,
         id,
         text,
-        experimentalSynchronousEvents,
       ),
     )
   }
@@ -378,7 +396,7 @@ class EnrichedTextInputView :
 
     val reactContext = context as? ReactContext ?: return
     val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
-    val dispatcher = UIManagerHelper.getEventDispatcher(reactContext)
+    val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
 
     val dipHorizontal = PixelUtil.toDIPFromPixel(horiz.toFloat())
     val dipVertical = PixelUtil.toDIPFromPixel(vert.toFloat())
@@ -389,7 +407,6 @@ class EnrichedTextInputView :
         id,
         dipHorizontal,
         dipVertical,
-        experimentalSynchronousEvents,
       ),
     )
   }
@@ -418,17 +435,21 @@ class EnrichedTextInputView :
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(context, id)
 
     if (focused) {
-      dispatcher?.dispatchEvent(OnInputFocusEvent(surfaceId, id, experimentalSynchronousEvents))
+      dispatcher?.dispatchEvent(OnInputFocusEvent(surfaceId, id))
     } else {
-      dispatcher?.dispatchEvent(OnInputBlurEvent(surfaceId, id, experimentalSynchronousEvents))
+      dispatcher?.dispatchEvent(OnInputBlurEvent(surfaceId, id))
     }
   }
 
   override fun onTextContextMenuItem(id: Int): Boolean {
     when (id) {
       android.R.id.copy -> {
-        handleCustomCopy()
+        copySelection(cut = false)
         return true
+      }
+
+      android.R.id.cut -> {
+        if (copySelection(cut = true)) return true
       }
 
       android.R.id.pasteAsPlainText -> {
@@ -451,19 +472,20 @@ class EnrichedTextInputView :
     handleTextPaste(plainTextItem)
   }
 
-  private fun handleCustomCopy() {
-    val start = selectionStart
-    val end = selectionEnd
-    val spannable = text as Spannable
+  private fun copySelection(cut: Boolean): Boolean {
+    val editable = text ?: return false
+    val start = minOf(selectionStart, selectionEnd)
+    val end = maxOf(selectionStart, selectionEnd)
+    if (start < 0 || start == end) return false
 
-    if (start < end) {
-      val selectedText = spannable.subSequence(start, end) as Spannable
-      val selectedHtml = EnrichedParser.toHtml(selectedText)
+    val selectedText = editable.subSequence(start, end) as Spannable
+    val selectedHtml = EnrichedParser.toHtml(selectedText)
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newHtmlText(EnrichedConstants.CLIPBOARD_TAG, selectedText, selectedHtml)
+    clipboard.setPrimaryClip(clip)
 
-      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-      val clip = ClipData.newHtmlText(EnrichedConstants.CLIPBOARD_TAG, selectedText, selectedHtml)
-      clipboard.setPrimaryClip(clip)
-    }
+    if (cut) editable.delete(start, end)
+    return true
   }
 
   fun handleTextPaste(item: ClipData.Item) {
@@ -545,6 +567,8 @@ class EnrichedTextInputView :
 
     runAsATransaction {
       val newText = if (shouldParseHtml) parseText(value) else value
+      // New images have to be clamped before setText lays them out
+      newText.setImagesContainerWidth(getImagesContainerWidth())
       setText(newText)
       applyLineSpacing()
 
@@ -777,7 +801,7 @@ class EnrichedTextInputView :
       try {
         Pattern.compile(patternStr, flags)
       } catch (_: PatternSyntaxException) {
-        Log.w(TAG, "Invalid link regex pattern: $patternStr")
+        EnrichedLog.warn(TAG, "Couldn't parse the user-defined link regex, falling back to a default regex.")
         DEFAULT_LINK_REGEX
       }
   }
@@ -878,7 +902,6 @@ class EnrichedTextInputView :
         visibleStart,
         visibleEnd,
         styleState,
-        experimentalSynchronousEvents,
       ),
     )
   }
@@ -941,7 +964,7 @@ class EnrichedTextInputView :
       EnrichedSpans.ORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.ORDERED_LIST)
       EnrichedSpans.UNORDERED_LIST -> listStyles?.toggleStyle(EnrichedSpans.UNORDERED_LIST)
       EnrichedSpans.CHECKBOX_LIST -> listStyles?.toggleStyle(EnrichedSpans.CHECKBOX_LIST)
-      else -> Log.w(TAG, "Unknown style: $name")
+      else -> EnrichedLog.warn(TAG, "Unknown style: $name")
     }
 
     layoutManager.invalidateLayout()
@@ -1147,7 +1170,7 @@ class EnrichedTextInputView :
     val reactContext = context as ReactContext
     val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
-    dispatcher?.dispatchEvent(OnRequestHtmlResultEvent(surfaceId, id, requestId, html, experimentalSynchronousEvents))
+    dispatcher?.dispatchEvent(OnRequestHtmlResultEvent(surfaceId, id, requestId, html))
   }
 
   // Sometimes setting up style triggers many changes in sequence
