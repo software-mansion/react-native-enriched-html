@@ -1,7 +1,7 @@
 #import "LayoutManagerExtension.h"
 #import "ColorExtension.h"
+#import "interfaces/BackgroundData.h"
 #import "interfaces/EnrichedViewHost.h"
-#import "interfaces/MentionStyleProps.h"
 #import "interfaces/StyleHeaders.h"
 #import "utils/RangeUtils.h"
 #import "utils/WeakBox.h"
@@ -61,18 +61,19 @@ static void const *kInputKey = &kInputKey;
   [self drawBlockQuotes:host origin:origin visibleCharRange:visibleCharRange];
   [self drawLists:host origin:origin visibleCharRange:visibleCharRange];
   [self drawCodeBlocks:host origin:origin visibleCharRange:visibleCharRange];
-  [self drawMentionBackgrounds:host
-                        origin:origin
-              visibleCharRange:visibleCharRange];
+  [self drawTextBackgrounds:host
+                     origin:origin
+           visibleCharRange:visibleCharRange];
 }
 
-- (void)drawMentionBackgrounds:(id<EnrichedViewHost>)host
-                        origin:(CGPoint)origin
-              visibleCharRange:(NSRange)visibleCharRange {
+// Draws backgrounds set with TextBackgroundAttributeName.
+- (void)drawTextBackgrounds:(id<EnrichedViewHost>)host
+                     origin:(CGPoint)origin
+           visibleCharRange:(NSRange)visibleCharRange {
   NSTextStorage *textStorage = host.textView.textStorage;
   NSRange wholeText = NSMakeRange(0, textStorage.length);
-  NSMutableArray<NSValue *> *ranges = [[NSMutableArray alloc] init];
-  [textStorage enumerateAttribute:@"EnrichedMention"
+  NSMutableArray<StylePair *> *backgrounds = [[NSMutableArray alloc] init];
+  [textStorage enumerateAttribute:TextBackgroundAttributeName
                           inRange:visibleCharRange
                           options:0
                        usingBlock:^(id _Nullable value, NSRange range,
@@ -80,31 +81,30 @@ static void const *kInputKey = &kInputKey;
                          if (value == nullptr || range.length == 0) {
                            return;
                          }
+                         // the background can start or end outside of the
+                         // visible range
                          NSRange fullRange;
-                         [textStorage attribute:@"EnrichedMention"
+                         [textStorage attribute:TextBackgroundAttributeName
                                            atIndex:range.location
                              longestEffectiveRange:&fullRange
                                            inRange:wholeText];
-                         [ranges addObject:[NSValue valueWithRange:fullRange]];
+                         StylePair *pair = [[StylePair alloc] init];
+                         pair.rangeValue = [NSValue valueWithRange:fullRange];
+                         pair.styleValue = value;
+                         [backgrounds addObject:pair];
                        }];
 
-  for (NSValue *rangeValue in ranges) {
-    NSRange range = [rangeValue rangeValue];
-    UIColor *bgColor =
-        [textStorage attribute:[MentionStyle getBackgroundAttributeName]
-                       atIndex:range.location
-                effectiveRange:nullptr];
-    if (bgColor == nullptr || CGColorGetAlpha(bgColor.CGColor) == 0) {
+  for (StylePair *pair in backgrounds) {
+    BackgroundData *background = (BackgroundData *)pair.styleValue;
+    if (background.color == nullptr ||
+        CGColorGetAlpha(background.color.CGColor) == 0) {
       continue;
     }
-    MentionParams *params = [textStorage attribute:@"EnrichedMention"
-                                           atIndex:range.location
-                                    effectiveRange:nullptr];
-    MentionStyleProps *props =
-        [host.config mentionStylePropsForIndicator:params.indicator];
-    // parts of a mention can use different fonts (e.g. a custom font size on
+
+    NSRange range = [pair.rangeValue rangeValue];
+    // parts of the range can use different fonts (e.g. a custom font size on
     // part of it), so take the highest top and the lowest bottom among them,
-    // so that the background properly covers every part of the mention
+    // so that the background properly covers every part of it
     __block CGFloat ascender = 0;
     __block CGFloat belowAscender = 0;
     [textStorage enumerateAttribute:NSFontAttributeName
@@ -119,7 +119,7 @@ static void const *kInputKey = &kInputKey;
                            belowAscender = MAX(belowAscender,
                                                font.lineHeight - font.ascender);
                          }];
-    [bgColor setFill];
+    [background.color setFill];
 
     NSMutableArray<NSValue *> *lineRects = [[NSMutableArray alloc] init];
     NSArray *nonNewlineRanges = [RangeUtils getNonNewlineRangesIn:host.textView
@@ -156,7 +156,7 @@ static void const *kInputKey = &kInputKey;
                                      // place the background around the
                                      // line's baseline, as taller content on
                                      // the line can add space both above and
-                                     // below the mention; limit it to the
+                                     // below the text; limit it to the
                                      // line so that it doesn't overlap others
                                      CGFloat baseline =
                                          rect.origin.y +
@@ -176,14 +176,14 @@ static void const *kInputKey = &kInputKey;
                                    }];
     }
 
-    // only the mention's start and end get rounded, so a wrapped mention
-    // still has 4 rounded corners in total
+    // only the background's start and end get rounded, so a wrapped one still
+    // has 4 rounded corners in total
     for (NSUInteger i = 0; i < lineRects.count; i++) {
       CGRect bgRect = [lineRects[i] CGRectValue];
       bgRect.origin.x += origin.x;
       bgRect.origin.y += origin.y;
 
-      if (props.borderRadius <= 0) {
+      if (background.borderRadius <= 0) {
         [[UIBezierPath bezierPathWithRect:bgRect] fill];
         continue;
       }
@@ -196,7 +196,7 @@ static void const *kInputKey = &kInputKey;
         corners |= UIRectCornerTopRight | UIRectCornerBottomRight;
       }
 
-      CGFloat radius = MIN(props.borderRadius, bgRect.size.height / 2);
+      CGFloat radius = MIN(background.borderRadius, bgRect.size.height / 2);
       [[UIBezierPath bezierPathWithRoundedRect:bgRect
                              byRoundingCorners:corners
                                    cornerRadii:CGSizeMake(radius, radius)]
@@ -557,7 +557,7 @@ static void const *kInputKey = &kInputKey;
   return location.y + bounds.origin.y;
 }
 
-// Drops whitespace glyphs from the end of a glyph range, used so a mention
+// Drops whitespace glyphs from the end of a glyph range, used so a text
 // background that wraps doesn't extend past its last visible character.
 - (NSRange)trimTrailingWhitespaceFromGlyphRange:(NSRange)glyphRange
                                     textStorage:(NSTextStorage *)textStorage {
