@@ -306,6 +306,16 @@ test('setValue keeps a mention whose text has consecutive spaces', async ({
   await expect.poll(() => getSerializedHtml(page)).toBe(html);
 });
 
+test('setValue keeps a mention whose text looks like a number', async ({
+  page,
+}) => {
+  const html =
+    '<html><p>Hi <mention text="007" indicator="@" id="1">007</mention> there</p></html>';
+  await gotoVisualRegression(page);
+  await setEditorHtml(page, html);
+  await expect.poll(() => getSerializedHtml(page)).toBe(html);
+});
+
 test('switching to a different mention starts it and ends the previous one', async ({
   page,
 }) => {
