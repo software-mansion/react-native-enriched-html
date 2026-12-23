@@ -57,7 +57,7 @@ static NSString *const MentionAttributeName = @"EnrichedMention";
     NSUnderlineColorAttributeName : styleProps.color,
     NSStrikethroughColorAttributeName : styleProps.color,
     // backgrounds are drawn by the layout manager
-    TextBackgroundAttributeName : [[BackgroundData alloc]
+    InlineBackgroundAttributeName : [[BackgroundData alloc]
         initWithColor:[styleProps.backgroundColor colorWithResolvedAlpha]
          borderRadius:styleProps.borderRadius],
   } mutableCopy];

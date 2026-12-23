@@ -61,19 +61,25 @@ static void const *kInputKey = &kInputKey;
   [self drawBlockQuotes:host origin:origin visibleCharRange:visibleCharRange];
   [self drawLists:host origin:origin visibleCharRange:visibleCharRange];
   [self drawCodeBlocks:host origin:origin visibleCharRange:visibleCharRange];
-  [self drawTextBackgrounds:host
-                     origin:origin
-           visibleCharRange:visibleCharRange];
+  // order matters, we keep the customStyle -> inlineStyles order
+  for (NSString *attributeName in
+       @[ CustomStyleBackgroundAttributeName, InlineBackgroundAttributeName ]) {
+    [self drawTextBackgrounds:host
+                attributeName:attributeName
+                       origin:origin
+             visibleCharRange:visibleCharRange];
+  }
 }
 
-// Draws backgrounds set with TextBackgroundAttributeName.
+// Draws text backgrounds, set with the given attribute.
 - (void)drawTextBackgrounds:(id<EnrichedViewHost>)host
+              attributeName:(NSString *)attributeName
                      origin:(CGPoint)origin
            visibleCharRange:(NSRange)visibleCharRange {
   NSTextStorage *textStorage = host.textView.textStorage;
   NSRange wholeText = NSMakeRange(0, textStorage.length);
   NSMutableArray<StylePair *> *backgrounds = [[NSMutableArray alloc] init];
-  [textStorage enumerateAttribute:TextBackgroundAttributeName
+  [textStorage enumerateAttribute:attributeName
                           inRange:visibleCharRange
                           options:0
                        usingBlock:^(id _Nullable value, NSRange range,
@@ -84,7 +90,7 @@ static void const *kInputKey = &kInputKey;
                          // the background can start or end outside of the
                          // visible range
                          NSRange fullRange;
-                         [textStorage attribute:TextBackgroundAttributeName
+                         [textStorage attribute:attributeName
                                            atIndex:range.location
                              longestEffectiveRange:&fullRange
                                            inRange:wholeText];

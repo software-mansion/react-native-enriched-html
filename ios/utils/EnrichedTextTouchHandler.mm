@@ -131,7 +131,7 @@
       newAttrs[NSStrikethroughColorAttributeName] = color;
     }
     if (background) {
-      newAttrs[TextBackgroundAttributeName] = background;
+      newAttrs[InlineBackgroundAttributeName] = background;
     }
 
     [self.view.textView.textStorage addAttributes:newAttrs range:_activeRange];

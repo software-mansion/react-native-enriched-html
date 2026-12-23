@@ -1,7 +1,10 @@
 #import "BackgroundData.h"
 
-NSString *const TextBackgroundAttributeName = @"EnrichedTextBackground";
-NSString *const LineBackgroundAttributeName = @"EnrichedLineBackground";
+NSString *const ParagraphBackgroundAttributeName =
+    @"EnrichedParagraphBackground";
+NSString *const CustomStyleBackgroundAttributeName =
+    @"EnrichedCustomStyleBackground";
+NSString *const InlineBackgroundAttributeName = @"EnrichedInlineBackground";
 
 @implementation BackgroundData
 

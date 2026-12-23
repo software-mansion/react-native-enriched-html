@@ -28,7 +28,7 @@
     NSRange subRange = [value rangeValue];
 
     [self.host.textView.textStorage
-        addAttribute:TextBackgroundAttributeName
+        addAttribute:InlineBackgroundAttributeName
                value:[[BackgroundData alloc]
                          initWithColor:[[self.host.config inlineCodeBgColor]
                                            colorWithResolvedAlpha]

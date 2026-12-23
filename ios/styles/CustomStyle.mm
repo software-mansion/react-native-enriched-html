@@ -144,10 +144,11 @@ static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
                       data.foregroundColor;
                 }
                 if (data.backgroundColor != nil) {
-                  attrs[TextBackgroundAttributeName] = [[BackgroundData alloc]
-                      initWithColor:[data.backgroundColor
-                                            colorWithResolvedAlpha]
-                       borderRadius:0];
+                  attrs[CustomStyleBackgroundAttributeName] =
+                      [[BackgroundData alloc]
+                          initWithColor:[data.backgroundColor
+                                                colorWithResolvedAlpha]
+                           borderRadius:0];
                 }
 
                 BOOL hasFontOverride =
