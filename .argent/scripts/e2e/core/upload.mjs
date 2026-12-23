@@ -1,9 +1,15 @@
 // iOS apps built on a developer's Mac, for CI: GitHub's macOS machines can take
-// hours to get. `yarn e2e upload-ios-app` puts the app on the UPLOADS_TAG
-// pre-release of the repository, named after its fingerprint (GitHub takes no
-// cache entries or artifacts from outside Actions). A CI run that finds the
-// app it needs there skips its iOS build. Pushes to main never use an upload:
-// main's cached app always comes from CI (see the workflow).
+// hours to get. `yarn e2e upload-ios-app` pushes the app to the repository as
+// the git ref refs/e2e-ios-apps/<fingerprint>, and a CI run that needs that
+// fingerprint uses it and skips its iOS build. (GitHub takes no cache entries
+// or artifacts from outside Actions.) Clones and pulls only get branches and
+// tags, so nobody downloads the apps by accident, and pushing such a ref
+// starts no workflow. Each ref is one commit without a parent: the app and its
+// meta.json. Files that did not change between apps (fonts, React Native) are
+// the same git objects, stored once.
+//
+// Pushes to main never use an upload: main's cached app always comes from CI
+// (see the workflow).
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,50 +22,67 @@ import {
   readMeta,
 } from './app.mjs';
 import { fingerprint, nativeChanges } from './fingerprint.mjs';
-import { CACHE_DIR, RunError, parseJson, run, runOk } from './util.mjs';
+import { CACHE_DIR, RunError, run, runOk } from './util.mjs';
 
-const UPLOADS_TAG = 'e2e-apps';
+const REFS = 'refs/e2e-ios-apps';
 const APP = 'EnrichedTextInputExample.app';
-const assetName = (key) => `${key}.tar.gz`;
 
-async function repoName() {
-  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
-  const res = await run('gh', ['repo', 'view', '--json', 'nameWithOwner']);
-  if (res.code !== 0)
-    throw new RunError(
-      `Could not look up the GitHub repository: ${res.stderr.trim()}`,
-      { hint: 'This needs the GitHub CLI, logged in (`gh auth login`).' }
+/**
+ * Runs `task` with git() for an empty temporary repository, so that no upload
+ * ends up in the checkout's own repository. Its `origin` is the checkout's.
+ */
+async function withGit(task) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-git-'));
+  const remote = await run('git', ['remote', 'get-url', 'origin']);
+  if (remote.code !== 0)
+    throw new RunError('This checkout has no git remote "origin".');
+  const git = (args, opts = {}) =>
+    runOk(
+      'git',
+      [
+        `--git-dir=${tmp}/git`,
+        // The app byte for byte, and no hooks of the user's.
+        ...['-c', 'core.autocrlf=false', '-c', 'core.hooksPath=/dev/null'],
+        ...args,
+      ],
+      { what: `git ${args[0]}`, cwd: tmp, ...opts }
     );
-  return parseJson(res.stdout, 'gh repo view').nameWithOwner;
+  try {
+    await git(['init', '--quiet', '--bare']);
+    await git(['remote', 'add', 'origin', remote.stdout.trim()]);
+    return await task(git);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
-/** The uploads' release ({ id, html_url }), or null when there is none yet. */
-async function uploadsRelease(repo) {
-  const res = await run('gh', [
-    'api',
-    `repos/${repo}/releases/tags/${UPLOADS_TAG}`,
+/** The uploads, newest first: { ref, key, sha, by, at }. Gets no files. */
+async function listUploads(git) {
+  // A shallow fetch fails when no ref matches.
+  const found = await git(['ls-remote', 'origin', `${REFS}/*`]);
+  if (!found.stdout.trim()) return [];
+  await git([
+    'fetch',
+    '--quiet',
+    '--no-tags',
+    '--depth=1',
+    '--filter=tree:0',
+    'origin',
+    `+${REFS}/*:${REFS}/*`,
   ]);
-  if (res.code === 0) return parseJson(res.stdout, 'gh api');
-  if (/HTTP 404/.test(res.stderr)) return null;
-  throw new RunError(`Could not look up the uploads: ${res.stderr.trim()}`);
-}
-
-/** The uploaded app for `key`: { by, at }, or null. */
-async function findUpload(repo, key) {
-  const release = await uploadsRelease(repo);
-  if (!release) return null;
-  const res = await runOk('gh', [
-    'api',
-    '--paginate',
-    `repos/${repo}/releases/${release.id}/assets?per_page=100`,
-    '--jq',
-    `.[] | select(.state == "uploaded") | [.name, .uploader.login, .created_at] | @tsv`,
+  const { stdout } = await git([
+    'for-each-ref',
+    '--sort=-committerdate',
+    '--format=%(refname)%09%(objectname)%09%(committerdate:iso-strict)%09%(authorname)',
+    REFS,
   ]);
-  const row = res.stdout
+  return stdout
     .split('\n')
-    .map((l) => l.split('\t'))
-    .find(([name]) => name === assetName(key));
-  return row ? { by: row[1], at: row[2] } : null;
+    .filter(Boolean)
+    .map((line) => {
+      const [ref, sha, at, by] = line.split('\t');
+      return { ref, key: ref.slice(REFS.length + 1), sha, at, by };
+    });
 }
 
 /** CI: whether the iOS build can be skipped, for $GITHUB_OUTPUT. */
@@ -67,7 +90,9 @@ export async function printUpload(config, root) {
   const key = await fingerprint('ios', config, root);
   let upload = null;
   try {
-    upload = await findUpload(await repoName(), key);
+    upload = await withGit(async (git) =>
+      (await listUploads(git)).find((u) => u.key === key)
+    );
   } catch (err) {
     // CI can still build the app itself.
     console.error(`::warning::${err.message}`);
@@ -79,27 +104,15 @@ export async function printUpload(config, root) {
 /** CI: puts the uploaded app into the cache folder, where the runner looks. */
 export async function downloadUpload(config, root) {
   const key = await fingerprint('ios', config, root);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-upload-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argent-e2e-upload-'));
   try {
-    await runOk(
-      'gh',
-      [
-        'release',
-        'download',
-        UPLOADS_TAG,
-        '--repo',
-        await repoName(),
-        '--pattern',
-        assetName(key),
-        '--dir',
-        tmp,
-      ],
-      { what: 'Downloading the uploaded iOS app' }
-    );
-    await runOk('tar', ['-xzf', path.join(tmp, assetName(key)), '-C', tmp], {
-      what: 'Unpacking the uploaded iOS app',
+    await withGit(async (git) => {
+      // git checks every object against its hash.
+      await git(['fetch', '--quiet', '--depth=1', 'origin', `${REFS}/${key}`], {
+        what: 'Downloading the uploaded iOS app',
+      });
+      await git([`--work-tree=${dir}`, 'checkout', 'FETCH_HEAD', '--', '.']);
     });
-    const dir = path.join(tmp, key);
     const meta = readMeta(dir);
     if (
       meta?.key !== key ||
@@ -107,7 +120,7 @@ export async function downloadUpload(config, root) {
       !fs.existsSync(path.join(dir, APP, 'Info.plist'))
     )
       throw new RunError(
-        `The uploaded iOS app ${assetName(key)} is not a build for this run (Xcode ${config.ios.xcodeVersion}, ${key}).`,
+        `The uploaded iOS app ${REFS}/${key} is not a build for this run (Xcode ${config.ios.xcodeVersion}, ${key}).`,
         { hint: 'Upload it again: yarn e2e upload-ios-app --rebuild' }
       );
     const dest = path.join(CACHE_DIR, 'ios', key);
@@ -116,7 +129,7 @@ export async function downloadUpload(config, root) {
     fs.cpSync(dir, dest, { recursive: true, verbatimSymlinks: true });
     console.log(`Using the uploaded app ${key}, built ${meta.builtAt}.`);
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -148,11 +161,12 @@ export async function uploadIosApp({ config, root, rebuild, workDir, say }) {
       }
     );
 
-  const repo = await repoName();
   let key = await fingerprint('ios', config, root);
   const dir = () => path.join(CACHE_DIR, 'ios', key);
   if (!rebuild) {
-    const upload = await findUpload(repo, key);
+    const upload = await withGit(async (git) =>
+      (await listUploads(git)).find((u) => u.key === key)
+    );
     if (upload) {
       say(
         `Already uploaded by ${upload.by} (${upload.at}): ${key}. CI uses it for this native code.`
@@ -221,59 +235,59 @@ export async function uploadIosApp({ config, root, rebuild, workDir, say }) {
       `Uncommitted native changes are in this app; CI uses it once a commit has exactly this code:\n${changes.map((l) => `  ${l}`).join('\n')}`
     );
 
-  const pack = path.join(workDir, key);
-  fs.mkdirSync(pack, { recursive: true });
-  fs.cpSync(app, path.join(pack, APP), {
-    recursive: true,
-    verbatimSymlinks: true,
-  });
-  fs.copyFileSync(path.join(dir(), 'meta.json'), path.join(pack, 'meta.json'));
-  const file = path.join(workDir, assetName(key));
-  await runOk(
-    'tar',
-    [
-      '--no-xattrs',
-      '--no-mac-metadata',
-      // Not this computer's user name either.
-      ...['--uid', '0', '--gid', '0', '--uname', '', '--gname', ''],
-      ...['-czf', file, '-C', workDir, key],
-    ],
-    { what: 'tar', env: { ...process.env, COPYFILE_DISABLE: '1' } }
-  );
-  say(`Uploading ${(fs.statSync(file).size / 2 ** 20).toFixed(0)} MB`);
-  const hint = `This needs write access to ${repo}.`;
-  if (!(await uploadsRelease(repo))) {
-    const res = await run('gh', [
-      'release',
-      'create',
-      UPLOADS_TAG,
-      '--repo',
-      repo,
-      '--prerelease',
-      '--latest=false',
-      '--title',
-      'iOS test apps for CI (not a release)',
-      '--notes',
-      'The example app, built for the iOS simulator by `yarn e2e upload-ios-app`. The Mobile E2E workflow uses these instead of waiting for a macOS machine. Not for use in apps. See `.argent/README.md`.',
+  say('Uploading the app');
+  await withGit(async (git) => {
+    const pack = path.join(workDir, 'pack');
+    fs.mkdirSync(pack, { recursive: true });
+    fs.cpSync(app, path.join(pack, APP), {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+    fs.copyFileSync(
+      path.join(dir(), 'meta.json'),
+      path.join(pack, 'meta.json')
+    );
+    // --force: also files a global gitignore names.
+    await git([`--work-tree=${pack}`, 'add', '--all', '--force', '.'], {
+      cwd: pack,
+    });
+    const tree = (await git(['write-tree'])).stdout.trim();
+    const name =
+      (await run('git', ['config', 'user.name'])).stdout.trim() || 'unknown';
+    const email = 'e2e-upload@localhost'; // git wants one; nobody needs yours
+    const commit = (
+      await git(['commit-tree', tree, '-m', `iOS e2e test app ${key}`], {
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: name,
+          GIT_AUTHOR_EMAIL: email,
+          GIT_COMMITTER_NAME: name,
+          GIT_COMMITTER_EMAIL: email,
+        },
+      })
+    ).stdout.trim();
+    try {
+      await git(['push', '--quiet', 'origin', `+${commit}:${REFS}/${key}`]);
+    } catch (err) {
+      err.hint = 'This needs write access to the repository.';
+      throw err;
+    }
+    say(
+      `Uploaded ${key}. CI runs that start from now on skip the iOS build for this native code. A run that already waits for its iOS build does not notice: start it again (on a PR, add the run-e2e label again).`
+    );
+
+    const old = (await listUploads(git)).slice(config.keepIosUploads);
+    if (!old.length) return;
+    // Only if nobody uploaded that app again in the meantime.
+    await git([
+      'push',
+      '--quiet',
+      ...old.map((u) => `--force-with-lease=${u.ref}:${u.sha}`),
+      'origin',
+      ...old.map((u) => `:${u.ref}`),
     ]);
-    if (res.code !== 0)
-      throw new RunError(
-        `Could not create the ${UPLOADS_TAG} release: ${res.stderr.trim()}`,
-        { hint }
-      );
-  }
-  const up = await run('gh', [
-    'release',
-    'upload',
-    UPLOADS_TAG,
-    file,
-    '--repo',
-    repo,
-    ...(rebuild ? ['--clobber'] : []),
-  ]);
-  if (up.code !== 0)
-    throw new RunError(`The upload failed: ${up.stderr.trim()}`, { hint });
-  say(
-    `Uploaded ${key}. CI runs that start from now on skip the iOS build for this native code. A run that already waits for its iOS build does not notice: start it again (on a PR, add the run-e2e label again).`
-  );
+    say(
+      `Deleted ${old.length} old upload${old.length > 1 ? 's' : ''} (the newest ${config.keepIosUploads} stay).`
+    );
+  });
 }

@@ -119,13 +119,13 @@ yarn e2e upload-ios-app             # the app of your checkout
 yarn e2e upload-ios-app --pr 912    # the app of a PR
 ```
 
-It takes the cached build of your last `yarn e2e` run, or builds the app, and puts it on the
-[`e2e-apps`](https://github.com/software-mansion/react-native-enriched-html/releases/tag/e2e-apps)
-pre-release under its fingerprint. A CI run that needs exactly that fingerprint uses it and
-skips the iOS build; the JS still comes from the commit it tests, so one upload lasts until
-the native code changes. This is optional: without an upload CI builds the app itself. A run
-that already waits for its iOS build does not notice an upload; start it again (on a PR, add
-the label again).
+It takes the cached build of your last `yarn e2e` run, or builds the app, and pushes it to
+the repository as the git ref `refs/e2e-ios-apps/<fingerprint>`. That is neither a branch
+nor a tag: clones and pulls do not download it, and it starts no workflow. A CI run that
+needs exactly that fingerprint uses it and skips the iOS build; the JS still comes from the
+commit it tests, so one upload lasts until the native code changes. This is optional:
+without an upload CI builds the app itself. A run that already waits for its iOS build does
+not notice an upload; start it again (on a PR, add the label again).
 
 - It needs write access to the repository and the Xcode version in `e2e.config.json`. With
   another Xcode it stops: either switch, or move the pin for everyone.
@@ -133,7 +133,8 @@ the label again).
   pods do not match them, the command installs them and builds again.
 - The uploads are public. The command stops if the app contains your home folder's path.
 - Pushes to `main` ignore uploads, so the app `main` caches always comes from CI.
-- Old uploads can be deleted from the release at any time.
+- Every upload deletes the oldest ones, so that the newest 10 stay (`keepIosUploads` in
+  `e2e.config.json`). `git ls-remote origin 'refs/e2e-ios-apps/*'` lists them.
 
 ### PRs from forks
 

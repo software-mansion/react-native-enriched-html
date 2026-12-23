@@ -262,8 +262,6 @@ jobs:
       - name: Look for an uploaded iOS app
         id: ios-upload
         if: github.event_name != 'push' && steps.ios.outputs.cache-hit != 'true' && contains(steps.platforms.outputs.list, 'ios')
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: node .argent/scripts/e2e/index.mjs find-ios-upload | tee -a "$GITHUB_OUTPUT"
 
       - name: Report
@@ -435,8 +433,6 @@ jobs:
 
       - name: Download the uploaded iOS app
         if: env.E2E_PLATFORM == 'ios' && needs.prepare.outputs.ios-uploaded == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: node .argent/scripts/e2e/index.mjs download-ios-upload
 
       - name: Restore the app from the cache
