@@ -24,6 +24,12 @@
 
 - (void)replaceWholeFromHtml:(NSString *_Nonnull)html
            preserveLinkTypes:(BOOL)preserveLinkTypes {
+  // Setting the text below fires selection changes, which can emit
+  // onChangeHtml for the half-built content (e.g. plain text before styles
+  // are applied). Only the HTML event is suppressed; the final
+  // anyTextMayHaveBeenModified emits the finished document.
+  _input->blockHtmlEmitting = YES;
+
   // reset the text first and reset typing attributes
   _input->textView.text = @"";
   _input->textView.typingAttributes = _input->defaultTypingAttributes;
@@ -45,8 +51,12 @@
            offsetFromBeginning:0
                plainTextLength:plainText.length];
     [self applyProcessedAlignments:alignments offset:0];
+
+    _input->blockHtmlEmitting = NO;
     [_input anyTextMayHaveBeenModified];
   } @catch (NSException *exception) {
+    _input->blockHtmlEmitting = NO;
+
     RCTLogWarn(@"[EnrichedHTML] Failed to parse HTML: (%@), falling back "
                @"to raw input.",
                exception.reason);
