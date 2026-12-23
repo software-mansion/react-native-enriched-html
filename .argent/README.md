@@ -169,7 +169,7 @@ A run uses the number of devices `devicesPerPlatform` gives per platform (there 
 option for more, so nobody fills Argent Cloud's queue by accident), and never more than it
 has tests (one test: one device). Both use two: Android two emulators, each its own lease;
 iOS two simulators on one leased machine. In CI the suite
-takes about 32 min on Android and 28 to 35 min on iOS.
+takes about 20 min on Android and 16 min on iOS.
 
 On 2026-12-18 two CI runs with two iOS simulators failed after 8 to 10 minutes: app
 restarts kept failing with `Terminating iOS app … failed, so it was not restarted`. We reported it
