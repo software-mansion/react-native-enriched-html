@@ -142,6 +142,7 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
   _recentlyEmittedHtml = @"<html>\n<p></p>\n</html>";
   _emitHtml = NO;
   blockEmitting = NO;
+  blockHtmlEmitting = NO;
   preserveTypingAttributesOnNextEmptyCheck = NO;
   _emitFocusBlur = YES;
   _emitTextChange = NO;
@@ -1499,7 +1500,7 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 }
 
 - (void)tryEmittingOnChangeHtmlEvent {
-  if (!_emitHtml || textView.markedTextRange != nullptr) {
+  if (!_emitHtml || blockHtmlEmitting || textView.markedTextRange != nullptr) {
     return;
   }
   auto emitter = [self getEventEmitter];
