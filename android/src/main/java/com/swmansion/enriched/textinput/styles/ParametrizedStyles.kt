@@ -97,6 +97,31 @@ class ParametrizedStyles(
     afterTextChangedManualLinks(startCursorPosition, endCursorPosition)
     afterTextChangedLinks(startCursorPosition, endCursorPosition)
     detectActiveMention(s, startCursorPosition)
+    removeEditedMentions(startCursorPosition, endCursorPosition)
+  }
+
+  // A mention whose content has been edited is no longer a mention, so strip every such span
+  // in the edited range. Runs after detectActiveMention, which still needs the stale span to
+  // read its bounds.
+  private fun removeEditedMentions(
+    start: Int,
+    end: Int,
+  ) {
+    val spannable = view.text as? Spannable ?: return
+    val safeStart = start.coerceIn(0, spannable.length)
+    val safeEnd = end.coerceIn(safeStart, spannable.length)
+    var removedAny = false
+
+    for (span in spannable.getSpans(safeStart, safeEnd, EnrichedInputMentionSpan::class.java)) {
+      val spanStart = spannable.getSpanStart(span)
+      val spanEnd = spannable.getSpanEnd(span)
+      if (spannable.subSequence(spanStart, spanEnd).toString() == span.getText()) continue
+
+      spannable.removeSpan(span)
+      removedAny = true
+    }
+
+    if (removedAny) view.selection?.validateStyles()
   }
 
   // Re-runs in-progress mention detection on a pure caret move (no text change),
@@ -374,7 +399,7 @@ class ParametrizedStyles(
     // a finalized mention span. If the span's stored text still matches what is in
     // the buffer the mention is intact — block the event (covers HTML-loaded
     // mentions and typing adjacent to a freshly-selected mention).
-    // If the span is stale (user edited inside it), remove it and record mentionStart
+    // If the span is stale (user edited inside it), record mentionStart
     // so setMentionSpan can replace text correctly when the user picks a new mention.
     val rangeSpans = spannable.getSpans(finalStart, finalEnd, EnrichedInputMentionSpan::class.java)
     for (span in rangeSpans) {
@@ -387,7 +412,6 @@ class ParametrizedStyles(
         mentionHandler.endMention()
         return
       }
-      spannable.removeSpan(span)
       mentionStart = spanStart
       mentionEnd = spanEnd
     }
