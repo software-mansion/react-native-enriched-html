@@ -87,7 +87,8 @@ add labels, and only people with write access start the workflow by hand.
 1. A push sets the status to pending: "Not run yet: add the run-e2e label".
 2. When the PR is ready to test, add the **`run-e2e`** label. The workflow starts a run for
    the PR's current commit, removes the label again, builds the apps it has no cached
-   build for, and runs the tests.
+   build for, and runs the tests. Each platform's tests wait only for that platform's
+   build, so Android results do not wait for a macOS machine.
 3. Across the repository, one test job per platform holds Argent Cloud devices at a time
    (they share 4). A job that has to wait says so in its first step, **Wait for Argent
    Cloud devices**, with a link to the run it waits for; on a PR, the e2e status says

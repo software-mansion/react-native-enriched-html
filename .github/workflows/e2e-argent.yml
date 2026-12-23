@@ -29,8 +29,9 @@
 #                             code; look up the cached apps
 #   build-ios       (macOS)   only on a cache miss: build the iOS app, cache it
 #   build-android   (ubuntu)  only on a cache miss: build the Android APK, cache it
-#   e2e             (ubuntu)  per platform: restore the app, swap in this commit's
-#                             JS, run the tests on cloud devices
+#   e2e-ios,        (ubuntu)  restore the app, swap in this commit's JS, run the
+#   e2e-android               tests on cloud devices. Each waits only for its own
+#                             build: a macOS machine can take hours to get
 #   report          (ubuntu)  set the PR's commit status
 #
 # The only secret is ARGENT_CLOUD_API_KEY, an environment secret of
@@ -93,7 +94,7 @@ permissions:
   contents: read
 
 # One run per PR (or branch) at a time. A newer run replaces the older one. Runs of different PRs take turns for
-# the Argent Cloud devices in the e2e job's first step. Adding another label
+# the Argent Cloud devices in the e2e jobs' first step. Adding another label
 # gets a group of its own, so it does not cancel a running test.
 concurrency:
   group: e2e-argent-${{ github.event.action == 'labeled' && github.event.label.name != 'run-e2e' && format('other-label-{0}', github.run_id) || (github.event.pull_request.number || inputs.pr) && format('pr-{0}', github.event.pull_request.number || inputs.pr) || format('{0}-{1}', github.event_name, github.ref) }}
@@ -345,18 +346,21 @@ jobs:
           key: ${{ needs.prepare.outputs.android-key }}
           enableCrossOsArchive: true
 
-  e2e:
-    name: E2E tests (${{ matrix.platform }})
-    needs: [prepare, build-ios, build-android]
-    # Runs after the builds, also when one was skipped (cache hit). A failed
-    # build stops its own platform only (first step below).
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run-tests == 'true' }}
+  # The two test jobs are the same but for the platform. They are not one matrix
+  # job, because each may only wait for its own build. Their names are what other
+  # runs look for (JOB_NAME in core/queue.mjs).
+  e2e-ios:
+    name: E2E tests (ios)
+    needs: [prepare, build-ios]
+    # Runs after the build, also when that was skipped (cache hit). A failed
+    # build fails the job in its first step.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run-tests == 'true' && contains(needs.prepare.outputs.platforms, 'ios') }}
     # Holds the Argent Cloud key. It has no reviewers, so nothing waits here.
     environment: argent-cloud
     # Linux for both: GitHub's macOS machines can take hours to get. Android
     # snapshots are compared less strictly for that (see the step below).
     runs-on: ubuntu-latest
-    permissions:
+    permissions: &e2e-permissions
       contents: read
       actions: read # the queue step looks at other runs' e2e jobs
       statuses: write # and shows the run it waits for in the e2e status
@@ -364,17 +368,14 @@ jobs:
     # each), plus up to 2 h waiting for another run's turn (the
     # queue step).
     timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: ${{ fromJSON(needs.prepare.outputs.platforms) }}
     env:
-      APP_KEY: ${{ matrix.platform == 'ios' && needs.prepare.outputs.ios-key || needs.prepare.outputs.android-key }}
-    steps:
+      E2E_PLATFORM: ios
+      APP_KEY: ${{ needs.prepare.outputs.ios-key }}
+    steps: &e2e-steps
       - name: Check the build
-        if: (matrix.platform == 'ios' && needs.build-ios.result == 'failure') || (matrix.platform == 'android' && needs.build-android.result == 'failure')
+        if: contains(needs.*.result, 'failure')
         run: |
-          echo "::error::The ${{ matrix.platform }} build failed, so its tests cannot run. See the build job."
+          echo "::error::The ${{ env.E2E_PLATFORM }} build failed, so its tests cannot run. See the build job."
           exit 1
 
       - name: Checkout
@@ -394,7 +395,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STATUS_SHA: ${{ needs.prepare.outputs.report == 'true' && needs.prepare.outputs.sha || '' }}
           WAIT_MAX_MINUTES: '120'
-        run: node .argent/scripts/e2e/index.mjs wait --platform "${{ matrix.platform }}"
+        run: node .argent/scripts/e2e/index.mjs wait --platform "${{ env.E2E_PLATFORM }}"
 
       # One Argent home for every argent step below (login, the runner,
       # cleanup), so they share the login and the tool-server.
@@ -420,7 +421,7 @@ jobs:
       - name: Restore the app from the cache
         uses: actions/cache/restore@v5
         with:
-          path: .argent/cache/${{ matrix.platform }}/${{ env.APP_KEY }}
+          path: .argent/cache/${{ env.E2E_PLATFORM }}/${{ env.APP_KEY }}
           key: ${{ env.APP_KEY }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
@@ -430,7 +431,7 @@ jobs:
       # 1.9% of a snapshot) from the macOS one that recorded the baselines. The
       # tests' own limits still apply to iOS here and to both platforms locally.
       - name: Allow for Android frames decoded on Linux
-        if: matrix.platform == 'android'
+        if: env.E2E_PLATFORM == 'android'
         run: |
           find .argent/e2e -name '*.yaml' -exec sed -i -E \
             -e '/^ *- snapshot: /s/, maxMismatch: [0-9.]+//' \
@@ -439,7 +440,7 @@ jobs:
           ! grep -rnE --include='*.yaml' 'snapshot:|maxMismatch:' .argent/e2e | grep -v 'maxMismatch: 2\.5 }$'
 
       - name: Prepare adb
-        if: matrix.platform == 'android'
+        if: env.E2E_PLATFORM == 'android'
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           # Creates ~/.android/adbkey, which Argent Cloud authorizes on the emulator.
@@ -457,7 +458,7 @@ jobs:
           TESTS: ${{ inputs.tests }}
         run: |
           read -r -a TEST_ARGS <<< "$TESTS"
-          node .argent/scripts/e2e/index.mjs --ci --platform "${{ matrix.platform }}" ${TEST_ARGS[@]+"${TEST_ARGS[@]}"}
+          node .argent/scripts/e2e/index.mjs --ci --platform "${{ env.E2E_PLATFORM }}" ${TEST_ARGS[@]+"${TEST_ARGS[@]}"}
 
       # Also when the job fails or is cancelled, so no lease outlives the run.
       - name: Release the Argent Cloud devices
@@ -471,14 +472,27 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: argent-e2e-report-${{ matrix.platform }}-run${{ github.run_number }}
+          name: argent-e2e-report-${{ env.E2E_PLATFORM }}-run${{ github.run_number }}
           path: .argent/artifacts/
           if-no-files-found: ignore
           retention-days: 14
 
+  e2e-android:
+    name: E2E tests (android)
+    needs: [prepare, build-android]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run-tests == 'true' && contains(needs.prepare.outputs.platforms, 'android') }}
+    environment: argent-cloud
+    runs-on: ubuntu-latest
+    permissions: *e2e-permissions
+    timeout-minutes: 180
+    env:
+      E2E_PLATFORM: android
+      APP_KEY: ${{ needs.prepare.outputs.android-key }}
+    steps: *e2e-steps
+
   report:
     name: Set the e2e status
-    needs: [prepare, build-ios, build-android, e2e]
+    needs: [prepare, e2e-ios, e2e-android]
     # Not when the run was cancelled: a newer run of the same PR sets it.
     if: ${{ !cancelled() && needs.prepare.outputs.report == 'true' && needs.prepare.outputs.run-tests == 'true' }}
     runs-on: ubuntu-latest
@@ -489,12 +503,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.prepare.outputs.sha }}
-          RESULT: ${{ needs.e2e.result }}
+          IOS: ${{ needs.e2e-ios.result }}
+          ANDROID: ${{ needs.e2e-android.result }}
         run: |
-          if [ "$RESULT" = success ]; then
+          if [ "$IOS" = success ] && [ "$ANDROID" = success ]; then
             state=success; desc="Passed"
           else
-            state=failure; desc="Failed ($RESULT): open the run for the report"
+            state=failure; desc="Failed (iOS: $IOS, Android: $ANDROID): open the run for the report"
           fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" -f context="$STATUS_CONTEXT" -f description="$desc" -f target_url="$RUN_URL" > /dev/null
