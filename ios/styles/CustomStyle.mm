@@ -1,6 +1,7 @@
 #import "EnrichedTextInputView.h"
 #import "extensions/ColorExtension.h"
 #import "extensions/FontExtension.h"
+#import "interfaces/BackgroundData.h"
 #import "interfaces/CustomStyleData.h"
 #import "interfaces/StyleHeaders.h"
 #import "utils/RangeUtils.h"
@@ -143,8 +144,10 @@ static NSString *const CustomStyleAttributeName = @"EnrichedCustomStyle";
                       data.foregroundColor;
                 }
                 if (data.backgroundColor != nil) {
-                  attrs[NSBackgroundColorAttributeName] =
-                      [data.backgroundColor colorWithResolvedAlpha];
+                  attrs[TextBackgroundAttributeName] = [[BackgroundData alloc]
+                      initWithColor:[data.backgroundColor
+                                            colorWithResolvedAlpha]
+                       borderRadius:0];
                 }
 
                 BOOL hasFontOverride =
