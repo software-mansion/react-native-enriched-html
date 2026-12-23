@@ -13,7 +13,7 @@
 //   HOLD_MS  long-press duration (default 800)
 //   WAIT_MS  how long to wait for the element to appear (default 0)
 
-import { argentTool, env } from './lib.mjs';
+import { argentTool, env, findInTree } from './lib.mjs';
 
 const target = env('TARGET');
 const fx = Number(env('X', '0.5'));
@@ -21,23 +21,6 @@ const fy = Number(env('Y', '0.5'));
 const gesture = env('GESTURE', 'tap');
 if (![fx, fy].every((v) => v >= 0 && v <= 1))
   throw new Error('X and Y must be fractions between 0 and 1');
-
-function findInTree(id, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const { tree } = argentTool('e2e-tree');
-    for (const line of String(tree).split('\n')) {
-      if (!line.includes(` id=${id} `)) continue;
-      const m = line.match(/\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)\s*$/);
-      if (!m) continue;
-      const [x, y, w, h] = m.slice(1).map(Number);
-      return { x, y, w, h };
-    }
-    if (Date.now() >= deadline)
-      throw new Error(`no element with id "${id}" in the e2e tree`);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
-  }
-}
 
 const el = findInTree(target, Number(env('WAIT_MS', '0')));
 const at = {

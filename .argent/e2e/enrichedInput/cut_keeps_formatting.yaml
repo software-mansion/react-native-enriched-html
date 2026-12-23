@@ -1,0 +1,32 @@
+version: 3
+vars:
+  VALUE: '<html><p><b>Bold</b> plain</p></html>'
+steps:
+  - echo: Text that is cut and pasted back keeps its formatting
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+  - await: { idle: true, stableFor: 500 }
+
+  - echo: Select the bold word and cut it
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5", GESTURE: double-tap, UNTIL: Cut } }
+  - await: { visible: { text: { equals: Cut } } }
+  - tap: { text: { equals: Cut } }
+  - await: { text: { in: { id: editor-status }, contains: 'caret after ""' } }
+
+  - echo: Paste it into the emptied editor
+  - tap: { id: clear-button }
+  - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5", GESTURE: long-press } }
+  - await: { visible: { text: { equals: Paste } } }
+  - tap: { text: { equals: Paste } }
+  - await: { text: { in: { id: editor-status }, contains: 'caret after "Bold"' } }
+
+  - echo: The word is still bold
+  - tap: { id: blur-button }
+  - tap: { id: toggle-html-button }
+  - await: { visible: { id: html-output } }
+  - when: { platform: ios }
+    steps:
+      - script: { path: ../../fragments/scripts/assert-screen-text.mjs, env: { CONTAINS: '<p><b>Bold</b></p>' } }
+  - when: { platform: android }
+    steps:
+      - assert: { text: { in: { id: html-output }, contains: '<p><b>Bold</b></p>' } }

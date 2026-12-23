@@ -1,0 +1,24 @@
+version: 3
+vars:
+  VALUE: '<html><p><img src="https://picsum.photos/id/140/500/100" width="500" height="100"/></p></html>'
+steps:
+  - echo: A clamped image shrinks when its paragraph becomes a list item, and gets its full width back afterwards
+  - run: ../../fragments/open_test_screen.yaml
+  - run: ../../fragments/set_editor_value.yaml
+  - script: { path: ../../fragments/scripts/await-painted.mjs, env: { TARGET: editor-input, ROWS: "0.5" } }
+
+  - echo: Turn the list on
+  - tap: { id: editor-input }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
+  - tap: { id: toolbar-unordered-list }
+  - await: { visible: { id: toolbar-unordered-list, selected: true } }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: image_width_clamping_list_toggle_on, cropOn: { id: editor-input }, maxMismatch: 0.1 }
+
+  - echo: Turn the list off
+  - tap: { id: editor-input }
+  - await: { text: { in: { id: editor-status }, contains: focused } }
+  - tap: { id: toolbar-unordered-list }
+  - await: { visible: { id: toolbar-unordered-list, selected: false } }
+  - run: ../../fragments/blur_editor.yaml
+  - snapshot: { name: image_width_clamping_list_toggle_off, cropOn: { id: editor-input }, maxMismatch: 0.1 }

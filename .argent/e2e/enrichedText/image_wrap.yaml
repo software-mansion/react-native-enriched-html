@@ -1,0 +1,10 @@
+vars:
+  VALUE: '<html><p><img src="https://picsum.photos/id/1/300/50" width="300" height="50"/><img src="https://picsum.photos/id/1/500/50" width="500" height="50"/><img src="https://picsum.photos/id/1/500/50" width="500" height="50"/></p><blockquote><p>Quote <img src="https://picsum.photos/id/1/500/50" width="500" height="50"/></p></blockquote><ul><li><img src="https://picsum.photos/id/1/500/50" width="500" height="50"/></li></ul><ol><li><img src="https://picsum.photos/id/1/500/50" width="500" height="50"/></li></ol><ul data-type="checkbox"><li><img src="https://picsum.photos/id/1/500/50" width="500" height="50"/></li></ul></html>'
+steps:
+  - echo: Images wrap, and wide ones are clamped to the space next to the paragraph's indent (blockquote and every list type)
+  - run: ../../fragments/open_enriched_text_screen.yaml
+  - run: ../../fragments/set_enriched_text_value.yaml
+  - script: { path: ../../fragments/scripts/await-painted.mjs, env: { TARGET: enriched-text, ROWS: "0.12,0.26" } }
+
+  - echo: Compare the text with the baseline
+  - snapshot: { name: image_wrap, cropOn: { id: enriched-text }, maxMismatch: 0.1 }

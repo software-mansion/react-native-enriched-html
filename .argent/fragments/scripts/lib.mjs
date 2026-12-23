@@ -105,3 +105,24 @@ export function findElement(id, timeoutMs = 0, index = 0, labelPrefix = '') {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
   }
 }
+
+/**
+ * Like findElement, but looks in the tree the e2e selectors use, which also has
+ * plain Views with a test ID (`enriched-text`). Returns { x, y, w, h }.
+ */
+export function findInTree(id, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const { tree } = argentTool('e2e-tree');
+    for (const line of String(tree).split('\n')) {
+      if (!line.includes(` id=${id} `)) continue;
+      const m = line.match(/\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)\s*$/);
+      if (!m) continue;
+      const [x, y, w, h] = m.slice(1).map(Number);
+      return { x, y, w, h };
+    }
+    if (Date.now() >= deadline)
+      throw new Error(`no element with id "${id}" in the e2e tree`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  }
+}

@@ -1,0 +1,11 @@
+vars:
+  VALUE: '<html><p><img src="https://picsum.photos/id/20/100/50" width="100" height="50"/><img src="https://picsum.photos/id/20/100/50" width="100" height="50"/><img src="https://picsum.photos/id/20/100/50" width="100" height="50"/><img src="https://picsum.photos/id/140/400/50" width="400" height="50"/></p><blockquote><p><img src="https://picsum.photos/id/140/500/50" width="500" height="50"/></p></blockquote><ul><li><img src="https://picsum.photos/id/140/500/50" width="500" height="50"/></li></ul><ol><li><img src="https://picsum.photos/id/140/500/50" width="500" height="50"/></li></ol><ul data-type="checkbox"><li><img src="https://picsum.photos/id/140/500/50" width="500" height="50"/></li></ul></html>'
+steps:
+  - echo: Images wrap, and wide ones are clamped to the space next to the paragraph's indent (blockquote and every list type)
+  - run: ../../fragments/open_test_screen.yaml
+  - tap: { id: size-max-button }
+  - run: ../../fragments/set_editor_value.yaml
+  - script: { path: ../../fragments/scripts/await-painted.mjs, env: { TARGET: editor-input, ROWS: "0.12,0.32,0.48" } }
+
+  - echo: Compare the editor with the baseline
+  - snapshot: { name: image_width_clamping, cropOn: { id: editor-input }, maxMismatch: 0.1 }
