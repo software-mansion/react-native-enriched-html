@@ -6,7 +6,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Unordered list
-  - scroll-to: { target: { id: toolbar-unordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-unordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -32,7 +31,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Quote
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -53,12 +51,10 @@ steps:
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
 
   - echo: Ordered list
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

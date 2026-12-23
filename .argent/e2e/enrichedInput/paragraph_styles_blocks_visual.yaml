@@ -5,7 +5,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Blockquote with two lines
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -20,7 +19,6 @@ steps:
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
 
@@ -33,7 +31,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Code block with two lines
-  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-code-block }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

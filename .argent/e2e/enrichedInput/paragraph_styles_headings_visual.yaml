@@ -6,7 +6,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 1
-  - scroll-to: { target: { id: toolbar-heading-1 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-1 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -17,7 +16,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 2
-  - scroll-to: { target: { id: toolbar-heading-2 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-2 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -28,7 +26,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 3
-  - scroll-to: { target: { id: toolbar-heading-3 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-3 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -39,7 +36,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 4
-  - scroll-to: { target: { id: toolbar-heading-4 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-4 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -50,7 +46,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 5
-  - scroll-to: { target: { id: toolbar-heading-5 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-5 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -61,7 +56,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 6
-  - scroll-to: { target: { id: toolbar-heading-6 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-6 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -69,7 +63,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Grow the editor to its max size
-  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
   - tap: { id: size-max-button }
   - await: { idle: true, stableFor: 500 }
 

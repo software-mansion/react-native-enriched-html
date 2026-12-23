@@ -6,10 +6,8 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: An ordered list item with the caret in the middle of a long word
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - when: { platform: android }
     steps:
       - tool: keyboard

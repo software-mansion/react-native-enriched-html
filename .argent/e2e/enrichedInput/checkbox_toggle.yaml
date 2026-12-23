@@ -6,7 +6,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Checkbox list with two items
-  - scroll-to: { target: { id: toolbar-checkbox-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-checkbox-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

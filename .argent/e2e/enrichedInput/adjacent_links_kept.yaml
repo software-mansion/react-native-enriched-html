@@ -6,10 +6,8 @@ steps:
   - run: ../../fragments/set_editor_value.yaml
 
   - echo: Both links are in the HTML output
-  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
   - tap: { id: toggle-html-button }
   - await: { visible: { id: html-output } }
-  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
   - when: { platform: android }
     steps:
       - assert: { text: { in: { id: html-output }, contains: '<a href="https://x.com">First</a><a href="https://y.com">Second</a> end' } }
@@ -19,7 +17,6 @@ steps:
 
   - echo: Relaunch and load two adjacent links that the link regex would match as one
   - run: ../../fragments/open_test_screen.yaml
-  - scroll-to: { target: { id: set-value-button }, direction: down, within: { id: full-screen } }
   - tap: { id: set-value-button }
   - await: { visible: { id: value-modal-input } }
   - when: { platform: ios }
@@ -35,10 +32,8 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Both links are kept, not merged into one automatic link
-  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
   - tap: { id: toggle-html-button }
   - await: { visible: { id: html-output } }
-  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
   - when: { platform: android }
     steps:
       - assert: { text: { in: { id: html-output }, contains: '<a href="enriched://a">enriched://a</a><a href="enriched://b">enriched://b</a> end' } }

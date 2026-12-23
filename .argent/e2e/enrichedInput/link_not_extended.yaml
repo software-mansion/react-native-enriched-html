@@ -14,7 +14,6 @@ steps:
   - run: ../../fragments/insert_link.yaml
 
   - echo: Put the caret right after the link
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.95", Y: "0.5" } }

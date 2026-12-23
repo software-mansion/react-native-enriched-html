@@ -1,6 +1,4 @@
 steps:
-  - echo: Blur the editor and bring it into view for a snapshot
-  - scroll-to: { target: { id: blur-button }, direction: up, within: { id: full-screen } }
+  - echo: Blur the editor for a snapshot
   - tap: { id: blur-button }
   - await: { idle: true }
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }

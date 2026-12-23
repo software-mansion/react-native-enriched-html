@@ -8,7 +8,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Type a link-like word in a code block
-  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-code-block }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -16,19 +15,12 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Inline style, link and mention buttons are disabled
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-bold, disabled: true } }
-  - scroll-to: { target: { id: toolbar-italic }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-italic, disabled: true } }
-  - scroll-to: { target: { id: toolbar-underline }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-underline, disabled: true } }
-  - scroll-to: { target: { id: toolbar-strikethrough }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-strikethrough, disabled: true } }
-  - scroll-to: { target: { id: toolbar-inline-code }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-inline-code, disabled: true } }
-  - scroll-to: { target: { id: toolbar-link }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-link, disabled: true } }
-  - scroll-to: { target: { id: toolbar-mention }, direction: down, within: { id: full-screen } }
   - assert: { visible: { id: toolbar-mention, disabled: true } }
 
   - echo: Compare the editor with the baseline

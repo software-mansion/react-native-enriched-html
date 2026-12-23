@@ -6,67 +6,51 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: "Section 1: plain text with colors"
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FF0000 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FF0000 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Red text" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: " " }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FFFF00 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FFFF00 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Yellow back" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: " " }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FF0000 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FF0000 }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FFFF00 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FFFF00 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Red+Yellow" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -74,49 +58,37 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: "Section 2: inline styles with colors"
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FF0000 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FF0000 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Bold red" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: " " }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-italic }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-italic }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FFFF00 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FFFF00 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Italic yellow back" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-italic }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-italic }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -127,13 +99,10 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: "Section 3: paragraph styles with colors"
-  - scroll-to: { target: { id: toolbar-heading-5 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-5 }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FF0000 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FF0000 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -142,28 +111,21 @@ steps:
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-text-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-text-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-FFFF00 }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-FFFF00 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Quote yellow back" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bg-color }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bg-color }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: color-swatch-clear }, direction: down, within: { id: full-screen } }
   - tap: { id: color-swatch-clear }
   - await: { idle: true, stableFor: 500 }
 

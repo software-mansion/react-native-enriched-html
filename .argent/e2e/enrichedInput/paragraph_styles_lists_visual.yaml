@@ -6,7 +6,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Ordered list
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -21,7 +20,6 @@ steps:
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
 
@@ -34,7 +32,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Unordered list
-  - scroll-to: { target: { id: toolbar-unordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-unordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -49,7 +46,6 @@ steps:
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-unordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-unordered-list }
   - await: { idle: true, stableFor: 500 }
 
@@ -62,7 +58,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Checkbox list
-  - scroll-to: { target: { id: toolbar-checkbox-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-checkbox-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -76,7 +71,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Grow the editor to its max size
-  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
   - tap: { id: size-max-button }
   - await: { idle: true, stableFor: 500 }
 

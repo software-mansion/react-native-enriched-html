@@ -5,7 +5,6 @@ steps:
   - run: ../../fragments/open_test_screen.yaml
   - run: ../../fragments/set_editor_value.yaml
 
-  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
   - tap: { id: size-max-button }
   - await: { idle: true, stableFor: 500 }
 

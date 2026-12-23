@@ -7,7 +7,6 @@ steps:
   - run: ../../fragments/set_editor_value.yaml
 
   - echo: Grow the editor to its max size
-  - scroll-to: { target: { id: size-max-button }, direction: up, within: { id: full-screen } }
   - tap: { id: size-max-button }
   - await: { idle: true, stableFor: 500 }
 

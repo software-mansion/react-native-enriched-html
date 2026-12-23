@@ -6,13 +6,11 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: A bold word followed by a regular one
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "Bold" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -20,10 +18,8 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Toggle a quote on and off again
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
 

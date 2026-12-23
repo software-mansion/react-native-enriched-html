@@ -7,24 +7,20 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: A line of inline code, then an empty code block below it
-  - scroll-to: { target: { id: toolbar-inline-code }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-inline-code }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { text: "code" }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-inline-code }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-inline-code }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
     args: { key: enter }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-code-block }
   - await: { idle: true, stableFor: 500 }
 
   - echo: Select the inline code word and copy it
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.3", GESTURE: double-tap, UNTIL: Copy } }
   - await: { visible: { text: { equals: Copy } } }
   - tap: { text: { equals: Copy } }

@@ -6,13 +6,10 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: First line in bold, italic and underline
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-italic }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-italic }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-underline }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-underline }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -23,13 +20,10 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Second line in plain text
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-italic }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-italic }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-underline }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-underline }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -37,7 +31,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Put the caret at the start of the second line and merge it into the first
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.05", Y: "0.75" } }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

@@ -6,7 +6,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Blockquote with three lines
-  - scroll-to: { target: { id: toolbar-quote }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-quote }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -26,7 +25,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Tap the second line
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.4", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
 

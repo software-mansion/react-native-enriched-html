@@ -6,7 +6,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: An ordered list A, B, C
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -26,7 +25,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Put the caret on the second line and empty it, removing its list item
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

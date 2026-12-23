@@ -15,10 +15,8 @@ steps:
 
   - echo: The HTML output has the URL escaped, never raw
   - run: ../../fragments/blur_editor.yaml
-  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
   - tap: { id: toggle-html-button }
   - await: { visible: { id: html-output } }
-  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
   - when: { platform: android }
     steps:
       - assert: { text: { in: { id: html-output }, contains: 'href="https://example.com/a&amp;b&quot;c"' } }
@@ -32,10 +30,8 @@ steps:
   - run: ../../fragments/set_editor_value.yaml
 
   - echo: The re-serialized HTML is escaped once, not twice
-  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
   - tap: { id: toggle-html-button }
   - await: { visible: { id: html-output } }
-  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
   - when: { platform: android }
     steps:
       - assert: { text: { in: { id: html-output }, contains: 'href="https://example.com/a&amp;b&quot;c"' } }

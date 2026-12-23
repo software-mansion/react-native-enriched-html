@@ -14,7 +14,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Centre-aligned text
-  - scroll-to: { target: { id: toolbar-align-center }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-align-center }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -25,7 +24,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Heading 6
-  - scroll-to: { target: { id: toolbar-heading-6 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-6 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -36,7 +34,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Right-aligned text
-  - scroll-to: { target: { id: toolbar-align-right }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-align-right }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -47,7 +44,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Ordered list with right-aligned items
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

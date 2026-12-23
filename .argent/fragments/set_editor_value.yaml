@@ -1,6 +1,5 @@
 steps:
   - echo: Set the editor value
-  - scroll-to: { target: { id: set-value-button }, direction: down, within: { id: full-screen } }
   - tap: { id: set-value-button }
   - await: { visible: { id: value-modal-input } }
   - when: { platform: ios }

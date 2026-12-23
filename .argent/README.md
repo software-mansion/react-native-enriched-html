@@ -305,7 +305,7 @@ Rules for this repo:
   | `set_enriched_text_value.yaml` | the same on the EnrichedText screen                              | `VALUE`                 |
   | `insert_link.yaml`             | toolbar link button, fills the link modal and submits            | `LINK_TEXT`, `LINK_URL` |
   | `insert_image.yaml`            | toolbar image button, picks the sample image in the photo picker | none                    |
-  | `blur_editor.yaml`             | taps Blur and scrolls the editor into view, ready for a snapshot | none                    |
+  | `blur_editor.yaml`             | taps Blur and waits until the screen settles, for a snapshot     | none                    |
 
   The photo picker: the device setup adds `.argent/assets/sample_image.jpg` to the library.
   On Android the fragment taps the photo by its label (`Photo taken on …`). On iOS the
@@ -373,12 +373,13 @@ Rules for this repo:
   already end with an `idle`. Waiting for the typed text itself is no alternative on iOS:
   neither the e2e selectors nor `describe` see the text in the editor there.
 - **Toolbar buttons.** On the test screen the toolbar is a grid inside the `full-screen`
-  scroll view, below the editor. While the keyboard is up, and as the editor grows with
-  text, its buttons can sit under the keyboard or below the screen. Argent does not scroll
-  on its own, so put
+  scroll view, below the editor, and nearly always on screen, also with the keyboard up.
+  Tap a button directly: a `tap` on a target that is covered or off screen fails and says
+  so. Only then put
   `scroll-to: { target: { id: toolbar-… }, direction: down, within: { id: full-screen } }`
-  before every toolbar tap; it does nothing when the button is already visible. To only
-  check that buttons are rendered, use `assert: { exists: ... }`.
+  before it (Argent does not scroll on its own); elsewhere it only costs about 1 s. Today
+  just `custom_style_fonts_visual` needs it, on Android, where its tall text pushes the
+  toolbar down. To only check that buttons are rendered, use `assert: { exists: ... }`.
 - **Snapshots.** `run: ../../fragments/blur_editor.yaml`, then
   `snapshot: { name: ..., cropOn: { id: editor-input } }`. That is what Maestro's
   `capture_or_assert_screenshot` subflow did. On the EnrichedText screen crop on

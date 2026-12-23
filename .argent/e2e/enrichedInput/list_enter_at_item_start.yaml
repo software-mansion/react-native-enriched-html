@@ -7,7 +7,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: An ordered list item with text
-  - scroll-to: { target: { id: toolbar-ordered-list }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-ordered-list }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard

@@ -22,7 +22,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Tap the middle of the editor, on the blank second line
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - tap: { id: editor-input }
   - await: { idle: true, stableFor: 500 }
 

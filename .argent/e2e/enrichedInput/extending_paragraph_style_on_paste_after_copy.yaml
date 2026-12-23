@@ -19,14 +19,12 @@ steps:
   - echo: Dismiss the edit menu, clear the editor and focus it again
   - tap: { id: editor-input }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: clear-button }, direction: up, within: { id: full-screen } }
   - tap: { id: clear-button }
   - await: { idle: true, stableFor: 500 }
   - tap: { id: focus-button }
   - await: { idle: true, stableFor: 500 }
 
   - echo: Type the first letter of a heading
-  - scroll-to: { target: { id: toolbar-heading-1 }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-heading-1 }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -34,7 +32,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Paste the copied text after it
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.5", Y: "0.5", GESTURE: long-press } }
   - await: { visible: { text: { equals: Paste } } }
   - tap: { text: { equals: Paste } }

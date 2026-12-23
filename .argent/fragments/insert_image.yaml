@@ -1,6 +1,5 @@
 steps:
   - echo: Insert the sample image from the photo library
-  - scroll-to: { target: { id: toolbar-image }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-image }
   - await: { visible: { id: image-modal-submit-button } }
   - tap: { id: image-modal-submit-button }

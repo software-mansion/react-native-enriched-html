@@ -15,7 +15,6 @@ steps:
   - echo: "Put the caret inside #gen: the channel popup replaces the user popup"
   - tap: { id: focus-button }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.3", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
   - run: ../../fragments/blur_editor.yaml
@@ -24,7 +23,6 @@ steps:
   - echo: "Put the caret inside the plain word: no popup"
   - tap: { id: focus-button }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: editor-input }, direction: up, within: { id: full-screen } }
   - script: { path: ../../fragments/scripts/gesture-at.mjs, env: { TARGET: editor-input, X: "0.1", Y: "0.5" } }
   - await: { idle: true, stableFor: 500 }
   - run: ../../fragments/blur_editor.yaml

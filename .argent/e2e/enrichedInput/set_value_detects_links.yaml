@@ -6,10 +6,8 @@ steps:
   - run: ../../fragments/set_editor_value.yaml
 
   - echo: The word is a link in the HTML output
-  - scroll-to: { target: { id: toggle-html-button }, direction: down, within: { id: full-screen } }
   - tap: { id: toggle-html-button }
   - await: { visible: { id: html-output } }
-  - scroll-to: { target: { id: html-output }, direction: down, within: { id: full-screen } }
   - when: { platform: android }
     steps:
       - assert: { text: { in: { id: html-output }, contains: 'some text <a href="swmansion.com">swmansion.com</a> some text' } }

@@ -6,16 +6,12 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: Two lines in bold, italic, underline and strikethrough
-  - scroll-to: { target: { id: toolbar-bold }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-bold }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-italic }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-italic }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-underline }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-underline }
   - await: { idle: true, stableFor: 500 }
-  - scroll-to: { target: { id: toolbar-strikethrough }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-strikethrough }
   - await: { idle: true, stableFor: 500 }
   - tool: keyboard
@@ -29,7 +25,6 @@ steps:
   - await: { idle: true, stableFor: 500 }
 
   - echo: A code block on the second line removes its inline styles
-  - scroll-to: { target: { id: toolbar-code-block }, direction: down, within: { id: full-screen } }
   - tap: { id: toolbar-code-block }
   - await: { idle: true, stableFor: 500 }
 
