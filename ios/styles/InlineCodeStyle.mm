@@ -1,6 +1,7 @@
 #import "EnrichedTextInputView.h"
 #import "extensions/ColorExtension.h"
 #import "extensions/FontExtension.h"
+#import "interfaces/BackgroundData.h"
 #import "interfaces/StyleHeaders.h"
 #import "utils/RangeUtils.h"
 
@@ -27,9 +28,11 @@
     NSRange subRange = [value rangeValue];
 
     [self.host.textView.textStorage
-        addAttribute:NSBackgroundColorAttributeName
-               value:[[self.host.config inlineCodeBgColor]
-                         colorWithResolvedAlpha]
+        addAttribute:TextBackgroundAttributeName
+               value:[[BackgroundData alloc]
+                         initWithColor:[[self.host.config inlineCodeBgColor]
+                                           colorWithResolvedAlpha]
+                          borderRadius:0]
                range:subRange];
     [self.host.textView.textStorage
         addAttribute:NSForegroundColorAttributeName
