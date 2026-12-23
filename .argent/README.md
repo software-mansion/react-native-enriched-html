@@ -251,8 +251,9 @@ sign-in is not in the Argent home, so it applies to both.
 ### When Argent Cloud errors
 
 A test that fails with an Argent Cloud infrastructure error (an HTTP 50x from its port
-forwarder, a dropped stream) runs once more, and the report marks it "2nd attempt". A
-test that fails for any other reason is never retried.
+forwarder, a dropped stream, an accessibility service that did not start) runs once more,
+and the report marks it "2nd attempt". A test that fails for any other reason is never
+retried.
 
 ## Layout
 

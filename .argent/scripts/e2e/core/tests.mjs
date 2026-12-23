@@ -19,9 +19,10 @@ import {
 // once more, and if that fails too the runner gives the device a pause (see
 // isInfraFailure). The remote simulator commands of an iOS machine have failed
 // for minutes at a time ("Terminating iOS app … failed, so it was not
-// restarted").
+// restarted"). On a simulator that just booted, argent's accessibility service
+// can start too slowly for the first test, even after the warm-up.
 const INFRA_ERROR =
-  /port forwarder|Service dependency failed|HTTP 50[234]|MoQ connect|tool-server unreachable|ECONNRESET|socket hang up|failed, so it was not restarted|Failed to restart iOS app/i;
+  /port forwarder|Service dependency failed|HTTP 50[234]|MoQ connect|tool-server unreachable|ECONNRESET|socket hang up|failed, so it was not restarted|Failed to restart iOS app|Timed out waiting for ax-service to connect/i;
 
 /** Whether a test failed because of Argent Cloud rather than the app. */
 export const isInfraFailure = (result) =>
