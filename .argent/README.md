@@ -309,7 +309,63 @@ See the [E2E YAML reference](https://docs.swmansion.com/argent/docs/reference/e2
 Test files and fragments hold steps and `echo` labels only. How to run, record or port them belongs in
 this README, not in comments in the YAML.
 
-Rules for this repo:
+### Keeping tests fast
+
+Every test runs on both platforms in every CI run, on two devices each, so a minute more in
+one test is about half a minute more for everybody. How long a test should take, without the
+slow first app start on a fresh iOS simulator (up to 30 s more for the first test on it):
+
+| Test                                            | Aim for                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------- |
+| sets content, compares one snapshot or the HTML | 5 to 12 s                                                     |
+| types, taps the toolbar, uses menus             | up to 40 s                                                    |
+| anything over 60 s                              | split the idea, cut steps, or say in the PR why it needs them |
+
+What the steps cost in CI (medians of a full run):
+
+| Step                                             | iOS   | Android      |
+| ------------------------------------------------ | ----- | ------------ |
+| `swipe`                                          | 3.2 s | 4.1 s        |
+| `scroll-to`                                      |       | 3.4 s        |
+| opening a screen (app start and the wait for it) | 3.1 s | 2.1 s        |
+| `await: { idle: true }`                          | 2.2 s | 3.0 s        |
+| a toolbar button and the wait for it             | 1.8 s | 2.9 s        |
+| typing a word and the wait for it                | 2.3 s | 1.7 s        |
+| `snapshot`                                       | 1.7 s | 1.7 s        |
+| `await` for an element or a text                 | 0.4 s | 1.1 to 1.4 s |
+| setting the whole content through a link         | 0.7 s | 1.3 s        |
+
+Do:
+
+- **Set content through a link**, with all styles in the HTML. Type or tap the toolbar only
+  when typing, the button or the caret is what the test checks.
+- **Look for a test to extend first.** Another case of the same feature is often one more
+  paragraph in an existing test's `VALUE` and a new baseline, which costs almost nothing. A
+  test of its own costs an app start, a value and a snapshot on both platforms.
+- **Put all cases into one screen and one snapshot** when they can stand side by side, like
+  `image_width_clamping`: every list type and the blockquote in one image.
+- **Make the content fit without scrolling**: short texts, low images, `size-max-button`
+  for the editor. A clipped snapshot does not test what it cuts off.
+- **Wait for the exact thing** the next step needs: a text in `editor-status`, a
+  `selected` button, an element. See the table under "Let the editor catch up".
+- **Check HTML with one assertion** instead of a snapshot when the output is what matters.
+
+Do not:
+
+- use `wait:` with a fixed time, or a longer `stableFor` to make a flaky test pass. Find
+  what it should wait for; for images from the network that is `await-painted.mjs`.
+- add an `idle` after every step. It belongs before a snapshot or a gesture at a point, and
+  where the app reports nothing (see "Wait for a change").
+- open the Set Value dialog, start on DevScreen and tap through to a screen, or start the
+  app again to reset it. Use the fragments; for a second value see "Type, or set through a
+  link".
+- blur, snapshot and focus again between steps when the last snapshot shows the same thing.
+- test in an e2e test what a unit test can check (the parser, the normalizer).
+
+Before you commit, run the test on both platforms and read its steps: `yarn e2e <test>`
+prints the time of every step and of the test. Look at each step over 3 s.
+
+### Rules for this repo
 
 - **Opening a screen.** Start every test with a fragment from `.argent/fragments/`:
   `run: ../../fragments/open_test_screen.yaml` (the EnrichedTextInput test screen),
@@ -388,6 +444,11 @@ Rules for this repo:
 - **Points inside elements `describe` does not list.** `enriched-text` is a plain View that
   only the e2e selectors see; `fragments/scripts/gesture-at-tree.mjs` takes the same env as
   `gesture-at.mjs` and finds the element in their tree instead.
+- **Images.** Inline images come from the network and nothing in the element tree says that
+  one has arrived, so `idle` can pass while its place is still empty, and a baseline recorded
+  then has no images. Wait with `fragments/scripts/await-painted.mjs` before the snapshot:
+  `env: { TARGET: editor-input, ROWS: "0.12,0.32" }`, with one height (as a fraction of the
+  element's) per image URL. Use few different URLs.
 - **Scrolling back to a known offset.** `fragments/scripts/swipe-until-number.mjs` swipes
   inside an element until a number on screen (the scroll offset) reaches a value, like
   Maestro's `repeat` / `while`. On Android a swipe with nothing left to scroll acts as a tap
@@ -461,8 +522,8 @@ Rules for this repo:
 
 ## Ported tests
 
-All 71 Maestro flows are ported: 66 as an Argent test with the same name, and 5 as part of
-another test that already did the same steps (listed below the table). Every snapshot keeps
+All 77 Maestro flows are ported: 70 as an Argent test with the same name, and 7 as part of
+another test (listed below the table). Every snapshot keeps
 the Maestro screenshot's name. Each baseline was compared with the
 Maestro screenshot of the same name and platform when it was recorded. A test for one platform
 only is one whose Maestro flow was tagged that way, or only checked something on that
@@ -478,6 +539,7 @@ platform.
 | `enrichedInput/codeblock_style_blocking.yaml`                         | `.maestro/enrichedInput/flows/codeblock_style_blocking.yaml`                         | both         |
 | `enrichedInput/conflicting_paragraph_merge.yaml`                      | `.maestro/enrichedInput/flows/conflicting_paragraph_merge.yaml`                      | both         |
 | `enrichedInput/core_controls_smoke.yaml`                              | `.maestro/enrichedInput/flows/core_controls_smoke.yaml`                              | both         |
+| `enrichedInput/cut_keeps_formatting.yaml`                             | `.maestro/enrichedInput/flows/cut_keeps_formatting.yaml`                             | both         |
 | `enrichedInput/custom_style_colors_visual.yaml`                       | `.maestro/enrichedInput/flows/custom_style_colors_visual.yaml`                       | both         |
 | `enrichedInput/custom_style_fonts_visual.yaml`                        | `.maestro/enrichedInput/flows/custom_style_fonts_visual.yaml`                        | both         |
 | `enrichedInput/empty_element_parsing.yaml`                            | `.maestro/enrichedInput/flows/empty_element_parsing.yaml`                            | both         |
@@ -488,6 +550,8 @@ platform.
 | `enrichedInput/html_link_not_extended.yaml`                           | `.maestro/enrichedInput/flows/html_link_not_extended.yaml`                           | both         |
 | `enrichedInput/image_inside_list_parsing.yaml`                        | `.maestro/enrichedInput/flows/image_inside_list_parsing.yaml`                        | both         |
 | `enrichedInput/image_position_stability.yaml`                         | `.maestro/enrichedInput/flows/image_position_stability.yaml`                         | both         |
+| `enrichedInput/image_width_clamping.yaml`                             | `.maestro/enrichedInput/flows/image_width_clamping.yaml`                             | both         |
+| `enrichedInput/image_width_clamping_list_toggle.yaml`                 | `.maestro/enrichedInput/flows/image_width_clamping_list_toggle.yaml`                 | both         |
 | `enrichedInput/initial_html_parsing.yaml`                             | `.maestro/enrichedInput/flows/initial_html_parsing.yaml`                             | both         |
 | `enrichedInput/inline_code_blocking_styles.yaml`                      | `.maestro/enrichedInput/flows/inline_code_blocking_styles.yaml`                      | both         |
 | `enrichedInput/inline_code_paste_into_codeblock.yaml`                 | `.maestro/enrichedInput/flows/inline_code_paste_into_codeblock.yaml`                 | both         |
@@ -530,6 +594,7 @@ platform.
 | `enrichedText/external_html_short.yaml`                               | `.maestro/enrichedText/flows/external_html_short.yaml`                               | both         |
 | `enrichedText/image_attribute_entity_decoding.yaml`                   | `.maestro/enrichedText/flows/image_attribute_entity_decoding.yaml`                   | both         |
 | `enrichedText/image_press.yaml`                                       | `.maestro/enrichedText/flows/image_press.yaml`                                       | both         |
+| `enrichedText/image_wrap.yaml`                                        | `.maestro/enrichedText/flows/image_wrap.yaml`                                        | both         |
 | `enrichedText/inline_styles_display.yaml`                             | `.maestro/enrichedText/flows/inline_styles_display.yaml`                             | both         |
 | `enrichedText/link_attribute_entity_decoding.yaml`                    | `.maestro/enrichedText/flows/link_attribute_entity_decoding.yaml`                    | both         |
 | `enrichedText/mention_attribute_entity_decoding.yaml`                 | `.maestro/enrichedText/flows/mention_attribute_entity_decoding.yaml`                 | both         |
@@ -539,13 +604,15 @@ platform.
 
 Maestro flows without a test of their own:
 
-| Maestro flow                                | Covered by                                            | How                                                                                      |
-| ------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `enrichedInput/codeblock_no_link_detection` | `enrichedInput/codeblock_style_blocking.yaml`         | It types the same kind of link-like word in a code block and checks the link button too. |
-| `enrichedInput/placeholder_visual`          | `enrichedInput/core_controls_smoke.yaml`              | It ends with the placeholder snapshot.                                                   |
-| `enrichedInput/scrolling_after_typing`      | `enrichedInput/scrolling_with_paragraph_styles.yaml`  | It checks that the editor follows the caret, then scrolls up and back down.              |
-| `enrichedText/link_press`                   | `enrichedText/link_attribute_entity_decoding.yaml`    | It presses a link and checks the whole message.                                          |
-| `enrichedText/mention_press`                | `enrichedText/mention_attribute_entity_decoding.yaml` | It presses a mention and checks its text, indicator and attributes.                      |
+| Maestro flow                                  | Covered by                                            | How                                                                                                                      |
+| --------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `enrichedInput/codeblock_no_link_detection`   | `enrichedInput/codeblock_style_blocking.yaml`         | It types the same kind of link-like word in a code block and checks the link button too.                                 |
+| `enrichedInput/image_width_clamping_indented` | `enrichedInput/image_width_clamping.yaml`             | Its snapshot has the images in a paragraph and in the blockquote and every list type, with lower images so that all fit. |
+| `enrichedInput/placeholder_visual`            | `enrichedInput/core_controls_smoke.yaml`              | It ends with the placeholder snapshot.                                                                                   |
+| `enrichedInput/scrolling_after_typing`        | `enrichedInput/scrolling_with_paragraph_styles.yaml`  | It checks that the editor follows the caret, then scrolls up and back down.                                              |
+| `enrichedText/image_wrap_indented`            | `enrichedText/image_wrap.yaml`                        | The same, on the EnrichedText screen.                                                                                    |
+| `enrichedText/link_press`                     | `enrichedText/link_attribute_entity_decoding.yaml`    | It presses a link and checks the whole message.                                                                          |
+| `enrichedText/mention_press`                  | `enrichedText/mention_attribute_entity_decoding.yaml` | It presses a mention and checks its text, indicator and attributes.                                                      |
 
 The Maestro suite stays until the port is reviewed; it goes in a separate change.
 

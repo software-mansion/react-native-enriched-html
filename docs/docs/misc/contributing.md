@@ -122,9 +122,28 @@ Pre-commit hooks verify that the linter and typecheck pass when you commit.
 
 ## End-to-end tests
 
+### Mobile (Argent)
+
+New mobile tests are written for [Argent](https://docs.swmansion.com/argent/docs/features/e2e)
+and live in `.argent/e2e/`. They run on simulators and emulators in Argent Cloud, which
+needs access to Software Mansion's account. If you don't have it, describe in your
+pull request what a test should cover, and a maintainer will add or run it.
+
+```sh
+# All tests, or one of them, on both platforms
+yarn e2e
+yarn e2e .argent/e2e/enrichedInput/core_controls_smoke.yaml
+```
+
+Before you write or change a test, read _Writing tests_ in
+[`.argent/README.md`](https://github.com/software-mansion/react-native-enriched-html/blob/main/.argent/README.md):
+it covers setup, how to keep a test fast (what each step costs, and what to do and
+avoid) and how to record screenshots.
+
 ### Mobile (Maestro)
 
-We use [Maestro](https://maestro.mobile.dev/) for mobile end-to-end testing.
+The older [Maestro](https://maestro.mobile.dev/) suite stays until the Argent one
+has fully replaced it. Don't add new flows to it.
 Flows live in `.maestro/enrichedInput/flows/` and
 `.maestro/enrichedText/flows/`. Shared subflows live in `.maestro/subflows/`,
 with component-specific subflows in `.maestro/enrichedInput/subflows/` and
@@ -291,13 +310,14 @@ which lets agents drive the iOS simulator, Android emulator and web example
 app, and a review skill that checks a change's code, feature parity between
 iOS, Android and web, and tests it on devices.
 
-| What              | Where                                                                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Argent MCP server | `.mcp.json` (Claude Code), `.codex/config.toml` (Codex), `.cursor/mcp.json` (Cursor)                                                         |
-| Argent rules      | `.claude/rules/`, `.cursor/rules/`, `developer_instructions` in `.codex/config.toml`                                                         |
-| Argent skills     | not committed: installed on your machine by `argent init` (see below)                                                                        |
-| Review skill      | `.agents/skills/review-changes/` (symlinked into `.claude/skills/`), condensed for CodeRabbit PR review in `.github/copilot-instructions.md` |
-| PR review bot     | [CodeRabbit](https://www.coderabbit.ai), configured in `.coderabbit.yaml`                                                                    |
+| What              | Where                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Argent MCP server | `.mcp.json` (Claude Code), `.codex/config.toml` (Codex), `.cursor/mcp.json` (Cursor)                                                                   |
+| Argent rules      | `.claude/rules/`, `.cursor/rules/`, `developer_instructions` in `.codex/config.toml`                                                                   |
+| Argent skills     | not committed: installed on your machine by `argent init` (see below)                                                                                  |
+| Review skill      | `.agents/skills/review-changes/` (symlinked into `.claude/skills/`), condensed for CodeRabbit PR review in `.github/copilot-instructions.md`           |
+| E2E test skill    | `.agents/skills/e2e-tests/` (symlinked into `.claude/skills/`): the rules for writing mobile e2e tests, with `.argent/README.md` as the full reference |
+| PR review bot     | [CodeRabbit](https://www.coderabbit.ai), configured in `.coderabbit.yaml`                                                                              |
 
 To use it:
 
