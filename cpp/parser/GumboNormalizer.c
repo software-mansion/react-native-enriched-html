@@ -1460,6 +1460,63 @@ static GumboNode *find_body(GumboNode *root) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Nesting depth limit                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The walkers above recurse once per level of nesting, and so does Gumbo when
+ * it frees its tree, so a deeply nested document would overflow the stack.
+ * A document with a node more than this many levels below the document node
+ * is not normalized.
+ */
+#define MAX_NESTING_DEPTH 128
+
+static GumboVector *node_children(GumboNode *node) {
+  if (node->type == GUMBO_NODE_DOCUMENT)
+    return &node->v.document.children;
+  return is_element(node) ? &node->v.element.children : NULL;
+}
+
+/** True if no node is more than max_depth levels below the given one. */
+static bool fits_nesting_depth(GumboNode *node, int max_depth) {
+  GumboVector *children = node_children(node);
+  if (!children || children->length == 0)
+    return true;
+  if (max_depth == 0)
+    return false;
+  for (unsigned int i = 0; i < children->length; i++) {
+    if (!fits_nesting_depth(children->data[i], max_depth - 1))
+      return false;
+  }
+  return true;
+}
+
+/**
+ * Frees a parse tree that is too deep for gumbo_destroy_output, which recurses
+ * once per level: the tree is taken apart leaf by leaf first.
+ */
+static void destroy_deep_output(GumboOutput *output) {
+  GumboOptions options = kGumboDefaultOptions;
+  GumboNode *node = output->document;
+  for (;;) {
+    GumboVector *children = node_children(node);
+    if (children && children->length > 0) {
+      GumboNode *last = children->data[children->length - 1];
+      last->parent = node;
+      node = last;
+      continue;
+    }
+    if (node == output->document)
+      break;
+    GumboNode *parent = node->parent;
+    node_children(parent)->length--;
+    gumbo_destroy_node(&options, node);
+    node = parent;
+  }
+  gumbo_destroy_output(&kGumboDefaultOptions, output);
+}
+
+/* ------------------------------------------------------------------ */
 /*  Public API                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -1471,6 +1528,11 @@ char *normalize_html(const char *html, size_t len) {
       gumbo_parse_with_options(&kGumboDefaultOptions, html, len);
   if (!output)
     return NULL;
+
+  if (!fits_nesting_depth(output->document, MAX_NESTING_DEPTH)) {
+    destroy_deep_output(output);
+    return NULL;
+  }
 
   GumboNode *body = find_body(output->root);
   if (!body)

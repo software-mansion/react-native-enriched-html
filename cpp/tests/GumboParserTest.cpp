@@ -44,6 +44,26 @@ TEST(GumboParserTest, TagOmissions) {
   EXPECT_EQ(GumboParser::normalizeHtml("<body><p>x</p></body>"), "<p>x</p>");
 }
 
+TEST(GumboParserTest, NestingDepthLimit) {
+  auto nested = [](int depth) {
+    std::string html;
+    for (int i = 0; i < depth; ++i)
+      html += "<div>";
+    html += "x";
+    for (int i = 0; i < depth; ++i)
+      html += "</div>";
+    return html;
+  };
+  // html, body, 125 divs and the text: the text is 128 levels below the
+  // document
+  EXPECT_EQ(GumboParser::normalizeHtml(nested(125)), "<p>x</p>");
+  // one level deeper is not normalized
+  EXPECT_EQ(GumboParser::normalizeHtml(nested(126)), "");
+  // far past the limit, neither the walkers nor freeing the tree overflow the
+  // stack
+  EXPECT_EQ(GumboParser::normalizeHtml(nested(10000)), "");
+}
+
 TEST(GumboParserTest, TableOmissions) {
   EXPECT_EQ(GumboParser::normalizeHtml("<table></table>"), "");
   EXPECT_EQ(GumboParser::normalizeHtml("<thead></thead>"), "");
