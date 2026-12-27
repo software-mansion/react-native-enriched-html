@@ -1,6 +1,4 @@
 appId: swmansion.enriched.example
-tags:
-  - android-only
 ---
 # The second line starts with inline code. The adjacent link must keep its URL after paste.
 - launchApp

@@ -1,6 +1,4 @@
 appId: swmansion.enriched.example
-tags:
-    - android-only
 ---
 # Each line of a multi-line paste into a list item becomes a list item of its own
 - launchApp
@@ -19,11 +17,9 @@ tags:
     point: "10%, 30%"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Select all"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Copy"
 
 # Dismiss toolbar with Copy/Cut etc. options
@@ -41,12 +37,14 @@ tags:
 - pressKey: Enter
 - inputText: "B"
 
+- tapOn:
+    id: "editor-input"
+    point: "70%, 30%"
 - longPressOn:
     id: "editor-input"
     point: "70%, 30%"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Paste"
 
 - runFlow:
@@ -64,12 +62,14 @@ tags:
     id: "toolbar-unordered-list"
 - inputText: "item"
 
+- tapOn:
+    id: "editor-input"
+    point: "70%, 50%"
 - longPressOn:
     id: "editor-input"
     point: "70%, 50%"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Paste"
 
 - runFlow:
@@ -87,12 +87,14 @@ tags:
     id: "toolbar-checkbox-list"
 - inputText: "item"
 
+- tapOn:
+    id: "editor-input"
+    point: "70%, 50%"
 - longPressOn:
     id: "editor-input"
     point: "70%, 50%"
 
 - tapOn:
-    id: "android:id/floating_toolbar_menu_item_text"
     text: "Paste"
 
 - runFlow:
