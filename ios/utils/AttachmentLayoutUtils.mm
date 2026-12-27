@@ -124,7 +124,9 @@
   CGRect lineRect =
       [layoutManager lineFragmentRectForGlyphAtIndex:glyphRange.location
                                       effectiveRange:NULL];
-  CGSize attachmentSize = attachment.bounds.size;
+  CGSize attachmentSize = [self clampedSize:attachment.bounds.size
+                        forCharacterAtIndex:range.location
+                            inTextContainer:textContainer];
 
   UIFont *font = [storage attribute:NSFontAttributeName
                             atIndex:range.location
@@ -142,6 +144,40 @@
                  attachmentSize.width, attachmentSize.height);
 
   return CGRectIntegral(rect);
+}
+
++ (CGSize)clampedSize:(CGSize)size
+    forCharacterAtIndex:(NSUInteger)charIndex
+        inTextContainer:(NSTextContainer *)textContainer {
+  CGFloat maxWidth = [self availableWidthForCharacterAtIndex:charIndex
+                                             inTextContainer:textContainer];
+  if (size.width > maxWidth && maxWidth > 0) {
+    CGFloat scale = maxWidth / size.width;
+    return CGSizeMake(maxWidth, size.height * scale);
+  }
+  return size;
+}
+
++ (CGFloat)availableWidthForCharacterAtIndex:(NSUInteger)charIndex
+                             inTextContainer:(NSTextContainer *)textContainer {
+  CGFloat width =
+      textContainer.size.width - 2 * textContainer.lineFragmentPadding;
+
+  NSTextStorage *storage = textContainer.layoutManager.textStorage;
+  if (!storage || charIndex >= storage.length) {
+    return width;
+  }
+
+  NSParagraphStyle *pStyle = [storage attribute:NSParagraphStyleAttributeName
+                                        atIndex:charIndex
+                                 effectiveRange:NULL];
+  if (!pStyle) {
+    return width;
+  }
+
+  CGFloat leading = MAX(pStyle.headIndent, pStyle.firstLineHeadIndent);
+
+  return width - leading;
 }
 
 @end

@@ -9,7 +9,6 @@ class OnRequestHtmlResultEvent(
   viewId: Int,
   private val requestId: Int,
   private val html: String?,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnRequestHtmlResultEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -23,8 +22,6 @@ class OnRequestHtmlResultEvent(
     }
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onRequestHtmlResult"

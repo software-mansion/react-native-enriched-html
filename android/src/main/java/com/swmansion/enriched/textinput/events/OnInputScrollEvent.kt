@@ -9,7 +9,6 @@ class OnInputScrollEvent(
   viewId: Int,
   private val contentOffsetX: Float,
   private val contentOffsetY: Float,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnInputScrollEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -21,8 +20,6 @@ class OnInputScrollEvent(
     eventData.putMap("contentOffset", contentOffset)
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onInputScroll"

@@ -319,13 +319,6 @@ class EnrichedTextInputViewManager :
     view?.setLinkRegex(config)
   }
 
-  override fun setAndroidExperimentalSynchronousEvents(
-    view: EnrichedTextInputView?,
-    value: Boolean,
-  ) {
-    view?.experimentalSynchronousEvents = value
-  }
-
   override fun setContextMenuItems(
     view: EnrichedTextInputView?,
     value: ReadableArray?,

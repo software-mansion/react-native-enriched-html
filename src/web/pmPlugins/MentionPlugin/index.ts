@@ -3,7 +3,7 @@ import { Slice } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { makeMentionPluginState } from './makeMentionPluginState';
 import { mentionPluginKey } from './mentionPluginKey';
-import { removeMentionMarksIfSpansResized } from './removeMentionMarksIfSpansResized';
+import { removeEditedMentionMarks } from './removeEditedMentionMarks';
 import { stripPartialMentionMarks } from './stripPartialMentionMarks';
 import type { MentionPluginOptions, TriggerState } from './types';
 
@@ -38,7 +38,7 @@ export const MentionPlugin = Extension.create<MentionPluginOptions>({
           },
         },
         state: makeMentionPluginState(this.options.getIndicators),
-        appendTransaction: removeMentionMarksIfSpansResized,
+        appendTransaction: removeEditedMentionMarks,
       }),
     ];
   },

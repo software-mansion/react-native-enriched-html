@@ -102,7 +102,6 @@ class EnrichedSpanWatcher(
         surfaceId,
         view.id,
         html,
-        view.experimentalSynchronousEvents,
       ),
     )
   }

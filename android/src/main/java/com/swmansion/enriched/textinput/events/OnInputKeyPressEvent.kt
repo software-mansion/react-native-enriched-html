@@ -8,7 +8,6 @@ class OnInputKeyPressEvent(
   surfaceId: Int,
   viewId: Int,
   private val key: String,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnInputKeyPressEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -18,8 +17,6 @@ class OnInputKeyPressEvent(
 
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onInputKeyPress"

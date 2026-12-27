@@ -11,10 +11,12 @@ const REACT_NATIVE_VERSIONS = [
   '0.86',
   '0.87',
   '0.88',
+  '0.89',
 ];
 
 const LIBRARY_VERSIONS = [
-  { version: 'nightly', supportedFrom: '0.82', supportedTo: '0.88' },
+  { version: 'nightly', supportedFrom: '0.84', supportedTo: '0.89' },
+  { version: '1.4.x (next)', supportedFrom: '0.84', supportedTo: '0.89' },
   { version: '1.3.x', supportedFrom: '0.82', supportedTo: '0.88' },
   { version: '1.2.x', supportedFrom: '0.82', supportedTo: '0.88' },
   { version: '1.1.x', supportedFrom: '0.81', supportedTo: '0.86' },

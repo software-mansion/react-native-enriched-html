@@ -2,7 +2,6 @@ package com.swmansion.enriched.common
 
 import android.graphics.ImageDecoder
 import android.os.Build
-import android.util.Log
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -41,7 +40,7 @@ internal fun warnOnUnsupportedImage(bytes: ByteArray) {
       }
     }
   if (unsupported) {
-    Log.w("EnrichedHTML", "Unsupported inline image format ($format) on Android.")
+    EnrichedLog.warn("EnrichedHTML", "Unsupported inline image format ($format) on Android.")
   }
 }
 

@@ -3,9 +3,9 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 
 export type MentionMarkRange = { from: number; to: number; mark: Mark };
 
-export function removeMentionMarksIfSpansResized(
+export function removeEditedMentionMarks(
   transactions: readonly Transaction[],
-  oldState: EditorState,
+  _oldState: EditorState,
   newState: EditorState
 ): Transaction | null {
   if (!transactions.some((tr) => tr.docChanged)) return null;
@@ -14,24 +14,15 @@ export function removeMentionMarksIfSpansResized(
   if (!mentionType) return null;
 
   const merged = mergeContiguousSameMarkRanges(
-    collectMentionMarkRanges(oldState.doc, mentionType)
+    collectMentionMarkRanges(newState.doc, mentionType)
   );
 
   const tr = newState.tr;
   let changed = false;
 
   for (const { from, to, mark } of merged) {
-    const origLen = to - from;
-    let newFrom = from;
-    let newTo = to;
-
-    for (const t of transactions) {
-      newFrom = t.mapping.map(newFrom, 1);
-      newTo = t.mapping.map(newTo, -1);
-    }
-
-    if (newTo - newFrom !== origLen) {
-      tr.removeMark(newFrom, newTo, mark.type);
+    if (newState.doc.textBetween(from, to) !== mark.attrs.text) {
+      tr.removeMark(from, to, mark.type);
       changed = true;
     }
   }
@@ -58,7 +49,7 @@ function mergeContiguousSameMarkRanges(
   const merged: MentionMarkRange[] = [];
   for (const range of ranges) {
     const prev = merged[merged.length - 1];
-    if (prev && prev.mark === range.mark && prev.to === range.from) {
+    if (prev && prev.mark.eq(range.mark) && prev.to === range.from) {
       prev.to = range.to;
     } else {
       merged.push({ ...range });

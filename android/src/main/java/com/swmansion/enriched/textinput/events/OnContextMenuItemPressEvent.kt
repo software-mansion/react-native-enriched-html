@@ -13,7 +13,6 @@ class OnContextMenuItemPressEvent(
   private val selectionStart: Int,
   private val selectionEnd: Int,
   private val styleState: WritableMap,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnContextMenuItemPressEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -26,8 +25,6 @@ class OnContextMenuItemPressEvent(
     eventData.putMap("styleState", styleState)
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onContextMenuItemPress"

@@ -10,11 +10,15 @@ export const EnrichedMention = Mark.create({
 
   addAttributes() {
     return {
+      // Read both as raw strings: Tiptap's default parsing turns number-like
+      // and boolean-like values into numbers and booleans, e.g. "007" -> 7.
       indicator: {
         default: '@',
+        parseHTML: (el: HTMLElement) => el.getAttribute('indicator'),
       },
       text: {
         default: '',
+        parseHTML: (el: HTMLElement) => el.getAttribute('text'),
       },
       attributes: {
         default: {},

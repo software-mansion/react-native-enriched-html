@@ -11,7 +11,6 @@ class OnLinkDetectedEvent(
   private val url: String,
   private val start: Int,
   private val end: Int,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnLinkDetectedEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -23,8 +22,6 @@ class OnLinkDetectedEvent(
     eventData.putInt("end", end)
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onLinkDetected"

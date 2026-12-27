@@ -9,7 +9,6 @@ class OnPasteImagesEvent(
   surfaceId: Int,
   viewId: Int,
   private val images: List<PastedImage>,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnPasteImagesEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -31,8 +30,6 @@ class OnPasteImagesEvent(
 
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onPasteImages"

@@ -10,11 +10,7 @@ import { ValueModal } from '../components/ValueModal';
 import { HtmlSection } from '../components/HtmlSection';
 import { useEditorState } from '../hooks/useEditorState';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
-import {
-  LINK_REGEX,
-  htmlStyle,
-  ANDROID_EXPERIMENTAL_SYNCHRONOUS_EVENTS,
-} from '../constants/editorConfig';
+import { LINK_REGEX, htmlStyle } from '../constants/editorConfig';
 
 interface TestScreenProps {
   showScrollOffset: boolean;
@@ -116,9 +112,6 @@ export function TestScreen({
             onKeyPress={(e) => editor.handleKeyPress(e.nativeEvent)}
             onSubmitEditing={(e) =>
               editor.handleSubmitEditingEvent(e.nativeEvent)
-            }
-            androidExperimentalSynchronousEvents={
-              ANDROID_EXPERIMENTAL_SYNCHRONOUS_EVENTS
             }
             onPasteImages={(e) => editor.handlePasteImagesEvent(e.nativeEvent)}
             testID="editor-input"

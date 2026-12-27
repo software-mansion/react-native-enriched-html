@@ -307,7 +307,6 @@ class EnrichedSelection(
         text,
         visibleStart,
         visibleEnd,
-        view.experimentalSynchronousEvents,
       ),
     )
   }
@@ -376,7 +375,6 @@ class EnrichedSelection(
         url,
         visibleStart,
         visibleEnd,
-        view.experimentalSynchronousEvents,
       ),
     )
   }
@@ -412,7 +410,6 @@ class EnrichedSelection(
         text,
         indicator,
         payload,
-        view.experimentalSynchronousEvents,
       ),
     )
   }

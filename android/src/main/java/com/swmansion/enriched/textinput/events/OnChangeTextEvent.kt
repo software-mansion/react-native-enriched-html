@@ -10,7 +10,6 @@ class OnChangeTextEvent(
   surfaceId: Int,
   viewId: Int,
   private val editable: Editable,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnChangeTextEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -21,8 +20,6 @@ class OnChangeTextEvent(
     eventData.putString("value", normalizedText)
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onChangeText"

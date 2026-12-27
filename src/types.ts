@@ -835,15 +835,6 @@ export interface EnrichedTextInputProps extends Omit<ViewProps, 'children'> {
   textShortcuts?: TextShortcut[];
 
   /**
-   * If true, Android will use experimental synchronous events.
-   * This will prevent from input flickering when updating component size.
-   * However, this is an experimental feature, which has not been thoroughly tested.
-   * We may decide to enable it by default in a future release.
-   * Disabled by default.
-   */
-  androidExperimentalSynchronousEvents?: boolean;
-
-  /**
    * If true, external HTML (e.g. from Google Docs, Word, web pages) will be
    * normalized through the HTML normalizer before being applied.
    * This converts arbitrary HTML into the canonical tag subset that the enriched

@@ -9,7 +9,6 @@ class OnSubmitEditingEvent(
   surfaceId: Int,
   viewId: Int,
   private val editable: Editable?,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnSubmitEditingEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -20,8 +19,6 @@ class OnSubmitEditingEvent(
     eventData.putString("text", normalizedText)
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onSubmitEditing"

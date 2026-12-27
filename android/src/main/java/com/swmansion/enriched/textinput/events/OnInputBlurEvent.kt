@@ -7,7 +7,6 @@ import com.facebook.react.uimanager.events.Event
 class OnInputBlurEvent(
   surfaceId: Int,
   viewId: Int,
-  private val experimentalSynchronousEvents: Boolean,
 ) : Event<OnInputBlurEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -16,8 +15,6 @@ class OnInputBlurEvent(
 
     return eventData
   }
-
-  override fun experimental_isSynchronous(): Boolean = experimentalSynchronousEvents
 
   companion object {
     const val EVENT_NAME: String = "onInputBlur"

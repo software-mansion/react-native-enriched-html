@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
   editorLocator,
+  getSerializedHtml,
   gotoVisualRegression,
   setEditorHtml,
 } from '../helpers/visual-regression';
@@ -152,6 +153,33 @@ test('typing after setMention is not wrapped in mention', async ({ page }) => {
     .toBe(true);
 });
 
+test('replacing a character inside a mention strips the mention', async ({
+  page,
+}) => {
+  await gotoMentionTest(page);
+  const editor = mentionEditor(page);
+  await editor.click();
+  await editor.pressSequentially('@', { delay: 80 });
+  await page.locator(sel.setUserButton).click();
+  await expect
+    .poll(async () =>
+      (await htmlOutput(page).textContent())?.includes('<mention')
+    )
+    .toBe(true);
+  await editor.click();
+  await editor.press('End');
+  await editor.press('ArrowLeft'); // skip trailing space after mention
+  await editor.press('ArrowLeft'); // caret between "n" and "e" of "Jane"
+  await editor.press('Shift+ArrowLeft'); // select "n"
+  await editor.pressSequentially('m', { delay: 80 }); // same length: "Jame"
+  await expect
+    .poll(async () => {
+      const html = await htmlOutput(page).textContent();
+      return html?.includes('Jame') && !html?.includes('<mention');
+    })
+    .toBe(true);
+});
+
 test('setMention with # indicator outputs correct HTML attributes', async ({
   page,
 }) => {
@@ -266,6 +294,26 @@ test('mention renders correctly', async ({ page }) => {
     '<html><p>Hello <mention indicator="@" text="@Jane" id="1">@Jane</mention> world</p></html>'
   );
   await expect(editorLocator(page)).toHaveScreenshot('mention-visual.png');
+});
+
+test('setValue keeps a mention whose text has consecutive spaces', async ({
+  page,
+}) => {
+  const html =
+    '<html><p>Hi <mention text="@John  Doe" indicator="@" id="1">@John  Doe</mention> there</p></html>';
+  await gotoVisualRegression(page);
+  await setEditorHtml(page, html);
+  await expect.poll(() => getSerializedHtml(page)).toBe(html);
+});
+
+test('setValue keeps a mention whose text looks like a number', async ({
+  page,
+}) => {
+  const html =
+    '<html><p>Hi <mention text="007" indicator="@" id="1">007</mention> there</p></html>';
+  await gotoVisualRegression(page);
+  await setEditorHtml(page, html);
+  await expect.poll(() => getSerializedHtml(page)).toBe(html);
 });
 
 test('switching to a different mention starts it and ends the previous one', async ({
