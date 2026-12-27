@@ -571,6 +571,8 @@ class EnrichedTextInputView :
       newText.setImagesContainerWidth(getImagesContainerWidth())
       setText(newText)
       applyLineSpacing()
+      // A value may bring ordered list items, the ones after them have to follow their numbers
+      (text as? Spannable)?.let { listStyles?.updateOrderedListIndexes(it, -1) }
 
       // The text watcher skips link detection during a transaction, so detect
       // automatic links in the new value here.
