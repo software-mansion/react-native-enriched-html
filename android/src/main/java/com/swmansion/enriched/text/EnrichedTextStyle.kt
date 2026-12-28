@@ -5,11 +5,9 @@ import com.facebook.react.bridge.ColorPropConverter
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
-import com.swmansion.enriched.common.DEFAULT_BACKGROUND_OPACITY
 import com.swmansion.enriched.common.EnrichedStyle
 import com.swmansion.enriched.common.MentionStyle
 import com.swmansion.enriched.common.pixelFromSpOrDp
-import com.swmansion.enriched.common.withOpacity
 import kotlin.math.ceil
 
 data class EnrichedTextStyle(
@@ -116,10 +114,10 @@ data class EnrichedTextStyle(
         aUnderline = parseIsUnderline(link),
         aPressColor = parseColor(context, link, "pressColor"),
         codeBlockColor = parseColor(context, codeblock, "color"),
-        codeBlockBackgroundColor = parseColorWithOpacity(context, codeblock, "backgroundColor"),
+        codeBlockBackgroundColor = parseColor(context, codeblock, "backgroundColor"),
         codeBlockRadius = parseFloat(codeblock, "borderRadius", allowFontScaling),
         inlineCodeColor = parseColor(context, inlineCode, "color"),
-        inlineCodeBackgroundColor = parseColorWithOpacity(context, inlineCode, "backgroundColor"),
+        inlineCodeBackgroundColor = parseColor(context, inlineCode, "backgroundColor"),
         mentionsStyle = parseMentionsStyle(context, mentions, allowFontScaling),
         allowFontScaling = allowFontScaling,
       )
@@ -150,16 +148,6 @@ data class EnrichedTextStyle(
     ): Int? {
       if (map == null || !map.hasKey(key) || map.isNull(key)) return null
       return ColorPropConverter.getColor(map.getDouble(key), context)
-    }
-
-    private fun parseColorWithOpacity(
-      context: ReactContext,
-      map: ReadableMap?,
-      key: String,
-      opacity: Int = DEFAULT_BACKGROUND_OPACITY,
-    ): Int {
-      val color = parseColor(context, map, key)
-      return withOpacity(color, opacity)
     }
 
     private fun parseIsUnderline(map: ReadableMap?): Boolean = map?.getString("textDecorationLine") == "underline"
@@ -194,11 +182,11 @@ data class EnrichedTextStyle(
         result[key] =
           MentionStyle(
             color = parseColor(context, value, "color"),
-            backgroundColor = parseColorWithOpacity(context, value, "backgroundColor"),
+            backgroundColor = parseColor(context, value, "backgroundColor"),
             underline = parseIsUnderline(value),
             borderRadius = parseFloat(value, "borderRadius", allowFontScaling),
             pressColor = parseColor(context, value, "pressColor"),
-            pressBackgroundColor = parseColorWithOpacity(context, value, "pressBackgroundColor"),
+            pressBackgroundColor = parseColor(context, value, "pressBackgroundColor"),
           )
       }
       return result
