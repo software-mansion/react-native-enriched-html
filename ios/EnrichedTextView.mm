@@ -80,6 +80,11 @@ Class<RCTComponentViewProtocol> EnrichedTextViewCls(void) {
   textView.scrollEnabled = NO;
   textView.adjustsFontForContentSizeCategory = YES;
   textView.layoutManager.input = self;
+  // UIKit draws the selection below the text container, so our opaque
+  // backgrounds would cover it. zPosition only changes the drawing order.
+  // It has to be set after accessing the layoutManager, which
+  // initializes the textView with TextKit 1.
+  textView.textInputView.layer.zPosition = -1;
 }
 
 - (void)setupStyles {
