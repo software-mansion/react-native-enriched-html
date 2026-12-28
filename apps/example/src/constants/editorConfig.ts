@@ -87,7 +87,7 @@ export const htmlStyle = {
   codeblock: {
     color: 'green',
     borderRadius: 8,
-    backgroundColor: 'grey',
+    backgroundColor: 'silver',
   },
   code: {
     color: 'purple',
