@@ -1,5 +1,4 @@
 #import "EnrichedTextInputView.h"
-#import "extensions/ColorExtension.h"
 #import "interfaces/AttributeEntry.h"
 #import "interfaces/BackgroundData.h"
 #import "interfaces/StyleHeaders.h"
@@ -57,9 +56,9 @@ static NSString *const MentionAttributeName = @"EnrichedMention";
     NSUnderlineColorAttributeName : styleProps.color,
     NSStrikethroughColorAttributeName : styleProps.color,
     // backgrounds are drawn by the layout manager
-    InlineBackgroundAttributeName : [[BackgroundData alloc]
-        initWithColor:[styleProps.backgroundColor colorWithResolvedAlpha]
-         borderRadius:styleProps.borderRadius],
+    InlineBackgroundAttributeName :
+        [[BackgroundData alloc] initWithColor:styleProps.backgroundColor
+                                 borderRadius:styleProps.borderRadius],
   } mutableCopy];
 
   if (styleProps.decorationLine == DecorationUnderline) {

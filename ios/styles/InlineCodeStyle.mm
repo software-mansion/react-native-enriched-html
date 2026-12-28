@@ -1,5 +1,4 @@
 #import "EnrichedTextInputView.h"
-#import "extensions/ColorExtension.h"
 #import "extensions/FontExtension.h"
 #import "interfaces/BackgroundData.h"
 #import "interfaces/StyleHeaders.h"
@@ -30,8 +29,7 @@
     [self.host.textView.textStorage
         addAttribute:InlineBackgroundAttributeName
                value:[[BackgroundData alloc]
-                         initWithColor:[[self.host.config inlineCodeBgColor]
-                                           colorWithResolvedAlpha]
+                         initWithColor:[self.host.config inlineCodeBgColor]
                           borderRadius:0]
                range:subRange];
     [self.host.textView.textStorage

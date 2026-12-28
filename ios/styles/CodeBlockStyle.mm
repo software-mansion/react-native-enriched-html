@@ -1,5 +1,4 @@
 #import "EnrichedTextInputView.h"
-#import "extensions/ColorExtension.h"
 #import "extensions/FontExtension.h"
 #import "interfaces/BackgroundData.h"
 #import "interfaces/StyleHeaders.h"
@@ -72,7 +71,7 @@
 
 - (BackgroundData *)background {
   return [[BackgroundData alloc]
-      initWithColor:[[self.host.config codeBlockBgColor] colorWithResolvedAlpha]
+      initWithColor:[self.host.config codeBlockBgColor]
        borderRadius:[self.host.config codeBlockBorderRadius]];
 }
 
