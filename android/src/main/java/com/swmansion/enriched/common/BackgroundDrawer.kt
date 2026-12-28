@@ -11,6 +11,7 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
+import com.swmansion.enriched.common.spans.EnrichedCodeBlockSpan
 import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
 import com.swmansion.enriched.common.spans.EnrichedInlineCodeSpan
 import com.swmansion.enriched.common.spans.EnrichedMentionSpan
@@ -20,6 +21,7 @@ import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
 // Inline backgrounds are drawn by the view instead of the spans, because spans only get whole-line
 // bounds: they cannot limit the background to the text's font height when tall content (e.g. an
 // inline image) stretches the line, nor round the corners of a single span.
+// Paragraph backgrounds are drawn here as well, so that they stay below the inline ones.
 object BackgroundDrawer {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val path = Path()
@@ -80,8 +82,33 @@ object BackgroundDrawer {
     val visibleStart = layout.getLineStart(firstVisibleLine)
     val visibleEnd = layout.getLineEnd(lastVisibleLine)
 
+    drawParagraphBackgrounds(canvas, layout, text, style, visibleStart, visibleEnd)
     for (spanType in spanTypes) {
       drawBackgrounds(canvas, layout, text, style, spanType, visibleStart, visibleEnd, firstVisibleLine, lastVisibleLine)
+    }
+  }
+
+  // Paragraph backgrounds fill the whole width of their lines.
+  private fun drawParagraphBackgrounds(
+    canvas: Canvas,
+    layout: Layout,
+    text: Spanned,
+    style: EnrichedStyle,
+    visibleStart: Int,
+    visibleEnd: Int,
+  ) {
+    val spans = text.getSpans(visibleStart, visibleEnd, EnrichedCodeBlockSpan::class.java)
+    for (span in spans) {
+      val start = text.getSpanStart(span)
+      val end = text.getSpanEnd(span)
+      if (start == end) continue
+
+      val top = layout.getLineTop(layout.getLineForOffset(start))
+      val bottom = layout.getLineBottom(layout.getLineForOffset(end - 1))
+      rect.set(0f, top.toFloat(), layout.width.toFloat(), bottom.toFloat())
+
+      paint.color = style.codeBlockBackgroundColor
+      canvas.drawRoundRect(rect, style.codeBlockRadius, style.codeBlockRadius, paint)
     }
   }
 
