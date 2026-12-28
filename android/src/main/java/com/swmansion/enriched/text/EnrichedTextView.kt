@@ -117,12 +117,11 @@ class EnrichedTextView : AppCompatTextView {
   override fun onDraw(canvas: Canvas) {
     val currentLayout = BackgroundDrawer.ensureLayout(this)
     val spanned = text as? Spanned
-    val style = enrichedStyle
-    if (currentLayout != null && spanned != null && style != null) {
+    if (currentLayout != null && spanned != null) {
       canvas.save()
       BackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
       canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-      BackgroundDrawer.draw(canvas, currentLayout, spanned, style)
+      BackgroundDrawer.draw(canvas, currentLayout, spanned)
       canvas.restore()
     }
 

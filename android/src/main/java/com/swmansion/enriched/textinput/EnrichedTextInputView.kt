@@ -345,7 +345,7 @@ class EnrichedTextInputView :
       canvas.save()
       BackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
       canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-      BackgroundDrawer.draw(canvas, currentLayout, currentText, htmlStyle)
+      BackgroundDrawer.draw(canvas, currentLayout, currentText)
       canvas.restore()
     }
 

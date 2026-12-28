@@ -11,12 +11,8 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
-import com.swmansion.enriched.common.spans.EnrichedCodeBlockSpan
-import com.swmansion.enriched.common.spans.EnrichedCustomStyleSpan
-import com.swmansion.enriched.common.spans.EnrichedInlineCodeSpan
-import com.swmansion.enriched.common.spans.EnrichedMentionSpan
-import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
-import com.swmansion.enriched.text.spans.interfaces.EnrichedTextClickableSpan
+import com.swmansion.enriched.common.spans.interfaces.EnrichedBackgroundSpan
+import com.swmansion.enriched.common.spans.interfaces.EnrichedBlockSpan
 
 // Inline backgrounds are drawn by the view instead of the spans, because spans only get whole-line
 // bounds: they cannot limit the background to the text's font height when tall content (e.g. an
@@ -28,14 +24,6 @@ object BackgroundDrawer {
   private val rect = RectF()
   private val radii = FloatArray(8)
   private val clipBounds = Rect()
-
-  // Order matters: backgrounds of the later span types are drawn on top.
-  private val spanTypes =
-    arrayOf<Class<out EnrichedInlineSpan>>(
-      EnrichedCustomStyleSpan::class.java,
-      EnrichedInlineCodeSpan::class.java,
-      EnrichedMentionSpan::class.java,
-    )
 
   // TextView builds its layout lazily in its own onDraw, which runs after us.
   // onPreDraw is the public way to make it build the layout earlier, during the first render.
@@ -73,7 +61,6 @@ object BackgroundDrawer {
     canvas: Canvas,
     layout: Layout,
     text: Spanned,
-    style: EnrichedStyle,
   ) {
     if (!canvas.getClipBounds(clipBounds)) return
 
@@ -82,10 +69,13 @@ object BackgroundDrawer {
     val visibleStart = layout.getLineStart(firstVisibleLine)
     val visibleEnd = layout.getLineEnd(lastVisibleLine)
 
-    drawParagraphBackgrounds(canvas, layout, text, style, visibleStart, visibleEnd)
-    for (spanType in spanTypes) {
-      drawBackgrounds(canvas, layout, text, style, spanType, visibleStart, visibleEnd, firstVisibleLine, lastVisibleLine)
-    }
+    val (paragraphSpans, inlineSpans) =
+      text
+        .getSpans(visibleStart, visibleEnd, EnrichedBackgroundSpan::class.java)
+        .partition { it is EnrichedBlockSpan }
+
+    drawParagraphBackgrounds(canvas, layout, text, paragraphSpans)
+    drawInlineBackgrounds(canvas, layout, text, inlineSpans, firstVisibleLine, lastVisibleLine)
   }
 
   // Paragraph backgrounds fill the whole width of their lines.
@@ -93,12 +83,10 @@ object BackgroundDrawer {
     canvas: Canvas,
     layout: Layout,
     text: Spanned,
-    style: EnrichedStyle,
-    visibleStart: Int,
-    visibleEnd: Int,
+    spans: List<EnrichedBackgroundSpan>,
   ) {
-    val spans = text.getSpans(visibleStart, visibleEnd, EnrichedCodeBlockSpan::class.java)
     for (span in spans) {
+      val color = span.resolveBackgroundColor() ?: continue
       val start = text.getSpanStart(span)
       val end = text.getSpanEnd(span)
       if (start == end) continue
@@ -107,25 +95,22 @@ object BackgroundDrawer {
       val bottom = layout.getLineBottom(layout.getLineForOffset(end - 1))
       rect.set(0f, top.toFloat(), layout.width.toFloat(), bottom.toFloat())
 
-      paint.color = style.codeBlockBackgroundColor
-      canvas.drawRoundRect(rect, style.codeBlockRadius, style.codeBlockRadius, paint)
+      val radius = span.resolveBackgroundRadius()
+      paint.color = color
+      canvas.drawRoundRect(rect, radius, radius, paint)
     }
   }
 
-  private fun drawBackgrounds(
+  private fun drawInlineBackgrounds(
     canvas: Canvas,
     layout: Layout,
     text: Spanned,
-    style: EnrichedStyle,
-    spanType: Class<out EnrichedInlineSpan>,
-    visibleStart: Int,
-    visibleEnd: Int,
+    spans: List<EnrichedBackgroundSpan>,
     firstVisibleLine: Int,
     lastVisibleLine: Int,
   ) {
-    val spans = text.getSpans(visibleStart, visibleEnd, spanType)
     for (span in spans) {
-      val (color, radius) = spanBackground(span, style) ?: continue
+      val color = span.resolveBackgroundColor() ?: continue
       drawSpanBackground(
         canvas,
         layout,
@@ -133,46 +118,10 @@ object BackgroundDrawer {
         text.getSpanStart(span),
         text.getSpanEnd(span),
         color,
-        radius,
+        span.resolveBackgroundRadius(),
         firstVisibleLine,
         lastVisibleLine,
       )
-    }
-  }
-
-  private fun spanBackground(
-    span: EnrichedInlineSpan,
-    style: EnrichedStyle,
-  ): Pair<Int, Float>? =
-    when (span) {
-      is EnrichedCustomStyleSpan -> {
-        span.getBackgroundColor()?.let { withOpacity(it) to 0f }
-      }
-
-      is EnrichedInlineCodeSpan -> {
-        style.inlineCodeBackgroundColor to 0f
-      }
-
-      is EnrichedMentionSpan -> {
-        style.mentionsStyle[span.getIndicator()]?.let { mentionStyle ->
-          mentionBackgroundColor(span, mentionStyle) to mentionStyle.borderRadius
-        }
-      }
-
-      else -> {
-        null
-      }
-    }
-
-  private fun mentionBackgroundColor(
-    span: EnrichedMentionSpan,
-    mentionStyle: MentionStyle,
-  ): Int {
-    val isPressed = (span as? EnrichedTextClickableSpan)?.isPressed == true
-    return if (isPressed && mentionStyle.pressBackgroundColor != null) {
-      mentionStyle.pressBackgroundColor
-    } else {
-      mentionStyle.backgroundColor
     }
   }
 

@@ -10,7 +10,9 @@ import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.swmansion.enriched.common.CustomStyle
 import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.pixelFromSpOrDp
+import com.swmansion.enriched.common.spans.interfaces.EnrichedBackgroundSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
+import com.swmansion.enriched.common.withOpacity
 
 open class EnrichedCustomStyleSpan(
   private val foregroundColor: Int?,
@@ -20,7 +22,8 @@ open class EnrichedCustomStyleSpan(
   private val assets: AssetManager,
   private val allowFontScaling: Boolean,
 ) : MetricAffectingSpan(),
-  EnrichedInlineSpan {
+  EnrichedInlineSpan,
+  EnrichedBackgroundSpan {
   private val resolvedFontFamily: String? =
     fontFamily?.trim()?.takeIf { it.isNotEmpty() }?.let { family ->
       if (isFontFamilyAvailable(family)) {
@@ -34,6 +37,8 @@ open class EnrichedCustomStyleSpan(
   fun getForegroundColor(): Int? = foregroundColor
 
   fun getBackgroundColor(): Int? = backgroundColor
+
+  override fun resolveBackgroundColor(): Int? = backgroundColor?.let { withOpacity(it) }
 
   fun getFontSize(): Float? = fontSizeSp
 
