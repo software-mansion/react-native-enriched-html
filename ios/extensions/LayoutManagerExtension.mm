@@ -3,6 +3,7 @@
 #import "interfaces/BackgroundData.h"
 #import "interfaces/EnrichedViewHost.h"
 #import "interfaces/StyleHeaders.h"
+#import "utils/OccurenceUtils.h"
 #import "utils/RangeUtils.h"
 #import "utils/WeakBox.h"
 #import <objc/runtime.h>
@@ -60,7 +61,9 @@ static void const *kInputKey = &kInputKey;
 
   [self drawBlockQuotes:host origin:origin visibleCharRange:visibleCharRange];
   [self drawLists:host origin:origin visibleCharRange:visibleCharRange];
-  [self drawCodeBlocks:host origin:origin visibleCharRange:visibleCharRange];
+  [self drawParagraphBackgrounds:host
+                          origin:origin
+                visibleCharRange:visibleCharRange];
   // order matters, we keep the customStyle -> inlineStyles order
   for (NSString *attributeName in
        @[ CustomStyleBackgroundAttributeName, InlineBackgroundAttributeName ]) {
@@ -211,22 +214,22 @@ static void const *kInputKey = &kInputKey;
   }
 }
 
-- (void)drawCodeBlocks:(id<EnrichedViewHost>)host
-                origin:(CGPoint)origin
-      visibleCharRange:(NSRange)visibleCharRange {
-  CodeBlockStyle *codeBlockStyle = host.stylesDict[@([CodeBlockStyle getType])];
-  if (codeBlockStyle == nullptr) {
-    return;
-  }
+- (void)drawParagraphBackgrounds:(id<EnrichedViewHost>)host
+                          origin:(CGPoint)origin
+                visibleCharRange:(NSRange)visibleCharRange {
+  NSArray<StylePair *> *backgrounds =
+      [OccurenceUtils all:ParagraphBackgroundAttributeName
+                 withHost:host
+                  inRange:visibleCharRange
+            withCondition:^BOOL(id _Nullable value, NSRange range) {
+              return value != nullptr;
+            }];
 
-  NSArray<StylePair *> *allCodeBlocks = [codeBlockStyle all:visibleCharRange];
-  NSArray<StylePair *> *mergedCodeBlocks =
-      [self mergeContiguousStylePairs:allCodeBlocks];
-  UIColor *bgColor = [[host.config codeBlockBgColor] colorWithResolvedAlpha];
-  CGFloat radius = [host.config codeBlockBorderRadius];
-  [bgColor setFill];
+  for (StylePair *pair in backgrounds) {
+    BackgroundData *background = (BackgroundData *)pair.styleValue;
+    CGFloat radius = background.borderRadius;
+    [background.color setFill];
 
-  for (StylePair *pair in mergedCodeBlocks) {
     NSRange blockCharacterRange = [pair.rangeValue rangeValue];
     if (blockCharacterRange.length == 0)
       continue;
@@ -303,48 +306,6 @@ static void const *kInputKey = &kInputKey;
                                    }];
     }
   }
-}
-
-- (NSArray<StylePair *> *)mergeContiguousStylePairs:
-    (NSArray<StylePair *> *)pairs {
-  if (pairs.count == 0) {
-    return @[];
-  }
-
-  NSMutableArray<StylePair *> *mergedPairs = [[NSMutableArray alloc] init];
-  StylePair *currentPair = pairs[0];
-  NSRange currentRange = [currentPair.rangeValue rangeValue];
-  for (NSUInteger i = 1; i < pairs.count; i++) {
-    StylePair *nextPair = pairs[i];
-    NSRange nextRange = [nextPair.rangeValue rangeValue];
-
-    // The Gap Check:
-    // NSMaxRange(currentRange) is where the current block ends.
-    // nextRange.location is where the next block starts.
-    if (NSMaxRange(currentRange) == nextRange.location) {
-      // They touch perfectly (no gap). Merge them.
-      currentRange.length += nextRange.length;
-    } else {
-      // There is a gap (indices don't match).
-      // 1. Save the finished block.
-      StylePair *mergedPair = [[StylePair alloc] init];
-      mergedPair.rangeValue = [NSValue valueWithRange:currentRange];
-      mergedPair.styleValue = currentPair.styleValue;
-      [mergedPairs addObject:mergedPair];
-
-      // 2. Start a brand new block.
-      currentPair = nextPair;
-      currentRange = nextRange;
-    }
-  }
-
-  // Add the final block
-  StylePair *lastPair = [[StylePair alloc] init];
-  lastPair.rangeValue = [NSValue valueWithRange:currentRange];
-  lastPair.styleValue = currentPair.styleValue;
-  [mergedPairs addObject:lastPair];
-
-  return mergedPairs;
 }
 
 - (void)drawBlockQuotes:(id<EnrichedViewHost>)host
