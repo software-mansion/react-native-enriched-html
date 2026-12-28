@@ -39,12 +39,12 @@ import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
+import com.swmansion.enriched.common.BackgroundDrawer
 import com.swmansion.enriched.common.DEFAULT_LINK_REGEX
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.EnrichedSpanFlags
 import com.swmansion.enriched.common.GumboNormalizer
-import com.swmansion.enriched.common.MentionBackgroundDrawer
 import com.swmansion.enriched.common.isInternalHtml
 import com.swmansion.enriched.common.parser.EnrichedParser
 import com.swmansion.enriched.common.pixelFromSpOrDp
@@ -339,13 +339,13 @@ class EnrichedTextInputView :
   }
 
   override fun onDraw(canvas: Canvas) {
-    val currentLayout = MentionBackgroundDrawer.ensureLayout(this)
+    val currentLayout = BackgroundDrawer.ensureLayout(this)
     val currentText = text
     if (currentLayout != null && currentText != null) {
       canvas.save()
-      MentionBackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
+      BackgroundDrawer.clipToTextBounds(canvas, this, currentLayout)
       canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-      MentionBackgroundDrawer.draw(canvas, currentLayout, currentText, htmlStyle)
+      BackgroundDrawer.draw(canvas, currentLayout, currentText)
       canvas.restore()
     }
 

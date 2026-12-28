@@ -1,6 +1,7 @@
 #import "EnrichedTextTouchHandler.h"
 #import "EnrichedTextView.h"
 #import "extensions/ColorExtension.h"
+#import "interfaces/BackgroundData.h"
 #import "interfaces/ImageAttachment.h"
 #import "interfaces/LinkData.h"
 #import "interfaces/MentionParams.h"
@@ -84,10 +85,14 @@
     @"EnrichedManualLink", @"EnrichedAutomaticLink", @"EnrichedMention",
     @"EnrichedImage"
   ];
+  NSTextStorage *textStorage = self.view.textView.textStorage;
   for (NSString *k in keys) {
-    id val = [self.view.textView.textStorage attribute:k
-                                               atIndex:idx
-                                        effectiveRange:range];
+    // the element's text can be split by other attributes (e.g. fonts), so look
+    // for its whole range
+    id val = [textStorage attribute:k
+                            atIndex:idx
+              longestEffectiveRange:range
+                            inRange:NSMakeRange(0, textStorage.length)];
     if (val) {
       *key = k;
       return val;
@@ -103,14 +108,18 @@
 
   if (pressed) {
     UIColor *color = nil;
-    UIColor *bgColor = nil;
+    BackgroundData *background = nil;
 
     if ([_activeAttrKey isEqualToString:@"EnrichedMention"]) {
       MentionParams *m = (MentionParams *)_activeValue;
       MentionStyleProps *mProps =
           [self.view.config mentionStylePropsForIndicator:m.indicator];
       color = [mProps pressColor];
-      bgColor = [mProps pressBackgroundColor];
+      if (mProps.pressBackgroundColor) {
+        background = [[BackgroundData alloc]
+            initWithColor:[mProps.pressBackgroundColor colorWithResolvedAlpha]
+             borderRadius:mProps.borderRadius];
+      }
     } else {
       color = [self.view.config linkPressColor];
     }
@@ -121,9 +130,8 @@
       newAttrs[NSUnderlineColorAttributeName] = color;
       newAttrs[NSStrikethroughColorAttributeName] = color;
     }
-    if (bgColor) {
-      newAttrs[[MentionStyle getBackgroundAttributeName]] =
-          [bgColor colorWithResolvedAlpha];
+    if (background) {
+      newAttrs[InlineBackgroundAttributeName] = background;
     }
 
     [self.view.textView.textStorage addAttributes:newAttrs range:_activeRange];

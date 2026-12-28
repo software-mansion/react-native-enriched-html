@@ -38,6 +38,11 @@ class EnrichedTextMentionSpan(
     textPaint.color = color
   }
 
+  override fun resolveBackgroundColor(): Int? {
+    val pressBackgroundColor = enrichedStyle.mentionsStyle[indicator]?.pressBackgroundColor
+    return if (isPressed && pressBackgroundColor != null) pressBackgroundColor else super.resolveBackgroundColor()
+  }
+
   override fun onClick(view: View) {
     val context = view.context as? ReactContext ?: return
     val surfaceId = UIManagerHelper.getSurfaceId(context)

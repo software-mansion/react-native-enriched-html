@@ -1,6 +1,7 @@
 #import "EnrichedTextInputView.h"
 #import "extensions/ColorExtension.h"
 #import "interfaces/AttributeEntry.h"
+#import "interfaces/BackgroundData.h"
 #import "interfaces/StyleHeaders.h"
 #import "utils/TextInsertionUtils.h"
 #import "utils/WordsUtils.h"
@@ -8,10 +9,6 @@
 
 // custom NSAttributedStringKey to differentiate from links
 static NSString *const MentionAttributeName = @"EnrichedMention";
-// holds the mention's background color, drawn by the layout manager instead of
-// NSBackgroundColorAttributeName so the corners can be rounded
-static NSString *const MentionBackgroundAttributeName =
-    @"EnrichedMentionBackground";
 
 @implementation MentionStyle {
   NSValue *_activeMentionRange;
@@ -19,10 +16,6 @@ static NSString *const MentionBackgroundAttributeName =
   BOOL _blockMentionEditing;
   NSString *_lastEmittedMentionIndicator;
   NSString *_lastEmittedMentionText;
-}
-
-+ (NSString *)getBackgroundAttributeName {
-  return MentionBackgroundAttributeName;
 }
 
 + (StyleType)getType {
@@ -64,8 +57,9 @@ static NSString *const MentionBackgroundAttributeName =
     NSUnderlineColorAttributeName : styleProps.color,
     NSStrikethroughColorAttributeName : styleProps.color,
     // backgrounds are drawn by the layout manager
-    MentionBackgroundAttributeName :
-        [styleProps.backgroundColor colorWithResolvedAlpha],
+    InlineBackgroundAttributeName : [[BackgroundData alloc]
+        initWithColor:[styleProps.backgroundColor colorWithResolvedAlpha]
+         borderRadius:styleProps.borderRadius],
   } mutableCopy];
 
   if (styleProps.decorationLine == DecorationUnderline) {

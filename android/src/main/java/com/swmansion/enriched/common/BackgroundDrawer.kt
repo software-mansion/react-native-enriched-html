@@ -11,23 +11,30 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.widget.TextView
-import com.swmansion.enriched.common.spans.EnrichedMentionSpan
+import com.swmansion.enriched.common.spans.interfaces.EnrichedBackgroundSpan
+import com.swmansion.enriched.common.spans.interfaces.EnrichedBlockSpan
 
-// Mention backgrounds are drawn by the view instead of the span, because spans only get whole-line
-// bounds and cannot round the corners of a single mention.
-object MentionBackgroundDrawer {
+// Inline backgrounds are drawn by the view instead of the spans, because spans only get whole-line
+// bounds: they cannot limit the background to the text's font height when tall content (e.g. an
+// inline image) stretches the line, nor round the corners of a single span.
+// Paragraph backgrounds are drawn here as well, so that they stay below the inline ones.
+object BackgroundDrawer {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val path = Path()
   private val rect = RectF()
   private val radii = FloatArray(8)
   private val clipBounds = Rect()
 
+  // TextView builds its layout lazily in its own onDraw, which runs after us.
+  // onPreDraw is the public way to make it build the layout earlier, during the first render.
   fun ensureLayout(view: TextView): Layout? {
     view.layout?.let { return it }
     view.onPreDraw()
     return view.layout
   }
 
+  // Mirrors the clip TextView applies before drawing its text, so that backgrounds of scrolled-out
+  // text do not paint over the paddings.
   fun clipToTextBounds(
     canvas: Canvas,
     view: TextView,
@@ -54,10 +61,6 @@ object MentionBackgroundDrawer {
     canvas: Canvas,
     layout: Layout,
     text: Spanned,
-    style: EnrichedStyle,
-    backgroundColorFor: (EnrichedMentionSpan, MentionStyle) -> Int = { _, mentionStyle ->
-      mentionStyle.backgroundColor
-    }, // lambda to handle press state bg color for enrichedText
   ) {
     if (!canvas.getClipBounds(clipBounds)) return
 
@@ -66,23 +69,56 @@ object MentionBackgroundDrawer {
     val visibleStart = layout.getLineStart(firstVisibleLine)
     val visibleEnd = layout.getLineEnd(lastVisibleLine)
 
-    val spans = text.getSpans(visibleStart, visibleEnd, EnrichedMentionSpan::class.java)
-    for (span in spans) {
-      val mentionStyle = style.mentionsStyle[span.getIndicator()] ?: continue
-      val color = backgroundColorFor(span, mentionStyle)
-      if (Color.alpha(color) == 0) continue
+    val (paragraphSpans, inlineSpans) =
+      text
+        .getSpans(visibleStart, visibleEnd, EnrichedBackgroundSpan::class.java)
+        .partition { it is EnrichedBlockSpan }
 
+    drawParagraphBackgrounds(canvas, layout, text, paragraphSpans)
+    drawInlineBackgrounds(canvas, layout, text, inlineSpans, firstVisibleLine, lastVisibleLine)
+  }
+
+  // Paragraph backgrounds fill the whole width of their lines.
+  private fun drawParagraphBackgrounds(
+    canvas: Canvas,
+    layout: Layout,
+    text: Spanned,
+    spans: List<EnrichedBackgroundSpan>,
+  ) {
+    for (span in spans) {
+      val color = span.resolveBackgroundColor() ?: continue
       val start = text.getSpanStart(span)
       val end = text.getSpanEnd(span)
+      if (start == end) continue
 
+      val top = layout.getLineTop(layout.getLineForOffset(start))
+      val bottom = layout.getLineBottom(layout.getLineForOffset(end - 1))
+      rect.set(0f, top.toFloat(), layout.width.toFloat(), bottom.toFloat())
+
+      val radius = span.resolveBackgroundRadius()
       paint.color = color
+      canvas.drawRoundRect(rect, radius, radius, paint)
+    }
+  }
+
+  private fun drawInlineBackgrounds(
+    canvas: Canvas,
+    layout: Layout,
+    text: Spanned,
+    spans: List<EnrichedBackgroundSpan>,
+    firstVisibleLine: Int,
+    lastVisibleLine: Int,
+  ) {
+    for (span in spans) {
+      val color = span.resolveBackgroundColor() ?: continue
       drawSpanBackground(
         canvas,
         layout,
         text,
-        start,
-        end,
-        mentionStyle.borderRadius,
+        text.getSpanStart(span),
+        text.getSpanEnd(span),
+        color,
+        span.resolveBackgroundRadius(),
         firstVisibleLine,
         lastVisibleLine,
       )
@@ -95,10 +131,14 @@ object MentionBackgroundDrawer {
     text: Spanned,
     start: Int,
     end: Int,
+    color: Int,
     radius: Float,
     firstVisibleLine: Int,
     lastVisibleLine: Int,
   ) {
+    if (Color.alpha(color) == 0) return
+    paint.color = color
+
     val firstLine = layout.getLineForOffset(start)
     val lastLine = layout.getLineForOffset(end - 1)
     val textMetrics = textMetrics(layout, text, start, end)
@@ -116,14 +156,14 @@ object MentionBackgroundDrawer {
           layout.getLineRight(line)
         }
 
-      // Limit the background to the mention's font height, as tall content stretches the whole line.
+      // Limit the background to the text's font height, as tall content stretches the whole line.
       val baseline = layout.getLineBaseline(line)
       val top = maxOf(baseline + textMetrics.ascent, layout.getLineTop(line).toFloat())
       val bottom = minOf(baseline + textMetrics.descent, layout.getLineBottom(line).toFloat())
 
       rect.set(segmentStart, top, segmentEnd, bottom)
 
-      // Only round the outer ends of a wrapped mention.
+      // Only round the outer ends of a wrapped range.
       val leftRadius = if (isFirst) radius else 0f
       val rightRadius = if (isLast) radius else 0f
       // top-left
@@ -151,9 +191,9 @@ object MentionBackgroundDrawer {
     start: Int,
     end: Int,
   ): Paint.FontMetrics {
-    // Parts of a mention can use different fonts (e.g. a custom font size on part of it).
+    // Parts of a range can use different fonts (e.g. a custom font size on part of it).
     // We measure each run separately and keep the lowest ascent and the highest descent.
-    // This way the drawn mention background properly covers different fonts within it.
+    // This way the drawn background properly covers different fonts within it.
     val metrics = Paint.FontMetrics()
     val textPaint = TextPaint()
     var runStart = start

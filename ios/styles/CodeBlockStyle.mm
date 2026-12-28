@@ -1,5 +1,7 @@
 #import "EnrichedTextInputView.h"
+#import "extensions/ColorExtension.h"
 #import "extensions/FontExtension.h"
+#import "interfaces/BackgroundData.h"
 #import "interfaces/StyleHeaders.h"
 
 @implementation CodeBlockStyle
@@ -44,6 +46,9 @@
       addAttribute:NSForegroundColorAttributeName
              value:[self.host.config codeBlockFgColor]
              range:range];
+  [self.host.textView.textStorage addAttribute:ParagraphBackgroundAttributeName
+                                         value:[self background]
+                                         range:[self actualUsedRange:range]];
 }
 
 - (BOOL)appliesStylingToTyping {
@@ -62,6 +67,13 @@
   if (fgColor != nil) {
     attributes[NSForegroundColorAttributeName] = fgColor;
   }
+  attributes[ParagraphBackgroundAttributeName] = [self background];
+}
+
+- (BackgroundData *)background {
+  return [[BackgroundData alloc]
+      initWithColor:[[self.host.config codeBlockBgColor] colorWithResolvedAlpha]
+       borderRadius:[self.host.config codeBlockBorderRadius]];
 }
 
 @end
