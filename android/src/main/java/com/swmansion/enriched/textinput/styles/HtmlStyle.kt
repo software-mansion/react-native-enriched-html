@@ -5,12 +5,10 @@ import com.facebook.react.bridge.ColorPropConverter
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
-import com.swmansion.enriched.common.DEFAULT_BACKGROUND_OPACITY
 import com.swmansion.enriched.common.EnrichedConstants
 import com.swmansion.enriched.common.EnrichedStyle
 import com.swmansion.enriched.common.MentionStyle
 import com.swmansion.enriched.common.pixelFromSpOrDp
-import com.swmansion.enriched.common.withOpacity
 import com.swmansion.enriched.textinput.EnrichedTextInputView
 import kotlin.Float
 import kotlin.Int
@@ -144,11 +142,11 @@ class HtmlStyle : EnrichedStyle {
     val codeBlockStyle = style.getMap("codeblock")
     codeBlockRadius = parseFloat(codeBlockStyle, "borderRadius")
     codeBlockColor = parseColor(codeBlockStyle, "color")
-    codeBlockBackgroundColor = parseColorWithOpacity(codeBlockStyle, "backgroundColor")
+    codeBlockBackgroundColor = parseColor(codeBlockStyle, "backgroundColor")
 
     val inlineCodeStyle = style.getMap("code")
     inlineCodeColor = parseColor(inlineCodeStyle, "color")
-    inlineCodeBackgroundColor = parseColorWithOpacity(inlineCodeStyle, "backgroundColor")
+    inlineCodeBackgroundColor = parseColor(inlineCodeStyle, "backgroundColor")
 
     val mentionStyle = style.getMap("mention")
     mentionsStyle = parseMentionsStyle(mentionStyle)
@@ -161,15 +159,6 @@ class HtmlStyle : EnrichedStyle {
     val safeMap = ensureValueIsSet(map, key)
     val value = safeMap.getDouble(key)
     return ceil(pixelFromSpOrDp(value, allowFontScaling))
-  }
-
-  private fun parseColorWithOpacity(
-    map: ReadableMap?,
-    key: String,
-    opacity: Int = DEFAULT_BACKGROUND_OPACITY,
-  ): Int {
-    val color = parseColor(map, key)
-    return withOpacity(color, opacity)
   }
 
   private fun parseOptionalColor(
@@ -245,7 +234,7 @@ class HtmlStyle : EnrichedStyle {
       if (value == null) throw Error("Mention style for key '$key' cannot be null")
 
       val color = parseColor(value, "color")
-      val backgroundColor = parseColorWithOpacity(value, "backgroundColor")
+      val backgroundColor = parseColor(value, "backgroundColor")
       val isUnderline = parseIsUnderline(value)
       val borderRadius = parseFloat(value, "borderRadius")
       val parsedStyle = MentionStyle(color, backgroundColor, isUnderline, borderRadius)

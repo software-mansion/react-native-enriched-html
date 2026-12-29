@@ -1,6 +1,5 @@
 #import "EnrichedTextTouchHandler.h"
 #import "EnrichedTextView.h"
-#import "extensions/ColorExtension.h"
 #import "interfaces/BackgroundData.h"
 #import "interfaces/ImageAttachment.h"
 #import "interfaces/LinkData.h"
@@ -116,9 +115,9 @@
           [self.view.config mentionStylePropsForIndicator:m.indicator];
       color = [mProps pressColor];
       if (mProps.pressBackgroundColor) {
-        background = [[BackgroundData alloc]
-            initWithColor:[mProps.pressBackgroundColor colorWithResolvedAlpha]
-             borderRadius:mProps.borderRadius];
+        background =
+            [[BackgroundData alloc] initWithColor:mProps.pressBackgroundColor
+                                     borderRadius:mProps.borderRadius];
       }
     } else {
       color = [self.view.config linkPressColor];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, ScrollView, Text } from 'react-native';
 import { EnrichedTextInput } from 'react-native-enriched-html';
 import { Button } from '../components/Button';
@@ -11,6 +11,7 @@ import { HtmlSection } from '../components/HtmlSection';
 import { useEditorState } from '../hooks/useEditorState';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { LINK_REGEX, htmlStyle } from '../constants/editorConfig';
+import { withTranslucentBackgrounds } from '../utils/withTranslucentBackgrounds';
 
 interface TestScreenProps {
   showScrollOffset: boolean;
@@ -25,11 +26,17 @@ export function TestScreen({
 }: TestScreenProps) {
   const editor = useEditorState();
   const [sizeMode, setSizeMode] = useState<'base' | 'max'>('base');
+  const [isTranslucent, setIsTranslucent] = useState(false);
   // The displayed offset is committed to state only once scrolling settles,
   // so the screen doesn't re-render on every scroll event.
   const [scrollOffset, setScrollOffset] = useState(0);
   const scrollSettleTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const keyboardHeight = useKeyboardHeight();
+
+  const editorHtmlStyle = useMemo(
+    () => (isTranslucent ? withTranslucentBackgrounds(htmlStyle) : htmlStyle),
+    [isTranslucent]
+  );
 
   useEffect(() => () => clearTimeout(scrollSettleTimeout.current), []);
 
@@ -78,7 +85,7 @@ export function TestScreen({
                 ? { ...styles.editorInput, ...styles.editorInputMax }
                 : styles.editorInput
             }
-            htmlStyle={htmlStyle}
+            htmlStyle={editorHtmlStyle}
             placeholder="Type something here..."
             placeholderTextColor="rgb(0, 26, 114)"
             selectionColor="deepskyblue"
@@ -141,13 +148,19 @@ export function TestScreen({
             testID="set-value-button"
           />
           <Button
+            title={isTranslucent ? 'Opaque' : 'Translucent'}
+            onPress={() => setIsTranslucent(!isTranslucent)}
+            style={styles.rowButton}
+            testID="toggle-translucent-button"
+          />
+        </View>
+        <View style={styles.buttonRow}>
+          <Button
             title="Dev Screen"
             onPress={onSwitch}
             style={styles.rowButton}
             testID="toggle-screen-button"
           />
-        </View>
-        <View style={styles.buttonRow}>
           <Button
             title="Enriched Text Screen"
             onPress={onSwitchEnrichedText}

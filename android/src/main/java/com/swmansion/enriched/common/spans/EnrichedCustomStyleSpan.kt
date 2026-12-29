@@ -12,7 +12,6 @@ import com.swmansion.enriched.common.EnrichedLog
 import com.swmansion.enriched.common.pixelFromSpOrDp
 import com.swmansion.enriched.common.spans.interfaces.EnrichedBackgroundSpan
 import com.swmansion.enriched.common.spans.interfaces.EnrichedInlineSpan
-import com.swmansion.enriched.common.withOpacity
 
 open class EnrichedCustomStyleSpan(
   private val foregroundColor: Int?,
@@ -38,7 +37,7 @@ open class EnrichedCustomStyleSpan(
 
   fun getBackgroundColor(): Int? = backgroundColor
 
-  override fun resolveBackgroundColor(): Int? = backgroundColor?.let { withOpacity(it) }
+  override fun resolveBackgroundColor(): Int? = backgroundColor
 
   fun getFontSize(): Float? = fontSizeSp
 
