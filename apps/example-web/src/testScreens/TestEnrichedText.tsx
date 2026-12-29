@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   EnrichedText,
   type OnImagePressEvent,
@@ -7,6 +7,7 @@ import {
 } from 'react-native-enriched-html';
 import type { TextStyle } from 'react-native';
 import { WEB_DEFAULT_HTML_STYLE } from '../defaultHtmlStyle';
+import { overrideHtmlStyle } from '../utils/overrideHtmlStyle';
 
 const INITIAL_VALUE = '<html><p></p></html>';
 
@@ -21,6 +22,12 @@ export function TestEnrichedText() {
   const [lastMentionPress, setLastMentionPress] =
     useState<OnMentionPressEvent | null>(null);
   const [isWide, setIsWide] = useState(false);
+  const [htmlStyleOverrideJson, setHtmlStyleOverrideJson] = useState('');
+
+  const htmlStyle = useMemo(
+    () => overrideHtmlStyle(WEB_DEFAULT_HTML_STYLE, htmlStyleOverrideJson),
+    [htmlStyleOverrideJson]
+  );
 
   return (
     <div data-testid="test-enriched-text-root">
@@ -30,7 +37,7 @@ export function TestEnrichedText() {
       >
         <EnrichedText
           style={isWide ? enrichedTextWideStyle : enrichedTextStyle}
-          htmlStyle={WEB_DEFAULT_HTML_STYLE}
+          htmlStyle={htmlStyle}
           onLinkPress={setLastLinkPress}
           onMentionPress={setLastMentionPress}
           onImagePress={setLastImagePress}
@@ -49,6 +56,15 @@ export function TestEnrichedText() {
         Toggle width
       </button>
 
+      <textarea
+        data-testid="test-enriched-text-html-style-override"
+        value={htmlStyleOverrideJson}
+        onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
+          setHtmlStyleOverrideJson(e.target.value);
+        }}
+        placeholder={'htmlStyle override, e.g. { "h1": { "bold": false } }'}
+        rows={3}
+      />
       <textarea
         data-testid="test-enriched-text-html-input"
         value={htmlInput}

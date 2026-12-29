@@ -3,30 +3,12 @@ import {
   EnrichedTextInput,
   type EnrichedInputStyle,
   type EnrichedTextInputInstance,
-  type HtmlStyle,
   type OnChangeStateEvent,
   type TextShortcut,
 } from 'react-native-enriched-html';
 import { Toolbar } from '../components/Toolbar';
 import { WEB_DEFAULT_HTML_STYLE } from '../defaultHtmlStyle';
-
-function mergeHtmlStyle(
-  base: HtmlStyle,
-  override: Partial<HtmlStyle>
-): HtmlStyle {
-  const isPlainObject = (val: unknown): val is Record<string, unknown> =>
-    typeof val === 'object' && val !== null && !Array.isArray(val);
-
-  const result = { ...base } as Record<string, unknown>;
-
-  for (const [key, val] of Object.entries(override)) {
-    const prev = result[key];
-    result[key] =
-      isPlainObject(prev) && isPlainObject(val) ? { ...prev, ...val } : val;
-  }
-
-  return result as HtmlStyle;
-}
+import { overrideHtmlStyle } from '../utils/overrideHtmlStyle';
 
 export function VisualRegression() {
   const ref = useRef<EnrichedTextInputInstance>(null);
@@ -38,18 +20,10 @@ export function VisualRegression() {
   const [htmlStyleOverrideJson, setHtmlStyleOverrideJson] = useState('');
   const [textShortcutsJson, setTextShortcutsJson] = useState('');
 
-  const htmlStyle = useMemo<HtmlStyle>(() => {
-    const raw = htmlStyleOverrideJson.trim();
-    if (!raw) {
-      return WEB_DEFAULT_HTML_STYLE;
-    }
-    try {
-      const parsed = JSON.parse(raw) as Partial<HtmlStyle>;
-      return mergeHtmlStyle(WEB_DEFAULT_HTML_STYLE, parsed);
-    } catch {
-      return WEB_DEFAULT_HTML_STYLE;
-    }
-  }, [htmlStyleOverrideJson]);
+  const htmlStyle = useMemo(
+    () => overrideHtmlStyle(WEB_DEFAULT_HTML_STYLE, htmlStyleOverrideJson),
+    [htmlStyleOverrideJson]
+  );
 
   const textShortcuts = useMemo<TextShortcut[] | undefined>(() => {
     const raw = textShortcutsJson.trim();
