@@ -1009,6 +1009,23 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
   return [self parseToHtmlFromRange:range host:host preserveLinkTypes:NO];
 }
 
++ (NSSet<NSNumber *> *)activeStylesInRange:(NSRange)range
+                                      host:(id<EnrichedViewHost>)host {
+  NSMutableSet<NSNumber *> *activeStyles =
+      [[NSMutableSet<NSNumber *> alloc] init];
+  for (NSNumber *type in host.stylesDict) {
+    StyleBase *style = host.stylesDict[type];
+    // we do not want to add <></> tags for alignment
+    if ([style isKindOfClass:[AlignmentStyle class]]) {
+      continue;
+    }
+    if ([style detect:range]) {
+      [activeStyles addObject:type];
+    }
+  }
+  return activeStyles;
+}
+
 + (NSString *)parseToHtmlFromRange:(NSRange)range
                               host:(id<EnrichedViewHost>)host
                  preserveLinkTypes:(BOOL)preserveLinkTypes {
@@ -1031,38 +1048,45 @@ static NSString *const PreservedLinkTypeAttribute = @"data-enriched-link-type";
   CustomStyleData *lastCustomStyleData = nil;
   LinkData *lastLinkData = nil;
 
+  // Active styles depend only on the character's attributes, so they are
+  // detected once per attribute run instead of once per character.
+  NSTextStorage *textStorage = host.textView.textStorage;
+  NSCharacterSet *newlines = [NSCharacterSet newlineCharacterSet];
+  NSSet<NSNumber *> *runActiveStyles = nil;
+  NSRange runRange = NSMakeRange(0, 0);
+
   for (int i = 0; i < text.length; i++) {
     NSRange currentRange = NSMakeRange(offset + i, 1);
+    unichar currentCharacterChar = [text characterAtIndex:i];
+    NSString *currentCharacterStr = [text substringWithRange:NSMakeRange(i, 1)];
+
+    if (runActiveStyles == nil ||
+        !NSLocationInRange(currentRange.location, runRange)) {
+      [textStorage attributesAtIndex:currentRange.location
+                      effectiveRange:&runRange];
+      runActiveStyles = [self activeStylesInRange:currentRange host:host];
+    } else if (!newLine && ![newlines characterIsMember:currentCharacterChar] &&
+               [previousActiveStyles isEqualToSet:runActiveStyles]) {
+      // Same run and same paragraph as the previous character: no tag can open
+      // or close here. Images never match, as they are removed from
+      // previousActiveStyles once their tag is written.
+      [result appendString:[NSString stringByEscapingHtml:currentCharacterStr]];
+      lastCharacter = currentCharacterChar;
+      continue;
+    }
+
     NSMutableSet<NSNumber *> *currentActiveStyles =
-        [[NSMutableSet<NSNumber *> alloc] init];
+        [runActiveStyles mutableCopy];
     NSMutableDictionary *currentActiveStylesBeginning =
         [[NSMutableDictionary alloc] init];
 
-    // check each existing style existence
-    for (NSNumber *type in host.stylesDict) {
-      StyleBase *style = host.stylesDict[type];
-      // we do not want to add <></> tags for alignment
-      if ([style isKindOfClass:[AlignmentStyle class]]) {
-        continue;
-      }
-      if ([style detect:currentRange]) {
-        [currentActiveStyles addObject:type];
-
-        if (![previousActiveStyles member:type]) {
-          currentActiveStylesBeginning[type] = [NSNumber numberWithInt:i];
-        }
-      } else if ([previousActiveStyles member:type]) {
-        [currentActiveStylesBeginning removeObjectForKey:type];
+    for (NSNumber *type in currentActiveStyles) {
+      if (![previousActiveStyles member:type]) {
+        currentActiveStylesBeginning[type] = [NSNumber numberWithInt:i];
       }
     }
 
-    NSString *currentCharacterStr =
-        [host.textView.textStorage.string substringWithRange:currentRange];
-    unichar currentCharacterChar = [host.textView.textStorage.string
-        characterAtIndex:currentRange.location];
-
-    if ([[NSCharacterSet newlineCharacterSet]
-            characterIsMember:currentCharacterChar]) {
+    if ([newlines characterIsMember:currentCharacterChar]) {
       if (newLine) {
         // we can either have an empty list item OR need to close the list and
         // put a BR in such a situation the existence of the list must be
