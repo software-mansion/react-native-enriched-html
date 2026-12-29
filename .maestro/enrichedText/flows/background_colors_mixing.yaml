@@ -1,0 +1,35 @@
+appId: swmansion.enriched.example
+---
+# Validates how overlapping backgrounds are drawn. Inline code and mention
+# backgrounds are drawn over the custom style's one, so they fully cover it when
+# opaque and blend with it when translucent. The custom style's background is
+# drawn over the codeblock's one and always blends with it.
+- launchApp
+
+- tapOn:
+    id: 'toggle-screen-button'
+
+- tapOn:
+    id: 'toggle-enriched-text-screen-button'
+
+- runFlow:
+    file: '../subflows/set_enriched_text_value.yaml'
+    env:
+      VALUE: >
+        <html>
+          <p><span style="background-color: #FF000060;">custom <code>code</code> custom <mention text="@John" indicator="@" id="1">@John</mention> custom</span></p>
+          <codeblock><p>block <span style="background-color: #FF000060;">custom</span> block</p></codeblock>
+        </html>
+
+- runFlow:
+    file: '../subflows/capture_or_assert_screenshot.yaml'
+    env:
+      SCREENSHOT_NAME: 'background_colors_mixing_opaque'
+
+- tapOn:
+    id: 'toggle-translucent-button'
+
+- runFlow:
+    file: '../subflows/capture_or_assert_screenshot.yaml'
+    env:
+      SCREENSHOT_NAME: 'background_colors_mixing_translucent'

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, Text } from 'react-native';
 import {
   EnrichedText,
@@ -10,6 +10,7 @@ import {
 import { Button } from '../components/Button';
 import { ValueModal } from '../components/ValueModal';
 import { enrichedTextHtmlStyle } from '../constants/editorConfig';
+import { withTranslucentBackgrounds } from '../utils/withTranslucentBackgrounds';
 
 type EllipsizeMode = EnrichedTextProps['ellipsizeMode'];
 
@@ -22,6 +23,15 @@ export function EnrichedTextScreen({ onSwitch }: EnrichedTextScreenProps) {
   const [html, setHtml] = useState<string | null>(null);
   const [ellipsizeMode, setEllipsizeMode] = useState<EllipsizeMode>('tail');
   const [numberOfLines, setNumberOfLines] = useState<number>(0);
+  const [isTranslucent, setIsTranslucent] = useState(false);
+
+  const htmlStyle = useMemo(
+    () =>
+      isTranslucent
+        ? withTranslucentBackgrounds(enrichedTextHtmlStyle)
+        : enrichedTextHtmlStyle,
+    [isTranslucent]
+  );
 
   const handleSubmit = (value: string) => {
     setHtml(value);
@@ -50,16 +60,24 @@ export function EnrichedTextScreen({ onSwitch }: EnrichedTextScreenProps) {
       >
         <View style={styles.buttonRow}>
           <Button
-            title="Test Screen"
-            onPress={onSwitch}
-            style={styles.rowButton}
-            testID="toggle-screen-button"
-          />
-          <Button
             title="Set Text"
             onPress={() => setIsModalOpen(true)}
             style={styles.rowButton}
             testID="set-enriched-text-button"
+          />
+          <Button
+            title={isTranslucent ? 'Opaque' : 'Translucent'}
+            onPress={() => setIsTranslucent(!isTranslucent)}
+            style={styles.rowButton}
+            testID="toggle-translucent-button"
+          />
+        </View>
+        <View style={styles.buttonRow}>
+          <Button
+            title="Test Screen"
+            onPress={onSwitch}
+            style={styles.rowButton}
+            testID="toggle-screen-button"
           />
         </View>
         <View style={styles.sectionContainer}>
@@ -116,7 +134,7 @@ export function EnrichedTextScreen({ onSwitch }: EnrichedTextScreenProps) {
           <View style={styles.rendererContainer} testID="enriched-text">
             <EnrichedText
               style={styles.text}
-              htmlStyle={enrichedTextHtmlStyle}
+              htmlStyle={htmlStyle}
               numberOfLines={numberOfLines}
               ellipsizeMode={ellipsizeMode}
               onLinkPress={handleLinkPress}
@@ -153,6 +171,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '100%',
     gap: 8,
+    minHeight: 76,
   },
   sectionContainer: {
     borderWidth: StyleSheet.hairlineWidth,
