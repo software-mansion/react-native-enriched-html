@@ -24,6 +24,7 @@
 #import <React/RCTFabricComponentsPlugins.h>
 #import <React/UIView+React.h>
 #import <folly/dynamic.h>
+#import <objc/runtime.h>
 #import <react/renderer/components/ReactNativeEnrichedSpec/EventEmitters.h>
 #import <react/renderer/components/ReactNativeEnrichedSpec/Props.h>
 #import <react/renderer/components/ReactNativeEnrichedSpec/RCTComponentViewHelpers.h>
@@ -67,6 +68,7 @@ using namespace facebook::react;
   NSRange _capturedReplacementRange;
   NSString *_recentlyEmittedAlignment;
   CustomStyleData *_recentlyEmittedCustomStyle;
+  NSAttributedString *_lastMeasurementSnapshot;
 }
 
 @synthesize blockEmitting = blockEmitting;
@@ -943,7 +945,8 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
 // MARK: - Measuring and states
 
 // Returns an immutable copy of the content prepared for measuring, see
-// +measureSnapshot:maxWidth:.
+// +measureSnapshot:maxWidth:. The same object is returned for as long as the
+// content stays equal, so that heights measured for it can be reused.
 - (NSAttributedString *)measurementSnapshot {
   // copy the the whole attributed string
   NSMutableAttributedString *currentStr = [[NSMutableAttributedString alloc]
@@ -982,18 +985,40 @@ Class<RCTComponentViewProtocol> EnrichedTextInputViewCls(void) {
     }
   }
 
-  return [currentStr copy];
+  if (![_lastMeasurementSnapshot isEqualToAttributedString:currentStr]) {
+    _lastMeasurementSnapshot = [currentStr copy];
+  }
+  return _lastMeasurementSnapshot;
 }
 
 + (CGSize)measureSnapshot:(NSAttributedString *)snapshot
                  maxWidth:(CGFloat)maxWidth {
-  CGFloat height =
-      [TextMeasurementUtils heightOfAttributedString:snapshot
-                                            maxWidth:maxWidth
-                                maximumNumberOfLines:0
-                                       lineBreakMode:NSLineBreakByWordWrapping];
+  // Each edit measures the same snapshot from the shadow node (usually on the
+  // JS thread) and from _performRelayout (on the main thread). A snapshot never
+  // changes, so its height for a given width is kept along with it.
+  // The lock can't deadlock: nothing that waits for another thread runs while
+  // it's held.
+  static const void *heightsKey = &heightsKey;
+  @synchronized(snapshot) {
+    NSMutableDictionary<NSNumber *, NSNumber *> *heights =
+        objc_getAssociatedObject(snapshot, heightsKey);
+    if (heights == nil) {
+      heights = [[NSMutableDictionary alloc] init];
+      objc_setAssociatedObject(snapshot, heightsKey, heights,
+                               OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 
-  return CGSizeMake(maxWidth, height);
+    NSNumber *height = heights[@(maxWidth)];
+    if (height == nil) {
+      height = @([TextMeasurementUtils
+          heightOfAttributedString:snapshot
+                          maxWidth:maxWidth
+              maximumNumberOfLines:0
+                     lineBreakMode:NSLineBreakByWordWrapping]);
+      heights[@(maxWidth)] = height;
+    }
+    return CGSizeMake(maxWidth, height.doubleValue);
+  }
 }
 
 - (CGSize)measureSize:(CGFloat)maxWidth {
